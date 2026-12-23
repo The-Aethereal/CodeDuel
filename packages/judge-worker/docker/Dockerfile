@@ -55,7 +55,7 @@ COPY --from=runner /runner /runner
 ENTRYPOINT ["/runner"]
 CMD ["60"]
 
-FROM eclipse-temurin:21-jdk-noble AS java-toolchain
+FROM eclipse-temurin:24-jdk-noble AS java-toolchain
 RUN jlink --add-modules java.base,java.logging,java.compiler,jdk.compiler,jdk.unsupported,jdk.jartool \
       --strip-debug --no-header-files --no-man-pages --compress zip-0 --generate-cds-archive --output /opt/jre
 COPY java/CompileToJar.java /src/
