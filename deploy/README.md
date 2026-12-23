@@ -51,10 +51,16 @@ docker compose exec -T postgres pg_restore -U codeduel -d codeduel --clean --if-
 
 Copy backups off the host. A disk failure takes both the database and `deploy/backups/` with it.
 
+## Without a domain
+
+`SITE_ADDRESS` can be a free name such as `203-0-113-7.sslip.io`, which points at the address it contains.
+`./deploy/follow-address.sh --install` keeps the two in step on AWS when the server comes back with a new
+address. Give it a fixed one (an Elastic IP) if links have to survive that.
+
 ## Sign-in providers
 
-Register an application with each provider you want, give it the callback address below, put the id and
-secret into `deploy/.env` and run `docker compose --env-file .env up -d api` in `deploy/`.
+Register an application with each provider you want and give it the callback address below. Then run
+`./deploy/set-provider.sh google` (or another name) on the server; it asks for the id and the secret.
 
 | Provider | Register at | Callback address |
 | --- | --- | --- |
