@@ -1,0 +1,80 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+permissions: { contents: read }
+env: { NEXT_TELEMETRY_DISABLED: 1 }
+
+jobs:
+  quality:
+    name: Lint, types, unit tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  integration:
+    name: API integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: codeduel, POSTGRES_PASSWORD: codeduel, POSTGRES_DB: codeduel }
+        ports: ['5433:5432']
+        options: --health-cmd "pg_isready -U codeduel" --health-interval 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ['6380:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: Schema matches migrations
+        run: |
+          npm run setup && npm run db:deploy
+          cd packages/database && npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+        env: { DATABASE_URL: 'postgresql://codeduel:codeduel@localhost:5433/codeduel' }
+      - run: npm run test:integration
+
+  sandbox:
+    name: Sandbox tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run judge:images
+      - run: npm run test:sandbox
+
+  stack:
+    name: Production images, full duel end to end
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: Deploy the production stack on this runner
+        run: ./deploy/deploy.sh --seed
+        env: { SITE_ADDRESS: ':80', SITE_URL: 'http://localhost', SEED_ADMIN_EMAIL: 'admin@example.com' }
+      - name: Play a ranked duel against it
+        run: node --env-file=deploy/.env scripts/e2e.mjs http://localhost
+      - if: failure()
+        run: docker compose -f deploy/docker-compose.yml --env-file deploy/.env logs --tail 200

@@ -1,0 +1,28 @@
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	# Metrics and Bull Board stay reachable only where they authenticate; metrics never leave the host.
+	respond /metrics 404
+
+	@api path /api/* /socket.io/* /health /health/* /admin/queues /admin/queues/*
+	handle @api {
+		reverse_proxy api:4000 {
+			# Finish in-flight requests on deploys instead of failing them.
+			lb_try_duration 10s
+		}
+	}
+	handle {
+		reverse_proxy web:3000 {
+			lb_try_duration 10s
+		}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	log {
+		output stdout
+		format json
+	}
+}

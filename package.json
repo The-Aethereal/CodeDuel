@@ -27,6 +27,7 @@
     "test": "npm run test --workspaces --if-present",
     "test:integration": "npm run test:integration -w backend",
     "test:sandbox": "npm run test:sandbox -w judge-worker",
+    "e2e": "node --env-file=.env scripts/e2e.mjs",
     "build": "npm run build --workspaces --if-present",
     "format": "prettier --write ."
   },
