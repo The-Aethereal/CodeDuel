@@ -78,17 +78,23 @@ const problems = new Map();
 for (const p of items) problems.set(p.id, await api('GET', `/api/admin/problems/${p.id}`, { token: admin }));
 
 // ── Every reference solution must pass its own tests ────────────────────────────────────────────
-const refs = [...problems.values()].filter((p) => p.reference_source);
-const slow = [];
-for (let i = 0; i < refs.length; i += 3) {
-  await Promise.all(refs.slice(i, i + 3).map(async (p) => {
-    const { submission_id } = await submit(admin, p.id, p.reference_language, p.reference_source);
-    const s = await verdict(admin, submission_id);
-    assert.equal(s.status, 'accepted', `${p.slug}: ${s.status} ${s.judge_output ?? ''} (${s.passed_tests}/${s.total_tests})`);
-    slow.push([p.slug, s.exec_time_ms]);
-  }));
+// Runs next to the duel: the submission rate limit makes this the slow part, and it shows that duel
+// submissions overtake practice ones in the queue.
+async function checkReferences() {
+  const refs = [...problems.values()].filter((p) => p.reference_source);
+  const slow = [];
+  for (let i = 0; i < refs.length; i += 3) {
+    await Promise.all(refs.slice(i, i + 3).map(async (p) => {
+      const { submission_id } = await submit(admin, p.id, p.reference_language, p.reference_source);
+      const s = await verdict(admin, submission_id);
+      assert.equal(s.status, 'accepted', `${p.slug}: ${s.status} ${s.judge_output ?? ''} (${s.passed_tests}/${s.total_tests})`);
+      slow.push([p.slug, s.exec_time_ms]);
+    }));
+  }
+  step(`${refs.length} reference solutions accepted, slowest ${JSON.stringify(slow.sort((a, b) => b[1] - a[1])[0])}`);
 }
-step(`${refs.length} reference solutions accepted, slowest ${JSON.stringify(slow.sort((a, b) => b[1] - a[1])[0])}`);
+const references = checkReferences();
+references.catch(() => {}); // reported by the await at the end
 
 // ── A ranked duel through matchmaking ───────────────────────────────────────────────────────────
 const [a, b] = await Promise.all([player('ada'), player('bix')]);
@@ -141,5 +147,6 @@ assert(board.me, 'winner is missing from the leaderboard');
 step('recap, replay, profile and leaderboard agree');
 
 for (const s of [a.socket, b.socket, watcher.socket]) s.disconnect();
+await references;
 step('ok');
 process.exit(0);
