@@ -40,6 +40,29 @@ interface Pending {
 const REPLY_GRACE_MS = 10_000;
 
 /**
+ * Opens the bidirectional attach stream. `container.attach()` would send its options as a JSON
+ * body as well, and Docker occasionally forwards that body into the container's stdin, where it
+ * corrupts the first request. An explicitly empty body leaves nothing to forward.
+ */
+function attach(container: Docker.Container): Promise<Duplex> {
+  return new Promise((resolve, reject) => {
+    container.modem.dial(
+      {
+        path: `/containers/${container.id}/attach?`,
+        method: 'POST',
+        headers: {},
+        file: Buffer.alloc(0),
+        options: { _query: { stream: true, stdin: true, stdout: true, stderr: true } },
+        isStream: true,
+        hijack: true,
+        statusCodes: { 200: true, 404: 'no such container', 500: 'server error' },
+      },
+      (err: Error | null, stream: unknown) => (err ? reject(err) : resolve(stream as Duplex)),
+    );
+  });
+}
+
+/**
  * One running container with our runner as PID 1. Requests are strictly sequential. The attach
  * connection is the container's lifeline: when it closes, for whatever reason, the runner reads
  * EOF and exits, and Docker removes the container.
@@ -69,13 +92,7 @@ export class Sandbox {
 
   /** Attaches before starting, so the runner always has a live stdin. */
   static async start(container: Docker.Container, onClosed: (self: Sandbox) => void): Promise<Sandbox> {
-    const stream = (await container.attach({
-      stream: true,
-      stdin: true,
-      stdout: true,
-      stderr: true,
-      hijack: true,
-    })) as unknown as Duplex;
+    const stream = await attach(container);
     const sandbox = new Sandbox(container, stream, onClosed);
     try {
       const hello = sandbox.request(null, 20_000);

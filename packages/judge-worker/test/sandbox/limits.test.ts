@@ -87,6 +87,8 @@ describe('crashes', () => {
     const r = await run(language, source);
     expect(r.failure).toBe('runtime_error');
     expect(describeExit(r.result)).toBe(reason);
+    // Catches the kernel spending seconds on a core dump.
+    expect(r.result.wallMs).toBeLessThan(1500);
   });
 });
 

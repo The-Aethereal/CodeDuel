@@ -29,20 +29,22 @@ const NODE = '/usr/local/bin/node';
 const JAVA = '/opt/java/bin/java';
 
 /** The problem's own limit: what remains for the heap once the runtime's share is set aside. */
-const heapMb = (id: LanguageId, limits: RunLimits) =>
-  Math.max(16, limits.memoryMb - LANGUAGES[id].memoryOverheadMb);
+const javaHeapMb = (limits: RunLimits) => Math.max(16, limits.memoryMb - LANGUAGES.java.memoryOverheadMb);
 
-const node = (id: 'javascript' | 'typescript'): LanguageRunner['run'] => ({
+const NODE_RUN: LanguageRunner['run'] = {
   image: 'judge-node',
   argv: (limits) => [
     NODE,
-    `--max-old-space-size=${heapMb(id, limits)}`,
+    // V8 burns seconds of CPU collecting garbage just below its cap before it gives up. Baseline
+    // memory is 40 MB and more, so with the cap this high a heap in that state is already over the
+    // memory limit and gets that verdict, instead of time limit or memory limit by luck.
+    `--max-old-space-size=${limits.memoryMb - 32}`,
     // V8 defaults to under 1 MB of stack. The real one follows the memory limit, which is at least
     // 112 MB here, so this leaves headroom before the guard page.
     '--stack-size=65000',
     'main.js',
   ],
-});
+};
 const NODE_OOM = /JavaScript heap out of memory|Array buffer allocation failed/;
 
 export const RUNNERS: Record<LanguageId, LanguageRunner> = {
@@ -99,7 +101,7 @@ export const RUNNERS: Record<LanguageId, LanguageRunner> = {
         '-XX:+UseSerialGC',
         '-XX:-UsePerfData',
         '-Xshare:auto',
-        `-Xmx${heapMb('java', limits)}m`,
+        `-Xmx${javaHeapMb(limits)}m`,
         '-Xss64m',
         '-DONLINE_JUDGE=true',
         '-cp',
@@ -112,7 +114,7 @@ export const RUNNERS: Record<LanguageId, LanguageRunner> = {
   javascript: {
     source: 'main.js',
     compile: { image: 'judge-node', argv: [NODE, '--check', 'main.js'], artifact: 'main.js' },
-    run: node('javascript'),
+    run: NODE_RUN,
     outOfMemory: NODE_OOM,
   },
   typescript: {
@@ -122,7 +124,7 @@ export const RUNNERS: Record<LanguageId, LanguageRunner> = {
       argv: [NODE, '--disable-warning=ExperimentalWarning', '/opt/judge/strip-types.mjs', 'main.ts', 'main.js'],
       artifact: 'main.js',
     },
-    run: node('typescript'),
+    run: NODE_RUN,
     outOfMemory: NODE_OOM,
   },
   go: {

@@ -4,14 +4,14 @@
 # layer. Build them with `npm run judge:images`.
 #
 # Toolchains are copied out of the official images into a slim base: deleting files in a child
-# layer would not make the image any smaller.
+# layer would not make the image any smaller. The runner goes in last everywhere, so changing it does
+# not rebuild the toolchains.
 
 FROM gcc:13-bookworm AS runner
 COPY runner/runner.c /src/
 RUN gcc -std=gnu17 -Os -static -s -Wall -Wextra -Werror -o /runner /src/runner.c
 
 FROM debian:bookworm-slim AS base
-COPY --from=runner /runner /runner
 # Mount point for the tmpfs work directory; the root filesystem is read-only at run time.
 RUN mkdir /box && chown 10001:10001 /box
 USER 10001:10001
@@ -22,6 +22,7 @@ CMD ["60"]
 
 # Runs compiled C++, Go and Rust programs.
 FROM base AS judge-native
+COPY --from=runner /runner /runner
 
 FROM gcc:13-bookworm AS cpp-toolchain
 RUN cd /usr/local \
@@ -40,9 +41,9 @@ COPY cpp/flags /opt/judge/cpp.flags
 RUN header=$(find /usr/local/include/c++ -path '*/bits/stdc++.h') \
  && g++ @/opt/judge/cpp.flags -x c++-header "$header" -o "$header.gch"
 USER 10001:10001
+COPY --from=runner /runner /runner
 
 FROM python:3.11-slim-bookworm AS judge-python
-COPY --from=runner /runner /runner
 # The official image ships without .pyc files and ours is read-only, so without this every single
 # run would recompile the standard library modules it imports.
 RUN python -m compileall -q --invalidation-mode unchecked-hash /usr/local/lib/python3.11 \
@@ -50,6 +51,7 @@ RUN python -m compileall -q --invalidation-mode unchecked-hash /usr/local/lib/py
 USER 10001:10001
 WORKDIR /box
 ENV HOME=/box TMPDIR=/box LANG=C.UTF-8
+COPY --from=runner /runner /runner
 ENTRYPOINT ["/runner"]
 CMD ["60"]
 
@@ -71,6 +73,7 @@ RUN cd /tmp/warmup \
       -cp /opt/java/judge-compiler.jar CompileToJar Main.java main.jar \
  && rm -rf /tmp/warmup
 USER 10001:10001
+COPY --from=runner /runner /runner
 
 FROM base AS judge-node
 USER root
@@ -79,6 +82,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 \
 COPY --from=node:24-bookworm-slim /usr/local/bin/node /usr/local/bin/node
 COPY node/strip-types.mjs /opt/judge/strip-types.mjs
 USER 10001:10001
+COPY --from=runner /runner /runner
 
 FROM golang:1.25-bookworm AS go-toolchain
 ENV CGO_ENABLED=0 GOCACHE=/opt/go-cache GOTOOLCHAIN=local GOFLAGS=-trimpath
@@ -92,6 +96,7 @@ COPY --from=go-toolchain /usr/local/go /usr/local/go
 # Read-only at run time: go falls back to rebuilding what is missing and ignores failed writes.
 COPY --from=go-toolchain /opt/go-cache /opt/go-cache
 ENV CGO_ENABLED=0 GOCACHE=/opt/go-cache GOTOOLCHAIN=local GOFLAGS=-trimpath GO111MODULE=off
+COPY --from=runner /runner /runner
 
 FROM rust:1-slim-bookworm AS rust-toolchain
 RUN mv "$(rustc --print sysroot)" /opt/rust && cd /opt/rust \
@@ -104,3 +109,4 @@ RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev \
  && rm -rf /var/lib/apt/lists/* /usr/share/doc /usr/share/locale /usr/share/man /usr/lib/gcc/*/12/cc1 /usr/lib/gcc/*/12/lto1
 COPY --from=rust-toolchain /opt/rust /opt/rust
 USER 10001:10001
+COPY --from=runner /runner /runner

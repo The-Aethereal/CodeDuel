@@ -2,8 +2,8 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
-    // Sandbox tests wait for containers; the limit protects the Docker daemon rather than our CPU.
-    poolOptions: { forks: { maxForks: 3 } },
+    // Two sandboxed tests at a time in total: enough to stay near a minute, and gentle on the machine.
+    poolOptions: { forks: { maxForks: 1 } },
     projects: [
       { test: { name: 'unit', include: ['test/unit/**/*.test.ts'] } },
       {
@@ -13,7 +13,7 @@ export default defineConfig({
           testTimeout: 60_000,
           hookTimeout: 60_000,
           sequence: { concurrent: true },
-          maxConcurrency: 4,
+          maxConcurrency: 2,
         },
       },
     ],

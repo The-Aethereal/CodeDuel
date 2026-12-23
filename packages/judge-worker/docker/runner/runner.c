@@ -296,7 +296,10 @@ static _Noreturn void run_child(const struct exec_header *h, char **argv, char *
     limit(RLIMIT_FSIZE, (rlim_t)h->file_kb * 1024, (rlim_t)h->file_kb * 1024);
     limit(RLIMIT_NOFILE, h->open_files, h->open_files);
     limit(RLIMIT_STACK, (rlim_t)h->stack_kb * 1024, (rlim_t)h->stack_kb * 1024);
-    limit(RLIMIT_CORE, 0, 0);
+    /* One, not zero: when the host pipes core dumps to a handler (apport, systemd-coredump, WSL)
+     * the kernel ignores a zero limit and dumps anyway, which keeps a crashing program alive for
+     * seconds. One is its documented "no dump, not even to a pipe". */
+    limit(RLIMIT_CORE, 1, 1);
     /* RLIMIT_NPROC is per uid across all containers of the host; the pids cgroup does that job. */
 
     execve(argv[0], argv, envp);

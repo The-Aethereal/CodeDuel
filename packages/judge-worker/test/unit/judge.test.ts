@@ -1,7 +1,7 @@
 import { mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { effectiveLimits, LANGUAGE_IDS } from '@codeduel/shared';
+import { effectiveLimits, LANGUAGE_IDS, type LanguageId } from '@codeduel/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ArtifactCache } from '../../src/judge/cache';
 import { clip, TRUNCATED } from '../../src/judge/text';
@@ -60,14 +60,14 @@ describe('classify', () => {
 });
 
 describe('language runners', () => {
-  it.each(LANGUAGE_IDS)('%s has absolute commands that leave the runtime its share of memory', (id) => {
-    const { compile, run } = RUNNERS[id];
-    const limits = effectiveLimits(id, { time_limit_ms: 1000, memory_limit_mb: 256 });
-    const argv = run.argv(limits);
-    expect(compile.argv[0]).toMatch(/^\//);
-    expect(argv[0]).toMatch(/^\//);
-    const heap = argv.map((a) => /(?:-Xmx|--max-old-space-size=)(\d+)/.exec(a)?.[1]).find(Boolean);
-    if (heap) expect(Number(heap)).toBe(256);
+  const limitsFor = (id: LanguageId) => effectiveLimits(id, { time_limit_ms: 1000, memory_limit_mb: 256 });
+  it.each(LANGUAGE_IDS)('%s uses absolute commands, since there is no shell to search PATH', (id) => {
+    expect(RUNNERS[id].compile.argv[0]).toMatch(/^\//);
+    expect(RUNNERS[id].run.argv(limitsFor(id))[0]).toMatch(/^\//);
+  });
+  it('gives Java the whole problem limit as heap, and Node a cap that thrashes only past the limit', () => {
+    expect(RUNNERS.java.run.argv(limitsFor('java'))).toContain('-Xmx256m');
+    expect(RUNNERS.typescript.run.argv(limitsFor('typescript'))).toContain('--max-old-space-size=320');
   });
 });
 

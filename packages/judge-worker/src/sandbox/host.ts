@@ -166,7 +166,11 @@ export class SandboxHost {
         IpcMode: 'none',
         ReadonlyRootfs: true,
         // exec is needed: compiled programs run from here.
-        Tmpfs: { '/box': `rw,exec,nosuid,nodev,size=${o.workDirMb}m,mode=0700,uid=${UID},gid=${UID}` },
+        Tmpfs: {
+          '/box': `rw,exec,nosuid,nodev,size=${o.workDirMb}m,mode=0700,uid=${UID},gid=${UID}`,
+          // Docker mounts a world-writable message queue filesystem here by default.
+          '/dev/mqueue': 'ro,noexec,nosuid,nodev,size=4k',
+        },
         CapDrop: ['ALL'],
         SecurityOpt: ['no-new-privileges:true', `seccomp=${SECCOMP}`],
         PidsLimit: o.pids,
@@ -174,7 +178,8 @@ export class SandboxHost {
         // Equal to Memory means no swap.
         MemorySwap: memory,
         NanoCpus: Math.round(o.cpus * 1e9),
-        Ulimits: [{ Name: 'core', Soft: 0, Hard: 0 }],
+        // One rather than zero: see run_child() in runner.c.
+        Ulimits: [{ Name: 'core', Soft: 1, Hard: 1 }],
         // The protocol goes through the attached stream; do not also write it to disk.
         LogConfig: { Type: 'none', Config: {} },
         ...(this.opts.runtime ? { Runtime: this.opts.runtime } : {}),

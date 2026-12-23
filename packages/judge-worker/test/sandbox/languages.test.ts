@@ -36,14 +36,15 @@ fn main() {
 }`,
 };
 
-const BROKEN: Record<LanguageId, string> = {
-  cpp: 'int main() { return undeclared; }',
-  python: 'def broken(:\n  pass',
-  java: 'public class Main { void f() { int x = "text"; } }',
-  javascript: 'const = 5;',
-  typescript: 'const x: number = ;',
-  go: 'package main\nfunc main() { undeclared() }',
-  rust: 'fn main() { let x: i32 = "text"; }',
+/** A broken program and the part of the diagnosis its author needs to see. */
+const BROKEN: Record<LanguageId, [source: string, message: RegExp]> = {
+  cpp: ['int main() { return undeclared; }', /main\.cpp:1:.*error: ‘undeclared’ was not declared/],
+  python: ['def broken(:\n  pass', /main\.py", line 1[\s\S]*SyntaxError/],
+  java: ['public class Main { void f() { int x = "text"; } }', /Main\.java:1: error: incompatible types/],
+  javascript: ['const = 5;', /main\.js:1[\s\S]*SyntaxError/],
+  typescript: ['const x: number = ;', /const x: number = ;[\s\S]*Expression expected/],
+  go: ['package main\nfunc main() { undeclared() }', /main\.go:2:15: undefined: undeclared/],
+  rust: ['fn main() { let x: i32 = "text"; }', /mismatched types[\s\S]*main\.rs:1/],
 };
 
 describe.each(Object.keys(SUM) as LanguageId[])('%s', (language) => {
@@ -57,12 +58,12 @@ describe.each(Object.keys(SUM) as LanguageId[])('%s', (language) => {
   });
 
   it('reports compile errors with the compiler output', async () => {
-    const err = await prepare(language, BROKEN[language]).then(
+    const err = await prepare(language, BROKEN[language][0]).then(
       () => null,
       (e: unknown) => e,
     );
     expect(err).toBeInstanceOf(CompileError);
-    expect((err as Error).message).toMatch(/error|Error/);
+    expect((err as Error).message).toMatch(BROKEN[language][1]);
   });
 });
 

@@ -93,11 +93,13 @@ function startWorker<T extends SubmissionJob | RunJob>(
 
 try {
   await host.verify();
+  await heartbeat().catch((err: Error) => {
+    throw new Error(`Cannot reach Redis (${err.message}). Is it running, and is REDIS_URL right?`);
+  });
 } catch (err) {
   log.fatal((err as Error).message);
   process.exit(1);
 }
-await heartbeat();
 await reap().catch((err: unknown) => log.warn({ err }, 'initial reap failed'));
 const stopTimers = [every((WORKER_TTL_SECONDS * 1000) / 3, 'heartbeat', heartbeat), every(REAP_INTERVAL_MS, 'reap', reap)];
 
