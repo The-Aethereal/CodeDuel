@@ -46,3 +46,6 @@ packages/frontend/public/monaco/
 # Production deployment state
 deploy/.env
 deploy/backups/
+
+# Written by Next.js during builds
+packages/frontend/AGENTS.md

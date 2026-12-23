@@ -1,73 +1,46 @@
-import type { Metadata } from 'next';
-import { Inter, Fira_Code } from 'next/font/google';
+import type { Metadata, Viewport } from 'next';
+import localFont from 'next/font/local';
+import { headers } from 'next/headers';
+import type { ReactNode } from 'react';
+import { AppShell } from '@/components/app-shell';
+import { THEME_SCRIPT } from '@/lib/theme-script';
+import { siteUrl } from '@/lib/server-env';
 import './globals.css';
-import { AuthProvider } from '@/lib/AuthContext';
-import { ThemeProvider } from '@/lib/ThemeContext';
-import { ToastProvider } from '@/components/ui/Toast';
-import Navbar from '@/components/Navbar';
-import Footer from '@/components/Footer';
-import PageTransition from '@/components/PageTransition';
-import { ThemeScript } from '@/components/ThemeScript';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
-const firaCode = Fira_Code({ subsets: ['latin'], variable: '--font-mono' });
+const sans = localFont({ src: '../assets/fonts/GeistVF.woff', variable: '--font-geist-sans', weight: '100 900' });
+const mono = localFont({ src: '../assets/fonts/GeistMonoVF.woff', variable: '--font-geist-mono', weight: '100 900' });
 
-export const metadata: Metadata = {
-  title: 'CodeDuel',
-  description: 'Code Evaluation and Contest Platform',
-  metadataBase: process.env.NEXT_PUBLIC_SITE_URL
-    ? new URL(process.env.NEXT_PUBLIC_SITE_URL)
-    : undefined,
-  icons: {
-    icon: [{ url: '/images/codeduel-logo.png', type: 'image/png' }],
-    apple: [{ url: '/images/codeduel-logo.png', type: 'image/png' }],
-  },
-  openGraph: {
-    title: 'CodeDuel',
-    description: 'Compete. Code. Conquer. — Real-time duels and async code judging.',
-    siteName: 'CodeDuel',
-    type: 'website',
-    images: [
-      {
-        url: '/images/codeduel-logo.png',
-        width: 768,
-        height: 714,
-        alt: 'CodeDuel — Compete. Code. Conquer.',
-      },
-    ],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'CodeDuel',
-    description: 'Compete. Code. Conquer. — Real-time duels and async code judging.',
-    images: ['/images/codeduel-logo.png'],
-  },
+const description = 'Live 1v1 programming duels. Two people, one problem, and the first accepted solution wins.';
+
+export function generateMetadata(): Metadata {
+  return {
+    metadataBase: new URL(siteUrl()),
+    title: { default: 'CodeDuel', template: '%s | CodeDuel' },
+    description,
+    applicationName: 'CodeDuel',
+    openGraph: { siteName: 'CodeDuel', type: 'website', title: 'CodeDuel', description },
+    twitter: { card: 'summary_large_image' },
+  };
+}
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: dark)', color: '#0e1113' },
+    { media: '(prefers-color-scheme: light)', color: '#f3f5f6' },
+  ],
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Reading the nonce makes every page render per request, which also keeps SITE_URL a runtime setting.
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-theme="dark" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
-        <ThemeScript />
+        {/* Browsers hide nonces from scripts, so React would otherwise report a mismatch. */}
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body
-        className={`${inter.variable} ${firaCode.variable} font-sans bg-background text-foreground min-h-screen flex flex-col antialiased`}
-      >
-        <ThemeProvider>
-          <ToastProvider>
-            <AuthProvider>
-              <Navbar />
-              <main className="flex-1">
-                <PageTransition>{children}</PageTransition>
-              </main>
-              <Footer />
-            </AuthProvider>
-          </ToastProvider>
-        </ThemeProvider>
+      <body>
+        <AppShell>{children}</AppShell>
       </body>
     </html>
   );

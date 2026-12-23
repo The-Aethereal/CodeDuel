@@ -1,3 +1,3 @@
-export function cn(...classes: (string | false | null | undefined)[]) {
-  return classes.filter(Boolean).join(' ');
-}
+export type ClassValue = string | false | null | undefined;
+
+export const cn = (...parts: ClassValue[]) => parts.filter(Boolean).join(' ');

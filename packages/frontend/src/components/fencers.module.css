@@ -1,0 +1,60 @@
+.stage {
+  position: relative;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  line-height: 1.12;
+  white-space: pre;
+  user-select: none;
+}
+.fencer {
+  position: absolute;
+  top: 0;
+  will-change: transform;
+}
+.left {
+  left: 0;
+  animation: advance 6.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+.right {
+  right: 0;
+  animation: retreat 6.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+.pose {
+  position: absolute;
+  inset: 0 auto auto 0;
+}
+.right .pose {
+  inset: 0 0 auto auto;
+}
+.guardL { animation: guard 6.4s steps(1) infinite; }
+.lungeL { animation: lunge 6.4s steps(1) infinite; opacity: 0; }
+.guardR { animation: guard 6.4s steps(1) -3.2s infinite; }
+.lungeR { animation: lunge 6.4s steps(1) -3.2s infinite; opacity: 0; }
+
+/* The left fencer attacks in the first half of the cycle, the right one in the second. */
+@keyframes guard {
+  0%, 100% { opacity: 1; }
+  24% { opacity: 0; }
+  36% { opacity: 1; }
+}
+@keyframes lunge {
+  0%, 100% { opacity: 0; }
+  24% { opacity: 1; }
+  36% { opacity: 0; }
+}
+@keyframes advance {
+  0%, 20% { transform: none; }
+  25%, 34% { transform: translateX(5%); }
+  42%, 70% { transform: none; }
+  76%, 84% { transform: translateX(-4%); }
+  94%, 100% { transform: none; }
+}
+@keyframes retreat {
+  0%, 20% { transform: none; }
+  26%, 34% { transform: translateX(4%); }
+  44%, 70% { transform: none; }
+  75%, 84% { transform: translateX(-5%); }
+  92%, 100% { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .left, .right, .guardL, .guardR, .lungeL, .lungeR { animation: none; }
+}
