@@ -1,25 +1,31 @@
 {
   "name": "judge-worker",
-  "version": "1.0.0",
-  "description": "Standalone code execution and evaluation sandbox worker",
-  "main": "dist/index.js",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
   "scripts": {
-    "build": "tsc",
-    "start": "node dist/index.js",
-    "dev": "tsx watch src/index.ts"
+    "dev": "tsx watch src/index.ts",
+    "build": "tsup",
+    "start": "node --import ./dist/tracing.js dist/index.js",
+    "typecheck": "tsc -p .",
+    "test": "vitest run --project unit",
+    "test:sandbox": "vitest run --project sandbox"
   },
   "dependencies": {
     "@codeduel/database": "*",
+    "@codeduel/server-kit": "*",
+    "@codeduel/shared": "*",
     "@socket.io/redis-emitter": "^5.1.0",
-    "bullmq": "^5.0.0",
-    "dockerode": "^5.0.0",
-    "dotenv": "^16.0.0",
-    "ioredis": "^5.0.0"
+    "bullmq": "^5.66.0",
+    "dockerode": "^4.0.9",
+    "ioredis": "^5.8.0"
   },
   "devDependencies": {
-    "@types/dockerode": "^4.0.1",
-    "@types/node": "^20.0.0",
-    "ts-node-dev": "^2.0.0",
-    "typescript": "^5.0.0"
+    "@types/dockerode": "^3.3.47",
+    "@types/node": "^22.0.0",
+    "tsup": "^8.5.0",
+    "tsx": "^4.20.0",
+    "typescript": "~5.9.3",
+    "vitest": "^3.2.4"
   }
 }

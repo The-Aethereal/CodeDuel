@@ -8,6 +8,7 @@ build/
 # Local env
 .env
 .env.*
+!.env.example
 
 # Editor
 .DS_Store

@@ -1,5 +1,7 @@
 generator client {
   provider = "prisma-client-js"
+  // Windows/macOS dev, Debian production image.
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
 }
 
 datasource db {
@@ -36,46 +38,91 @@ enum Language {
   python
   java
   javascript
+  typescript
   go
   rust
+}
+
+enum CheckerType {
+  lines
+  tokens
+  float
+  custom
 }
 
 enum DuelStatus {
   WAITING
   ONGOING
   FINISHED
+  CANCELLED
+}
+
+enum DuelSource {
+  LOBBY
+  MATCHMAKING
+}
+
+enum DuelEndReason {
+  SOLVED
+  TIMEOUT
+  RESIGNATION
+  ABANDONED
+  CANCELLED
 }
 
 model User {
-  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email          String    @unique @db.VarChar(255)
-  username       String    @unique @db.VarChar(50)
-  password_hash  String
-  role           Role      @default(participant)
-  avatar_url     String?
-  created_at     DateTime  @default(now()) @db.Timestamptz
-  updated_at     DateTime  @default(now()) @updatedAt @db.Timestamptz
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email         String    @unique @db.VarChar(255)
+  username      String    @unique @db.VarChar(50)
+  password_hash String
+  role          Role      @default(participant)
+  avatar_url    String?
+  bio           String?   @db.VarChar(280)
+  is_banned     Boolean   @default(false)
+  created_at    DateTime  @default(now()) @db.Timestamptz
+  updated_at    DateTime  @default(now()) @updatedAt @db.Timestamptz
 
-  refresh_tokens RefreshToken[]
-  problems       Problem[]
-  submissions    Submission[]
-  activity_logs ActivityLog[]
+  // Glicko-2 state. `rating` continues the old `duel_elo` column.
+  rating                Float     @default(1200)
+  rating_deviation      Float     @default(350)
+  volatility            Float     @default(0.06)
+  peak_rating           Float     @default(1200)
+  last_rated_at         DateTime? @db.Timestamptz
+  problems_solved_count Int       @default(0)
+
+  refresh_tokens    RefreshToken[]
+  problems          Problem[]
+  submissions       Submission[]
+  activity_logs     ActivityLog[]
+  solved            SolvedProblem[]
   created_duels     DuelRoom[]        @relation("CreatedDuels")
   duel_activities   DuelParticipant[]
-  duel_elo              Int            @default(1200) // Standard starting ELO
-  problems_solved_count Int            @default(0)
-  match_histories       MatchHistory[]
+  match_histories   MatchHistory[]
+  standings         SeasonStanding[]
+  achievements      UserAchievement[]
+  integrity_signals IntegritySignal[]
+
+  @@index([rating(sort: Desc)])
 }
 
+/// One row per issued refresh token. Rotation marks a row used and inserts its successor in the same
+/// family; presenting a used token again revokes the whole family.
 model RefreshToken {
-  id          String   @id @db.Uuid
-  user_id     String   @db.Uuid
-  token_hash  String
-  expires_at  DateTime @db.Timestamptz
-  revoked     Boolean  @default(false)
-  created_at  DateTime @default(now()) @db.Timestamptz
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id    String    @db.Uuid
+  family_id  String    @db.Uuid
+  token_hash String    @unique
+  expires_at DateTime  @db.Timestamptz
+  used_at    DateTime? @db.Timestamptz
+  revoked    Boolean   @default(false)
+  user_agent String?   @db.VarChar(255)
+  created_at DateTime  @default(now()) @db.Timestamptz
 
   user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([family_id])
+  @@index([expires_at])
 }
 
 model Problem {
@@ -86,6 +133,7 @@ model Problem {
   input_format    String?
   output_format   String?
   constraints     String?
+  editorial       String?
   difficulty      Difficulty
   time_limit_ms   Int        @default(2000)
   memory_limit_mb Int        @default(256)
@@ -94,96 +142,189 @@ model Problem {
   created_at      DateTime   @default(now()) @db.Timestamptz
   updated_at      DateTime   @default(now()) @updatedAt @db.Timestamptz
 
-  author      User?        @relation(fields: [created_by], references: [id], onDelete: SetNull)
-  submissions Submission[]
-  test_cases TestCase[]
+  checker_type       CheckerType @default(lines)
+  float_tolerance    Float       @default(0.000001)
+  checker_language   Language?
+  checker_source     String?
+  reference_language Language?
+  reference_source   String?
+  generator_language Language?
+  generator_source   String?
+
+  /// Maintained by the judge as verdicts land.
+  submissions_count Int @default(0)
+  accepted_count    Int @default(0)
+
+  author        User?           @relation(fields: [created_by], references: [id], onDelete: SetNull)
+  submissions   Submission[]
+  test_cases    TestCase[]
   activity_logs ActivityLog[]
-  duels           DuelRoom[]
-  tags Tag[]
+  duels         DuelRoom[]
+  solved_by     SolvedProblem[]
+  tags          Tag[]
+
+  @@index([is_published, difficulty])
 }
 
 model Submission {
-  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  user_id         String?          @db.Uuid
-  problem_id      String           @db.Uuid
-  language        Language
-  source_code     String
-  status          SubmissionStatus @default(pending)
-  score           Int              @default(0)
-  exec_time_ms    Int?
-  memory_used_mb  Float?
-  judge_output    String?
-  submitted_at    DateTime         @default(now()) @db.Timestamptz
-  judged_at       DateTime?        @db.Timestamptz
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id        String?          @db.Uuid
+  problem_id     String           @db.Uuid
+  language       Language
+  source_code    String
+  status         SubmissionStatus @default(pending)
+  score          Int              @default(0)
+  passed_tests   Int              @default(0)
+  total_tests    Int              @default(0)
+  exec_time_ms   Int?
+  memory_used_mb Float?
+  judge_output   String?
+  submitted_at   DateTime         @default(now()) @db.Timestamptz
+  judged_at      DateTime?        @db.Timestamptz
+  room_id        String?          @db.Uuid
 
-  user    User?   @relation(fields: [user_id], references: [id], onDelete: SetNull)
-  problem Problem @relation(fields: [problem_id], references: [id], onDelete: Cascade)
+  user         User?                  @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  problem      Problem                @relation(fields: [problem_id], references: [id], onDelete: Cascade)
+  room         DuelRoom?              @relation(fields: [room_id], references: [id], onDelete: SetNull)
   test_results SubmissionTestResult[]
-  room_id     String?   @db.Uuid
-  room        DuelRoom? @relation(fields: [room_id], references: [id], onDelete: SetNull)
+
+  @@index([user_id, submitted_at(sort: Desc)])
+  @@index([problem_id, user_id, status])
+  @@index([room_id, submitted_at])
+  @@index([status, submitted_at])
+  @@index([submitted_at])
 }
+
 model TestCase {
   id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   problem_id      String   @db.Uuid
-  input_data      String   // DB TEXT by default in Prisma for string
+  input_data      String
   expected_output String
   is_sample       Boolean  @default(false)
+  explanation     String?
   order_index     Int      @default(0)
   created_at      DateTime @default(now()) @db.Timestamptz
 
-  problem Problem @relation(fields: [problem_id], references: [id], onDelete: Cascade)
-
-  @@map("test_cases") // Maps to the table name in your architecture state
+  problem      Problem                @relation(fields: [problem_id], references: [id], onDelete: Cascade)
   test_results SubmissionTestResult[]
+
+  @@index([problem_id, order_index])
+  @@map("test_cases")
 }
+
 model SubmissionTestResult {
-  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  submission_id   String   @db.Uuid
-  test_case_id    String   @db.Uuid
-  status          SubmissionStatus
-  exec_time_ms    Int?
-  memory_used_mb  Float?
-  actual_output   String?
-  order_index     Int      @default(0)
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  submission_id  String           @db.Uuid
+  test_case_id   String           @db.Uuid
+  status         SubmissionStatus
+  exec_time_ms   Int?
+  memory_used_mb Float?
+  actual_output  String?
+  stderr         String?
+  order_index    Int              @default(0)
 
   submission Submission @relation(fields: [submission_id], references: [id], onDelete: Cascade)
   test_case  TestCase   @relation(fields: [test_case_id], references: [id], onDelete: Cascade)
 
+  @@unique([submission_id, order_index])
+  @@index([test_case_id])
   @@map("submission_test_results")
 }
 
+/// First accepted solution per user and problem. The unique key is what makes "first solve" race-free.
+model SolvedProblem {
+  user_id    String   @db.Uuid
+  problem_id String   @db.Uuid
+  solved_at  DateTime @default(now()) @db.Timestamptz
+
+  user    User    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  problem Problem @relation(fields: [problem_id], references: [id], onDelete: Cascade)
+
+  @@id([user_id, problem_id])
+  @@index([problem_id, solved_at])
+  @@map("solved_problems")
+}
+
 model ActivityLog {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  user_id     String   @db.Uuid
-  problem_id  String?  @db.Uuid
-  event_type  String
-  event_date  DateTime @default(now())
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id    String   @db.Uuid
+  problem_id String?  @db.Uuid
+  event_type String
+  event_date DateTime @default(now())
 
-  user        User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  problem     Problem? @relation(fields: [problem_id], references: [id], onDelete: SetNull)
+  user    User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  problem Problem? @relation(fields: [problem_id], references: [id], onDelete: SetNull)
 
+  @@index([user_id, event_date])
   @@map("activity_logs")
 }
 
-model DuelRoom {
-  id            String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code          String            @unique
-  difficulty    String
-  duration_mins Int
-  status        DuelStatus        @default(WAITING)
-  problem_id    String?           @db.Uuid
-  creator_id    String            @db.Uuid
-  created_at    DateTime          @default(now())
-  started_at    DateTime?
-  ended_at      DateTime?
+model Season {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  number    Int      @unique
+  name      String
+  starts_at DateTime @db.Timestamptz
+  ends_at   DateTime @db.Timestamptz
+  is_active Boolean  @default(true)
 
-  creator       User              @relation("CreatedDuels", fields: [creator_id], references: [id], onDelete: Cascade)
-  problem       Problem?          @relation(fields: [problem_id], references: [id], onDelete: SetNull)
-  participants  DuelParticipant[]
-  winner_id     String?   @db.Uuid
-  match_histories MatchHistory[]   // ← add this
-  submissions Submission[]
-  
+  standings       SeasonStanding[]
+  duels           DuelRoom[]
+  match_histories MatchHistory[]
+
+  @@map("seasons")
+}
+
+model SeasonStanding {
+  season_id   String   @db.Uuid
+  user_id     String   @db.Uuid
+  rating      Float
+  peak_rating Float
+  wins        Int      @default(0)
+  losses      Int      @default(0)
+  draws       Int      @default(0)
+  updated_at  DateTime @default(now()) @updatedAt @db.Timestamptz
+
+  season Season @relation(fields: [season_id], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@id([season_id, user_id])
+  @@index([season_id, rating(sort: Desc)])
+  @@map("season_standings")
+}
+
+model DuelRoom {
+  id               String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code             String         @unique
+  difficulty       Difficulty
+  duration_mins    Int
+  status           DuelStatus     @default(WAITING)
+  source           DuelSource     @default(LOBBY)
+  rated            Boolean        @default(false)
+  allow_spectators Boolean        @default(true)
+  problem_id       String?        @db.Uuid
+  creator_id       String         @db.Uuid
+  season_id        String?        @db.Uuid
+  created_at       DateTime       @default(now()) @db.Timestamptz
+  /// May lie in the future while the countdown runs.
+  started_at       DateTime?      @db.Timestamptz
+  ends_at          DateTime?      @db.Timestamptz
+  ended_at         DateTime?      @db.Timestamptz
+  winner_id        String?        @db.Uuid
+  end_reason       DuelEndReason?
+  rematch_code     String?
+
+  creator           User              @relation("CreatedDuels", fields: [creator_id], references: [id], onDelete: Cascade)
+  problem           Problem?          @relation(fields: [problem_id], references: [id], onDelete: SetNull)
+  season            Season?           @relation(fields: [season_id], references: [id], onDelete: SetNull)
+  participants      DuelParticipant[]
+  match_histories   MatchHistory[]
+  submissions       Submission[]
+  events            DuelEvent[]
+  snapshots         DuelSnapshot[]
+  integrity_signals IntegritySignal[]
+
+  @@index([status, ends_at])
+  @@index([created_at])
   @@map("duel_rooms")
 }
 
@@ -191,33 +332,99 @@ model DuelParticipant {
   id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   room_id   String   @db.Uuid
   user_id   String   @db.Uuid
-  joined_at DateTime @default(now())
+  seat      Int      @default(0)
+  joined_at DateTime @default(now()) @db.Timestamptz
 
-  room      DuelRoom @relation(fields: [room_id], references: [id], onDelete: Cascade)
-  user      User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  room DuelRoom @relation(fields: [room_id], references: [id], onDelete: Cascade)
+  user User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@unique([room_id, user_id])
+  @@index([user_id])
   @@map("duel_participants")
 }
+
+/// Timeline entries that cannot be derived from submissions (connection drops, resignations).
+model DuelEvent {
+  id      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  room_id String   @db.Uuid
+  user_id String?  @db.Uuid
+  type    String   @db.VarChar(32)
+  at      DateTime @default(now()) @db.Timestamptz
+
+  room DuelRoom @relation(fields: [room_id], references: [id], onDelete: Cascade)
+
+  @@index([room_id, at])
+  @@map("duel_events")
+}
+
+/// Periodic editor contents during a duel, played back in the recap.
+model DuelSnapshot {
+  id       BigInt   @id @default(autoincrement())
+  room_id  String   @db.Uuid
+  user_id  String   @db.Uuid
+  at_ms    Int
+  language Language
+  source   String
+
+  room DuelRoom @relation(fields: [room_id], references: [id], onDelete: Cascade)
+
+  @@index([room_id, user_id, at_ms])
+  @@map("duel_snapshots")
+}
+
+/// Behavioural telemetry from duels. Counts and sizes only; never clipboard contents.
+model IntegritySignal {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  room_id    String   @db.Uuid
+  user_id    String   @db.Uuid
+  kind       String   @db.VarChar(32)
+  amount     Int      @default(0)
+  created_at DateTime @default(now()) @db.Timestamptz
+
+  room DuelRoom @relation(fields: [room_id], references: [id], onDelete: Cascade)
+  user User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([room_id, user_id])
+  @@index([created_at])
+  @@map("integrity_signals")
+}
+
 model Tag {
-  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name      String    @unique
-  problems  Problem[]
+  id       String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name     String    @unique
+  problems Problem[]
 
   @@map("tags")
 }
+
 model MatchHistory {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   user_id     String   @db.Uuid
   opponent_id String?  @db.Uuid
   room_id     String   @db.Uuid
-  result      String   // "win", "loss", "tie"
-  elo_change  Int      // e.g., +14, -12
-  new_elo     Int      // The user's new ELO after this match
-  created_at  DateTime @default(now())
+  season_id   String?  @db.Uuid
+  result      String // "win", "loss", "tie"
+  rated       Boolean  @default(true)
+  elo_change  Int
+  new_elo     Int
+  created_at  DateTime @default(now()) @db.Timestamptz
 
-  user        User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  room        DuelRoom @relation(fields: [room_id], references: [id], onDelete: Cascade)
+  user   User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  room   DuelRoom @relation(fields: [room_id], references: [id], onDelete: Cascade)
+  season Season?  @relation(fields: [season_id], references: [id], onDelete: SetNull)
 
+  @@unique([room_id, user_id])
+  @@index([user_id, created_at])
   @@map("match_histories")
+}
+
+model UserAchievement {
+  user_id        String   @db.Uuid
+  achievement_id String   @db.VarChar(40)
+  earned_at      DateTime @default(now()) @db.Timestamptz
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@id([user_id, achievement_id])
+  @@map("user_achievements")
 }

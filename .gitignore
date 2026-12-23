@@ -18,6 +18,7 @@ coverage/
 # Environment variables
 .env
 .env.*
+!.env.example
 .env.local
 
 # Logs
@@ -38,3 +39,6 @@ docker-compose.override.yml
 
 # Misc
 Thumbs.db
+
+# Self-hosted Monaco (copied from node_modules at install)
+packages/frontend/public/monaco/
