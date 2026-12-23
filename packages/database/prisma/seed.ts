@@ -10,16 +10,19 @@ import { rateDuel, newRating, type RatingState } from '../../shared/src/rating';
 import { prisma, type Prisma } from '../src/index';
 import { easy } from './problems/easy';
 import { hard } from './problems/hard';
+import { library } from './problems/library/index';
 import { Rng, type SeedProblem } from './problems/kit';
 import { medium } from './problems/medium';
 
 const force = process.argv.includes('--force');
 const production = process.env.NODE_ENV === 'production';
 const demo = process.argv.includes('--demo') || (!production && !process.argv.includes('--no-demo'));
-const PROBLEMS = [...easy, ...medium, ...hard];
+const STARTERS = [...easy, ...medium, ...hard];
+const PROBLEMS = [...STARTERS, ...library];
 const DEMO_PLAYERS = ['parry_queen', 'segfault_sam', 'nullbyte', 'riposte', 'lazy_prop', 'amortized', 'big_o_no', 'tle_again'];
-/** First publication date; the rest follow one per day so "newest first" has a meaningful order. */
+/** Publication dates give "newest first" a meaningful order: starters one per day, then the library two hours apart. */
 const EPOCH = Date.UTC(2026, 10, 1);
+const publishedAt = (i: number) => new Date(EPOCH + Math.min(i, STARTERS.length) * 86_400_000 + Math.max(0, i - STARTERS.length) * 7_200_000);
 
 function required(name: string): string {
   const value = process.env[name];
@@ -65,7 +68,7 @@ async function seedProblem(p: SeedProblem, index: number, authorId: string): Pro
     memory_limit_mb: p.memory_limit_mb ?? 256,
     is_published: true,
     created_by: authorId,
-    created_at: new Date(EPOCH + index * 86_400_000),
+    created_at: publishedAt(index),
     checker_type: checker?.type ?? 'lines',
     float_tolerance: checker?.type === 'float' ? checker.tolerance : 1e-6,
     checker_language: checker?.type === 'custom' ? 'python' : null,

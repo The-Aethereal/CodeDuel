@@ -10,6 +10,7 @@
     "db:migrate": "node ../../scripts/with-env.mjs prisma migrate dev",
     "db:deploy": "node ../../scripts/with-env.mjs prisma migrate deploy",
     "db:seed": "node ../../scripts/with-env.mjs tsx prisma/seed.ts",
+    "problems:verify": "tsx prisma/verify.ts",
     "typecheck": "tsc -p .",
     "postinstall": "prisma generate"
   },
