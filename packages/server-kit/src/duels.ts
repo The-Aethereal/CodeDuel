@@ -11,6 +11,8 @@ import type { Publish } from './publisher';
 import { ensureSeason } from './seasons';
 
 type Tx = Prisma.TransactionClient;
+/** Holds `rematch_code` while the rematch is being created; never shown to clients. */
+const CREATING = 'PENDING';
 
 export interface DuelDeps {
   redis: Redis;
@@ -133,7 +135,7 @@ export async function getDuelView(where: { id: string } | { code: string }, redi
     ended_at: room.ended_at?.toISOString() ?? null,
     winner_id: room.winner_id,
     end_reason: room.end_reason,
-    rematch: { offered_by: offers, next_code: room.rematch_code },
+    rematch: { offered_by: offers, next_code: room.rematch_code === CREATING ? null : room.rematch_code },
     server_time: at.toISOString(),
   };
 }
@@ -412,17 +414,17 @@ export async function requestRematch(userId: string, code: string, deps: DuelDep
   if (room.rematch_code) return getDuelView({ code }, deps.redis);
   const offers = await offerRematch(deps.redis, room.id, userId);
   if (ids.length === 2 && ids.every((i) => offers.includes(i))) {
-    const claimed = await prisma.duelRoom.updateMany({ where: { id: room.id, rematch_code: null }, data: { rematch_code: 'PENDING' } });
-    if (claimed.count === 1) {
-      try {
-        const next = await createStartedDuel([ids[1]!, ids[0]!], {
-          rated: room.rated, duration_mins: room.duration_mins, difficulty: room.difficulty, source: room.source,
-        }, deps);
-        await prisma.duelRoom.update({ where: { id: room.id }, data: { rematch_code: next.code } });
-      } catch (err) {
-        await prisma.duelRoom.update({ where: { id: room.id }, data: { rematch_code: null } });
-        throw err;
-      }
+    const claimed = await prisma.duelRoom.updateMany({ where: { id: room.id, rematch_code: null }, data: { rematch_code: CREATING } });
+    // Someone else is creating it and will broadcast; our older view could overwrite theirs on clients.
+    if (claimed.count === 0) return getDuelView({ code }, deps.redis);
+    try {
+      const next = await createStartedDuel([ids[1]!, ids[0]!], {
+        rated: room.rated, duration_mins: room.duration_mins, difficulty: room.difficulty, source: room.source,
+      }, deps);
+      await prisma.duelRoom.update({ where: { id: room.id }, data: { rematch_code: next.code } });
+    } catch (err) {
+      await prisma.duelRoom.update({ where: { id: room.id }, data: { rematch_code: null } });
+      throw err;
     }
   }
   return broadcastDuel({ code }, deps);

@@ -120,7 +120,8 @@ const testCaseFields = z.object({
   explanation: z.string().max(5_000).nullish(),
 });
 export const createTestCaseSchema = testCaseFields;
-export const updateTestCaseSchema = testCaseFields.partial();
+// Without the default: `.partial()` keeps defaults alive, so editing only the input would clear `is_sample`.
+export const updateTestCaseSchema = testCaseFields.extend({ is_sample: z.boolean() }).partial();
 export const bulkTestCasesSchema = z.object({
   mode: z.enum(['append', 'replace']),
   cases: z.array(testCaseFields).min(1).max(LIMITS.bulkCases),
