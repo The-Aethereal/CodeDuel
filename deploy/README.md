@@ -62,7 +62,11 @@ Version 1 was set up with `prisma db push` and has no migration history. Mark th
 once, then deploy as usual. Ratings, submissions and duels are kept.
 
 ```bash
-DATABASE_URL=... npx prisma migrate resolve --applied 20261224000000_init   # in packages/database
+# in deploy/, once the old data is in the stack's own PostgreSQL
+docker compose --env-file .env run --rm migrate npx prisma migrate resolve --applied 20261224000000_init
+
+# or in packages/database, for a database you can reach directly
+DATABASE_URL=... npx prisma migrate resolve --applied 20261224000000_init
 ```
 
 Everyone has to sign in again.
