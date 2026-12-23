@@ -1,15 +1,1 @@
-# Dependencies
-node_modules/
-
-# Built files
 dist/
-build/
-
-# Local env
-.env
-.env.*
-!.env.example
-
-# Editor
-.DS_Store
-.vscode/
