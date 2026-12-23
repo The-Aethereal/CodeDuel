@@ -55,11 +55,8 @@ say "Starting databases"
 dc up -d --wait postgres redis
 
 if dc exec -T postgres psql -U codeduel -d codeduel -Atc "select to_regclass('\"User\"')" | grep -q User; then
-  mkdir -p backups
-  file="backups/$(date -u +%Y%m%dT%H%M%SZ).dump"
-  say "Backing up the database to deploy/$file"
-  dc exec -T postgres pg_dump -U codeduel -Fc codeduel > "$file"
-  ls -1t backups/*.dump | tail -n +11 | xargs -r rm --
+  say "Backing up the database"
+  ./backup.sh
 fi
 
 say "Migrating"

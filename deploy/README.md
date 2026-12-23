@@ -36,7 +36,8 @@ Browsers accept the session cookie over plain HTTP only on `localhost`, so any o
 git pull && ./deploy/deploy.sh
 ```
 
-Each run backs up the database to `deploy/backups/` before migrating and keeps the last ten. The API and
+Each run backs up the database to `deploy/backups/` before migrating. `./deploy/backup.sh --install` adds a
+nightly backup as well; the newest 14 are kept. The API and
 judge finish the work they have in hand before stopping; players reconnect and recover on their own.
 
 To roll back the code, check out the previous commit and run the script again. Migrations are not
