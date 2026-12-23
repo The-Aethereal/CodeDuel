@@ -17,7 +17,9 @@ export function ActivityIndicator() {
   const show = duel ?? (queue?.in_queue ? queue : null);
   const now = useServerNow(1000, !!show);
   if (duel && !path.startsWith(`/duels/${duel.code}`)) {
-    const running = duel.phase === 'live' && duel.ends_at;
+    // Away from the duel page nobody pushes the start to us, so go by the clock.
+    const started = duel.phase === 'live' || (duel.phase === 'countdown' && now > 0 && !!duel.starts_at && now >= Date.parse(duel.starts_at));
+    const running = started && duel.ends_at;
     return (
       <Link href={`/duels/${duel.code}`} className="flex h-7 items-center gap-2 rounded-md bg-you-wash px-2.5 text-xs text-you hover:bg-you-wash/80">
         <Sword size={14} />

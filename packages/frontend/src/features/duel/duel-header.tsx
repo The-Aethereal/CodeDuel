@@ -67,13 +67,15 @@ export function PlayerScore({ player, side, me = false }: { player: DuelPlayer |
 }
 
 export function DuelClock({ view, now, className }: { view: DuelView; now: number; className?: string }) {
-  const left = view.ends_at && now ? Date.parse(view.ends_at) - now : null;
+  // Once it is over the clock shows what was left, rather than running on.
+  const at = view.ended_at ? Date.parse(view.ended_at) : now;
+  const left = view.ends_at && at ? Math.max(0, Date.parse(view.ends_at) - at) : null;
   const minutes = left === null ? null : Math.ceil(left / 60_000);
   // Announce milestones only; a clock that speaks every second is unusable.
-  const milestone = left === null || left <= 0 ? '' : left <= 10_000 ? '10 seconds left' : minutes === 1 ? '1 minute left' : minutes === 5 ? '5 minutes left' : '';
+  const milestone = left === null || left <= 0 || view.phase !== 'live' ? '' : left <= 10_000 ? '10 seconds left' : minutes === 1 ? '1 minute left' : minutes === 5 ? '5 minutes left' : '';
   return (
     <>
-      <span role="timer" aria-label="Time left" className={cn('num font-semibold', left !== null && left < 60_000 && left > 0 && 'animate-blink', className)}>
+      <span role="timer" aria-label="Time left" className={cn('num font-semibold', left !== null && left < 60_000 && left > 0 && view.phase === 'live' && 'animate-blink', className)}>
         {left === null ? '--:--' : formatClock(left)}
       </span>
       <span role="status" className="sr-only">

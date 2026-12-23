@@ -3,7 +3,7 @@
 import type { DuelView } from '@codeduel/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Piste } from '@/components/piste';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/states';
@@ -33,11 +33,13 @@ export function RematchButton({ view, meId, onView }: { view: DuelView; meId: st
   const offered = view.rematch.offered_by.includes(meId);
   const theirs = view.rematch.offered_by.some((id) => id !== meId);
   const next = view.rematch.next_code;
+  // A rematch that already existed when this opened is history; following it would make the recap unreachable.
+  const [old] = useState(next);
   const m = useMutation({ mutationFn: () => duelAction(view.code, 'rematch'), onSuccess: (v) => v && onView(v) });
   useEffect(() => {
     // Only pull people who agreed to a rematch; someone reading the recap should not be moved.
-    if (next && offered) router.push(`/duels/${next}`);
-  }, [next, offered, router]);
+    if (next && next !== old && offered) router.push(`/duels/${next}`);
+  }, [next, old, offered, router]);
   if (next) return <ButtonLink href={`/duels/${next}`}>Go to the rematch</ButtonLink>;
   return (
     <>

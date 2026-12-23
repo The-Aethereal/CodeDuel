@@ -4,6 +4,7 @@ import { isFinal, type DuelView, type ServerToClientEvents, type SubmissionStatu
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '@/lib/api';
+import { patchUser } from '@/lib/auth';
 import { hintServerTime } from '@/lib/clock';
 import { fetchDuel, keys } from '@/lib/queries';
 import { ensureConnected, type AppSocket } from '@/lib/realtime';
@@ -52,6 +53,12 @@ export function useDuel(code: string) {
     },
     [qc, code],
   );
+
+  // Views carry current ratings; the top bar still has the one from sign-in.
+  const rating = query.data?.players.find((p) => p.id === userId)?.rating;
+  useEffect(() => {
+    if (rating !== undefined) patchUser({ rating });
+  }, [rating]);
 
   useEffect(() => {
     if (!ready) return;

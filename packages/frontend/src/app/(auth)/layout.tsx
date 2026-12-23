@@ -9,7 +9,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       </div>
       <div className="hidden overflow-hidden pt-14 md:block">
         <Fencers still className="text-[9px] opacity-70 lg:text-[11px]" />
-        <div className="w-[72ch] max-w-full border-t border-line-strong" />
+        <div className="border-t border-line-strong" />
       </div>
     </div>
   );

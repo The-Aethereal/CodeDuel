@@ -110,8 +110,8 @@ export function useActiveDuel() {
     queryFn: () =>
       api<DuelView | null>('/duels/active'),
     enabled: s.status === 'authenticated',
-    // The socket announces changes; polling only covers what it might miss.
-    refetchInterval: 60_000,
+    // Off the duel page nothing announces its end, so ask more often while there is one.
+    refetchInterval: (q) => (q.state.data ? 10_000 : 60_000),
   });
 }
 export const useLiveDuels = (initialData?: LiveDuel[] | null) =>

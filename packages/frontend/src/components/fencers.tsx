@@ -41,14 +41,14 @@ const R_LUNGE = mirror(LUNGE);
 
 export function Fencers({ still = false, className }: { still?: boolean; className?: string }) {
   return (
-    <div aria-hidden className={cn(css.stage, 'h-[13.6em] w-[72ch] max-w-full', className)}>
-      <div className={cn(css.fencer, !still && css.left, 'left-0 text-you')}>
+    <div aria-hidden className={cn(css.stage, 'h-[13.6em] max-w-full', still ? 'w-full' : 'w-[72ch]', className)}>
+      <div className={cn(css.fencer, css.left, !still && css.moving, 'text-you')}>
         <span className={cn(css.pose, !still && css.guardL)}>{GUARD}</span>
         {!still && <span className={cn(css.pose, css.lungeL)}>{LUNGE}</span>}
       </div>
-      <div className={cn(css.fencer, !still && css.right, 'right-0 text-opp')}>
-        <span className={cn(css.pose, 'right-0', !still && css.guardR)}>{R_GUARD}</span>
-        {!still && <span className={cn(css.pose, css.lungeR, 'right-0')}>{R_LUNGE}</span>}
+      <div className={cn(css.fencer, css.right, !still && css.moving, 'text-opp')}>
+        <span className={cn(css.pose, !still && css.guardR)}>{R_GUARD}</span>
+        {!still && <span className={cn(css.pose, css.lungeR)}>{R_LUNGE}</span>}
       </div>
     </div>
   );

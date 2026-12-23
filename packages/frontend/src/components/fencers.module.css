@@ -10,12 +10,12 @@
   top: 0;
   will-change: transform;
 }
-.left {
-  left: 0;
+.left { left: 0; }
+.right { right: 0; }
+.left.moving {
   animation: advance 6.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
-.right {
-  right: 0;
+.right.moving {
   animation: retreat 6.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 .pose {
@@ -56,5 +56,5 @@
   92%, 100% { transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .left, .right, .guardL, .guardR, .lungeL, .lungeR { animation: none; }
+  .left.moving, .right.moving, .guardL, .guardR, .lungeL, .lungeR { animation: none; }
 }
