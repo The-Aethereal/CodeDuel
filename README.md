@@ -1,38 +1,17 @@
-
-
 # CodeDuel
 
-### A competitive programming platform with real-time 1v1 duels, async code judging, and live verdict streaming.
+A competitive programming platform where two players race to solve the same problem. Code runs in isolated Docker containers, and both players see each other's test cases pass live.
 
-[![Node](https://img.shields.io/badge/Node.js-20+-339933?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5+-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org)
-[![Express](https://img.shields.io/badge/Express-5-000000?style=for-the-badge&logo=express&logoColor=white)](https://expressjs.com)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org)
-[![Redis](https://img.shields.io/badge/Redis-7-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://redis.io)
-[![Docker](https://img.shields.io/badge/Docker-Sandbox-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com)
-[![BullMQ](https://img.shields.io/badge/Queue-BullMQ-FF6B6B?style=for-the-badge)](https://docs.bullmq.io)
-[![Socket.io](https://img.shields.io/badge/Real--Time-Socket.io-010101?style=for-the-badge&logo=socket.io&logoColor=white)](https://socket.io)
+**[How it works](#how-it-works)** · **[Screenshots](#screenshots)** · **[Quick start](#quick-start)** · **[Architecture notes](ARCHITECTURE.md)**
 
+- **Duels:** create a room, share the 6-character code, and the first accepted solution wins. Ratings update with Elo (K = 32).
+- **Judging off the request path:** the API puts each submission on a BullMQ queue, and a separate worker runs it, so slow code never blocks the server.
+- **Sandboxing:** each Python or C++ run gets a fresh Docker container with no network, a memory cap and a time limit.
+- **Live verdicts:** the worker streams the result of each test case to the browser through Redis and Socket.IO.
 
-[**Quick Start**](#quick-start) · [**Architecture**](#high-level-architecture) 
+**Stack:** TypeScript, Next.js, Express, PostgreSQL with Prisma, Redis, BullMQ, Socket.IO, Docker.
 
-</div>
-
----
-
-## Overview
-
-**CodeDuel** (`contest-platform`) is a full-stack competitive programming system designed with a Next.js client, a stateless Express API gateway, a horizontally scalable BullMQ worker fleet, Docker-isolated code execution, and Redis-backed real-time events.
-
-
- | CodeDuel approach |
-|------|
-| Async queue + dedicated judge workers |
-| Socket.io rooms with per-test-case streaming |
-| Ephemeral Docker containers, no network, cgroup limits |
-| Monorepo with clear producer/consumer boundaries |
-|  Full lifecycle: `queued → running → verdict` with granular events |
+## How it works
 
 ```mermaid
 flowchart LR
@@ -341,9 +320,9 @@ npm run dev:frontend
 | Frontend | http://localhost:3000 |
 | API + WebSocket | http://localhost:4000 |
 
-### 7. Create an admin user (optional)(can also be done from prisma studios)
+### 7. Create an admin user (optional)
 
-After signing up via the UI, promote your user in PostgreSQL:
+After signing up via the UI, promote your user in PostgreSQL (or in Prisma Studio):
 
 ```sql
 UPDATE "User" SET role = 'admin' WHERE email = 'you@example.com';
@@ -358,10 +337,6 @@ contest-platform/
 ├── package.json                 # Workspace root scripts
 ├── README.md                      # You are here
 ├── ARCHITECTURE.md                # Detailed system architecture
-├── SYSTEM_DESIGN.md               # Production system design
-├── DATABASE_DESIGN.md             # Schema & ERD documentation
-├── DEPLOYMENT.md                  # Deployment runbook
-├── CONTRIBUTING.md                # Contribution guidelines
 │
 └── packages/
     ├── frontend/                  # Next.js 16 web application
@@ -780,5 +755,3 @@ flowchart TB
 | `GET` | `/api/duels/room/:code/summary` | JWT | Post-game stats |
 
 
----
-</div>
