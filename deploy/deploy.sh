@@ -23,9 +23,10 @@ secret() { openssl rand -hex "$1"; }
 if [[ ! -f .env ]]; then
   : "${SITE_ADDRESS:?First run: pass SITE_ADDRESS, for example SITE_ADDRESS=duel.example.com ./deploy.sh --seed}"
   site_url=${SITE_URL:-https://$SITE_ADDRESS}
+  host=${site_url#*://}; host=${host%%[:/]*}
   umask 077
   sed -e "s|^SITE_ADDRESS=.*|SITE_ADDRESS=$SITE_ADDRESS|" -e "s|^SITE_URL=.*|SITE_URL=$site_url|" \
-      -e "s|^SEED_ADMIN_EMAIL=.*|SEED_ADMIN_EMAIL=${SEED_ADMIN_EMAIL:-admin@${SITE_ADDRESS#:}}|" \
+      -e "s|^SEED_ADMIN_EMAIL=.*|SEED_ADMIN_EMAIL=${SEED_ADMIN_EMAIL:-admin@$host}|" \
       -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(secret 24)|" -e "s|^REDIS_PASSWORD=.*|REDIS_PASSWORD=$(secret 24)|" \
       -e "s|^JWT_SECRET=.*|JWT_SECRET=$(secret 48)|" -e "s|^METRICS_TOKEN=.*|METRICS_TOKEN=$(secret 24)|" \
       -e "s|^GRAFANA_PASSWORD=.*|GRAFANA_PASSWORD=$(secret 12)|" -e "s|^SEED_ADMIN_PASSWORD=.*|SEED_ADMIN_PASSWORD=$(secret 12)|" \

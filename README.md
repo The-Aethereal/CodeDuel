@@ -7,6 +7,12 @@ each player wrote their solution.
 **[Quick start](#quick-start)** · **[Features](#features)** · **[Development](#development)** ·
 **[Deployment](deploy/README.md)** · **[Architecture](ARCHITECTURE.md)**
 
+![A live duel: the problem on the left, the editor on the right, and both players' passed tests in a strip along the top](docs/images/duel.jpg)
+
+| Home | Recap and replay |
+| --- | --- |
+| ![The home page](docs/images/home.jpg) | ![A finished duel: who passed how many tests when, and both solutions](docs/images/recap.jpg) |
+
 ## Quick start
 
 You need Node.js 22.12 or newer and Docker.

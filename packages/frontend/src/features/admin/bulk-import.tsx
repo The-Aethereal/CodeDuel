@@ -193,7 +193,7 @@ export function BulkImport({ problem, draft, existing, onClose, onDone }: { prob
                     <td className="num text-right text-faint">{i + 1}</td>
                     <td className="num max-w-40 truncate">{c.name}</td>
                     <td className="num max-w-52 truncate text-muted" title={c.input.slice(0, 400)}>
-                      {c.input.slice(0, 50).replace(/\n/g, ' ')} <span className="text-faint">{formatBytes(c.input.length)}</span>
+                      {c.input.slice(0, 50).trim().replace(/\n/g, ' ')} <span className="ml-2 font-sans text-faint">({formatBytes(c.input.length)})</span>
                     </td>
                     <td className="num max-w-52 truncate text-muted">{c.output === null ? <span className="font-sans text-slow">missing</span> : c.output.slice(0, 50).replace(/\n/g, ' ')}</td>
                     <td>
