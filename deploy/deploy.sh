@@ -33,12 +33,13 @@ if [[ ! -f .env ]]; then
   say "Created deploy/.env with generated secrets. Keep a copy somewhere safe."
 fi
 
+set -a; source .env; set +a
+
 dc() { docker compose --env-file .env "${profiles[@]}" "$@"; }
 
 if (( pull )); then
   say "Pulling images"
   dc pull --quiet
-  set -a; source .env; set +a
   for image in cpp python java node go rust native; do
     docker pull --quiet "${JUDGE_IMAGE_PREFIX:?set JUDGE_IMAGE_PREFIX}/judge-$image:${JUDGE_IMAGE_TAG:-latest}"
   done
@@ -46,7 +47,7 @@ else
   say "Building images"
   dc build
   docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$(cd .. && pwd)/packages/judge-worker/docker:/docker:ro" \
-    -w /docker docker:cli sh -c 'apk add -q nodejs && node build-images.mjs'
+    -e JUDGE_IMAGE_PREFIX -e JUDGE_IMAGE_TAG -w /docker docker:cli sh -c 'apk add -q nodejs && node build-images.mjs'
 fi
 
 say "Starting databases"

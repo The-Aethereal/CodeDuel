@@ -68,7 +68,7 @@ export class SandboxHost {
   }
 
   private ref(name: ImageName) {
-    return `${this.opts.imagePrefix ?? 'codeduel/'}${name}:${this.opts.imageTag ?? 'latest'}`;
+    return `${this.opts.imagePrefix ?? 'codeduel'}/${name}:${this.opts.imageTag ?? 'latest'}`;
   }
 
   /** Id and environment of an image. Looked up once; new images need a worker restart. */

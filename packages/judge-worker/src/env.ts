@@ -12,7 +12,7 @@ export const env = parseEnv(
     WORKER_METRICS_PORT: z.coerce.number().int().min(0).max(65535).default(9091),
     /** OCI runtime for sandboxes, for example `runsc`. */
     JUDGE_RUNTIME: z.string().optional(),
-    JUDGE_IMAGE_PREFIX: z.string().default('codeduel/'),
+    JUDGE_IMAGE_PREFIX: z.string().default('codeduel'),
     JUDGE_IMAGE_TAG: z.string().default('latest'),
     JUDGE_CACHE_DIR: z.string().default(join(tmpdir(), 'codeduel-artifacts')),
     JUDGE_CACHE_MAX_MB: z.coerce.number().int().min(0).default(512),

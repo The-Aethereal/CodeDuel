@@ -6,8 +6,16 @@
 
 	@api path /api/* /socket.io/* /health /health/* /admin/queues /admin/queues/*
 	handle @api {
-		reverse_proxy api:4000 {
-			# Finish in-flight requests on deploys instead of failing them.
+		reverse_proxy {
+			# Finds every replica behind the service name, so `--scale api=3` needs no change here.
+			dynamic a {
+				name api
+				port 4000
+				refresh 5s
+			}
+			# Clients that cannot use WebSockets fall back to polling, which has to stay on one replica.
+			lb_policy client_ip_hash
+			# Wait for a restarting API on deploys instead of failing requests.
 			lb_try_duration 10s
 		}
 	}

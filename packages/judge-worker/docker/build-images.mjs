@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ALL = ['judge-cpp', 'judge-python', 'judge-java', 'judge-node', 'judge-go', 'judge-rust', 'judge-native'];
-const prefix = process.env.JUDGE_IMAGE_PREFIX || 'codeduel/';
+const prefix = process.env.JUDGE_IMAGE_PREFIX || 'codeduel';
 const tag = process.env.JUDGE_IMAGE_TAG || 'latest';
 const targets = process.argv.length > 2 ? process.argv.slice(2) : ALL;
 
@@ -19,7 +19,7 @@ function build(target) {
   return new Promise((resolve) => {
     const child = spawn(
       'docker',
-      ['build', '--progress', 'plain', '--target', target, '--tag', `${prefix}${target}:${tag}`, '.'],
+      ['build', '--progress', 'plain', '--target', target, '--tag', `${prefix}/${target}:${tag}`, '.'],
       { cwd: fileURLToPath(new URL('.', import.meta.url)), stdio: ['ignore', 'pipe', 'pipe'] },
     );
     let log = '';
@@ -31,7 +31,7 @@ function build(target) {
     });
     child.on('close', (code) => {
       const seconds = ((Date.now() - started) / 1000).toFixed(1);
-      if (code === 0) console.log(`built ${prefix}${target}:${tag} in ${seconds}s`);
+      if (code === 0) console.log(`built ${prefix}/${target}:${tag} in ${seconds}s`);
       else console.error(`${log}\nfailed ${target} after ${seconds}s`);
       resolve(code === 0);
     });
