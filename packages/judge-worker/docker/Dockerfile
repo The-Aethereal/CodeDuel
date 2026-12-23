@@ -7,7 +7,7 @@
 # layer would not make the image any smaller. The runner goes in last everywhere, so changing it does
 # not rebuild the toolchains.
 
-FROM gcc:13-bookworm AS runner
+FROM gcc:15-bookworm AS runner
 COPY runner/runner.c /src/
 RUN gcc -std=gnu17 -Os -static -s -Wall -Wextra -Werror -o /runner /src/runner.c
 
@@ -24,7 +24,7 @@ CMD ["60"]
 FROM base AS judge-native
 COPY --from=runner /runner /runner
 
-FROM gcc:13-bookworm AS cpp-toolchain
+FROM gcc:15-bookworm AS cpp-toolchain
 RUN cd /usr/local \
  && rm -rf share go lib64/go bin/*go* bin/*fortran* bin/lto-dump bin/gcov* bin/cpp bin/c++ \
       lib64/libgo* lib64/libgfortran* lib64/libasan* lib64/libtsan* lib64/liblsan* lib64/libubsan* \
