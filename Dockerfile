@@ -76,8 +76,12 @@ HEALTHCHECK --interval=10s --timeout=4s --start-period=20s --retries=5 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/login').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
 CMD ["node", "packages/frontend/server.js"]
 
-# Runs migrations, and the seeder on request. Needs the Prisma CLI and tsx, so it keeps dev dependencies.
-FROM source AS migrate
+# Runs migrations, and the seeder on request. The Prisma CLI and tsx come with the database package.
+FROM manifests AS migrate
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund -w @codeduel/database && rm -rf node_modules/@types
+COPY packages/database packages/database
+# The seeder rates its demo duels with the same code as the API.
+COPY packages/shared/src packages/shared/src
 USER node
 WORKDIR /app/packages/database
 CMD ["npx", "prisma", "migrate", "deploy"]

@@ -77,7 +77,15 @@ function startWorker<T extends SubmissionJob | RunJob>(
         active--;
       }
     },
-    { connection: queueRedis, concurrency: env.JUDGE_CONCURRENCY },
+    {
+      connection: queueRedis,
+      concurrency: env.JUDGE_CONCURRENCY,
+      // When a worker dies, another picks its jobs up within 20 seconds rather than BullMQ's default
+      // minute: someone may be in a duel. Locks renew at half their duration, off the judging path.
+      lockDuration: 15_000,
+      stalledInterval: 5_000,
+      maxStalledCount: 2,
+    },
   );
   worker.on('error', (err) => log.error({ err, queue }, 'queue worker error'));
   worker.on('failed', (job, err) => {

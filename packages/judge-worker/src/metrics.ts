@@ -35,6 +35,8 @@ export const cacheLookups = new prom.Counter({
   labelNames: ['result'],
   registers,
 });
+// A ratio needs both series to exist before the first hit.
+for (const result of ['hit', 'miss']) cacheLookups.inc({ result }, 0);
 export const activeSandboxes = new prom.Gauge({
   name: 'codeduel_judge_active_sandboxes',
   help: 'Sandbox containers currently held by this worker.',
