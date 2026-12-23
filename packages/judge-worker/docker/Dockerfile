@@ -43,7 +43,7 @@ RUN header=$(find /usr/local/include/c++ -path '*/bits/stdc++.h') \
 USER 10001:10001
 COPY --from=runner /runner /runner
 
-FROM python:3.11-slim-bookworm AS judge-python
+FROM python:3.15-slim-bookworm AS judge-python
 # The official image ships without .pyc files and ours is read-only, so without this every single
 # run would recompile the standard library modules it imports.
 RUN python -m compileall -q --invalidation-mode unchecked-hash /usr/local/lib/python3.11 \
