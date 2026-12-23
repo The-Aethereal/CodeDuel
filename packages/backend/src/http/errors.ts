@@ -33,6 +33,8 @@ function mapError(err: unknown): Mapped | null {
   }
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
     if (err.code === 'P2002') return { status: 409, code: 'CONFLICT', message: 'That already exists' };
+    // No connection or transaction slot in time: the database is overloaded, and trying again is right.
+    if (err.code === 'P2024' || err.code === 'P2028') return { status: 503, code: 'UNAVAILABLE', message: 'The server is busy, please try again' };
     if (err.code === 'P2025') return { status: 404, code: 'NOT_FOUND', message: 'Not found' };
     return null;
   }

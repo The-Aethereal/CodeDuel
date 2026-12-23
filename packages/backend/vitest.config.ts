@@ -4,7 +4,7 @@ export default defineConfig({
   test: {
     // Integration forks each get their own database; keep in step with WORKERS in test/integration/targets.ts.
     minWorkers: 1,
-    maxWorkers: 4,
+    maxWorkers: 2,
     projects: [
       { test: { name: 'unit', include: ['test/unit/**/*.test.ts'], environment: 'node' } },
       {

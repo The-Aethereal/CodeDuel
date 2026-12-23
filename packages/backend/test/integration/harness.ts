@@ -40,7 +40,9 @@ export async function reset(): Promise<void> {
 
 export async function stopAll(): Promise<void> {
   for (const s of sockets.splice(0)) s.disconnect();
-  for (const s of running.splice(0)) for (const [, step] of s.steps) await step();
+  // The servers of one file share the Prisma client, so it goes last, once.
+  for (const s of running.splice(0)) for (const [name, step] of s.steps) if (name !== 'database') await step();
+  await prisma.$disconnect();
 }
 
 export const http = (s: RunningServer) => request(s.http);

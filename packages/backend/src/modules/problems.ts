@@ -81,9 +81,11 @@ async function daily(userId: string | undefined): Promise<DailyChallenge> {
   const date = new Date().toISOString().slice(0, 10);
   const since = new Date(date);
   // Ranking by a hash of date and id keeps the pick stable when other problems come and go, unlike an
-  // index into a list. Problems published today wait their turn for the same reason.
+  // index into a list. Problems added today wait their turn for the same reason; if there are only such
+  // problems (a fresh install) the oldest one stands in, which later additions cannot displace.
   const [pick] = await prisma.$queryRaw<{ id: string }[]>`
-    SELECT id FROM "Problem" WHERE is_published ORDER BY (created_at < ${since}) DESC, md5(${date} || id::text) LIMIT 1`;
+    SELECT id FROM "Problem" WHERE is_published
+    ORDER BY (created_at < ${since}) DESC, CASE WHEN created_at < ${since} THEN md5(${date} || id::text) END, created_at, id LIMIT 1`;
   if (!pick) throw notFound('Daily problem');
   const [problem, solvers, states] = await Promise.all([
     prisma.problem.findUniqueOrThrow({ where: { id: pick.id }, select: problemSummary }),
