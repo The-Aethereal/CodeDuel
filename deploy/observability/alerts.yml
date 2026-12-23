@@ -1,0 +1,59 @@
+# Each alert is something a player would notice and an operator can act on.
+groups:
+  - name: codeduel
+    rules:
+      - alert: ApiDown
+        expr: (sum(up{job="api"}) or vector(0)) == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: No API replica answers
+          action: 'docker compose ps, then docker compose logs --tail 100 api'
+      - alert: JudgeDown
+        expr: (sum(up{job="judge"}) or vector(0)) == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: No judge worker answers, submissions stay queued
+          action: 'docker compose logs --tail 100 worker docker-proxy; a missing sandbox image is named in the last line'
+      - alert: SubmissionsBackingUp
+        # Every API replica reports the same queue, hence max and not sum.
+        expr: max(codeduel_queue_jobs{queue="submission-queue", state="waiting"}) > 25
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: '{{ $value }} submissions have been waiting for five minutes'
+          action: Raise JUDGE_CONCURRENCY or add workers; check for a paused queue on the admin page
+      - alert: SlowVerdicts
+        expr: histogram_quantile(0.95, sum by (le) (rate(codeduel_judge_queue_wait_seconds_bucket{queue="submission-queue"}[10m]))) > 10
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 'One submission in twenty waits more than {{ $value | humanizeDuration }} for a judge'
+          action: Raise JUDGE_CONCURRENCY or add workers
+      - alert: JudgeErrors
+        expr: |
+          sum(rate(codeduel_judge_verdicts_total{status="system_error"}[10m]))
+            / sum(rate(codeduel_judge_verdicts_total[10m])) > 0.05
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: '{{ $value | humanizePercentage }} of submissions end in a judge error'
+          action: 'docker compose logs worker, look for "giving up on submission"; a broken custom checker shows up here too'
+      - alert: ApiErrors
+        expr: |
+          sum(rate(codeduel_http_request_duration_seconds_count{status=~"5.."}[5m]))
+            / sum(rate(codeduel_http_request_duration_seconds_count[5m])) > 0.02
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: '{{ $value | humanizePercentage }} of API requests fail'
+          action: 'docker compose logs api, look for "request failed" and its request id'
+      - alert: SandboxesLeaking
+        # A stress run holds up to four containers, so the normal ceiling is well below this.
+        expr: codeduel_judge_active_sandboxes > 40
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 'A judge worker has held {{ $value }} sandboxes for ten minutes'
+          action: 'docker ps --filter label=codeduel.judge; restarting the worker removes them'

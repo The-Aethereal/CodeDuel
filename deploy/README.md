@@ -1,0 +1,96 @@
+# Deploying CodeDuel
+
+Everything runs on one Linux host with Docker: a reverse proxy with automatic HTTPS, the web app, the
+API, the judge, PostgreSQL and Redis.
+
+The judge starts containers, so it needs a machine where it can reach a Docker engine. A VPS works.
+Platforms that only run your container (Vercel, Render, Fly machines without Docker) can host the web
+app or API but not the judge.
+
+## First deployment
+
+You need a host with 2 or more CPU cores, 4 GB of RAM (8 GB if you build images on it) and 30 GB of disk,
+Docker Engine 25 or newer with Compose, ports 80 and 443 open, and a DNS record pointing at it.
+
+```bash
+git clone https://github.com/The-Aethereal/CodeDuel.git
+cd CodeDuel
+SITE_ADDRESS=duel.example.com ./deploy/deploy.sh --seed
+```
+
+The script generates secrets into `deploy/.env`, builds the images, runs the migrations, creates the
+administrator and the starter problems, starts everything and waits for the health checks. The
+administrator's password is in `deploy/.env`; change it after signing in.
+
+To try the production stack on your own computer:
+
+```bash
+SITE_ADDRESS=:80 SITE_URL=http://localhost ./deploy/deploy.sh --seed
+```
+
+Browsers accept the session cookie over plain HTTP only on `localhost`, so any other name needs HTTPS.
+
+## Updating and rolling back
+
+```bash
+git pull && ./deploy/deploy.sh
+```
+
+Each run backs up the database to `deploy/backups/` before migrating. `./deploy/backup.sh --install` adds a
+nightly backup as well; the newest 14 are kept. The API and
+judge finish the work they have in hand before stopping; players reconnect and recover on their own.
+
+To roll back the code, check out the previous commit and run the script again. Migrations are not
+reversed. If one has to be undone, restore the backup taken just before it:
+
+```bash
+cd deploy
+docker compose stop api worker
+docker compose exec -T postgres pg_restore -U codeduel -d codeduel --clean --if-exists < backups/<file>.dump
+```
+
+Copy backups off the host. A disk failure takes both the database and `deploy/backups/` with it.
+
+## Published images
+
+Pushing a tag such as `v2.0.0` publishes every image to GitHub's registry. To use them, set the four
+`IMAGE_*` lines at the end of `deploy/.env` and run `./deploy/deploy.sh --pull`. The host then needs no
+build tools and 4 GB of RAM is enough.
+
+## Upgrading a version 1 database
+
+Version 1 was set up with `prisma db push` and has no migration history. Mark the baseline as applied
+once, then deploy as usual. Ratings, submissions and duels are kept.
+
+```bash
+# in deploy/, once the old data is in the stack's own PostgreSQL
+docker compose --env-file .env run --rm migrate npx prisma migrate resolve --applied 20261224000000_init
+
+# or in packages/database, for a database you can reach directly
+DATABASE_URL=... npx prisma migrate resolve --applied 20261224000000_init
+```
+
+Everyone has to sign in again.
+
+## Monitoring
+
+`./deploy/deploy.sh --observability` also starts Prometheus, Grafana and Jaeger. They listen on loopback
+only; open a tunnel with `ssh -L 3001:localhost:3001 -L 16686:localhost:16686 host`. For traces, set
+`OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318` in `deploy/.env`.
+
+## Hardening the judge
+
+Submitted code runs without network, capabilities or a writable root filesystem, under a seccomp profile
+and tight resource limits. Two further steps are worth taking for a public site:
+
+- **gVisor.** Install `runsc`, register it as a Docker runtime and set `JUDGE_RUNTIME=runsc`. A kernel
+  exploit then has to get through gVisor first.
+- **Separate judge host.** The judge can create containers, which is equivalent to root on the machine it
+  runs on. The socket proxy narrows what it can ask Docker for but does not change that. Run the `worker`
+  service on a second machine that holds nothing else, connected to PostgreSQL and Redis over a private
+  network. Workers are stateless: start as many as you need, they share the queue.
+
+## Scaling
+
+The API is stateless too: Socket.IO, presence, matchmaking and rate limits all go through Redis, so
+`docker compose up -d --scale api=3` works behind the bundled proxy.

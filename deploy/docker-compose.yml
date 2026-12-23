@@ -1,0 +1,176 @@
+# Production stack for a single host. See deploy/README.md, or just run deploy/deploy.sh.
+name: codeduel-prod
+
+x-common: &common
+  restart: unless-stopped
+  init: true
+  security_opt: ['no-new-privileges:true']
+  logging: { driver: json-file, options: { max-size: '20m', max-file: '5' } }
+
+x-server-env: &server-env
+  NODE_ENV: production
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  DATABASE_URL: postgresql://codeduel:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/codeduel?connection_limit=${DB_POOL:-15}
+  REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+
+services:
+  proxy:
+    <<: *common
+    image: caddy:2-alpine
+    ports: ['${HTTP_PORT:-80}:80', '${HTTPS_PORT:-443}:443', '${HTTPS_PORT:-443}:443/udp']
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS, for example duel.example.com}
+    volumes: ['./Caddyfile:/etc/caddy/Caddyfile:ro', 'caddy_data:/data', 'caddy_config:/config']
+    networks: [edge]
+    depends_on:
+      api: { condition: service_healthy }
+      web: { condition: service_healthy }
+
+  web:
+    <<: *common
+    image: ${IMAGE_PREFIX:-codeduel}/web:${IMAGE_TAG:-latest}
+    build: { context: .., target: web }
+    environment:
+      SITE_URL: ${SITE_URL:?set SITE_URL, for example https://duel.example.com}
+      INTERNAL_API_URL: http://api:4000
+    read_only: true
+    tmpfs: ['/tmp', '/app/packages/frontend/.next/cache:uid=1000,gid=1000']
+    cap_drop: [ALL]
+    networks: [edge]
+
+  api:
+    <<: *common
+    image: ${IMAGE_PREFIX:-codeduel}/api:${IMAGE_TAG:-latest}
+    build: { context: .., target: api }
+    environment:
+      <<: *server-env
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET, 32 characters or more}
+      METRICS_TOKEN: ${METRICS_TOKEN:?set METRICS_TOKEN}
+      WEB_ORIGIN: ${SITE_URL}
+      TRUST_PROXY: '1'
+    read_only: true
+    tmpfs: ['/tmp']
+    cap_drop: [ALL]
+    stop_grace_period: 30s
+    networks: [edge, data]
+    depends_on: &data-ready
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    <<: *common
+    image: ${IMAGE_PREFIX:-codeduel}/worker:${IMAGE_TAG:-latest}
+    build: { context: .., target: worker }
+    environment:
+      <<: *server-env
+      JUDGE_CONCURRENCY: ${JUDGE_CONCURRENCY:-2}
+      JUDGE_RUNTIME: ${JUDGE_RUNTIME:-}
+      JUDGE_IMAGE_PREFIX: ${JUDGE_IMAGE_PREFIX:-codeduel}
+      JUDGE_IMAGE_TAG: ${JUDGE_IMAGE_TAG:-latest}
+      DOCKER_HOST: tcp://docker-proxy:2375
+    read_only: true
+    tmpfs: ['/tmp:size=1g']
+    cap_drop: [ALL]
+    stop_grace_period: 60s
+    networks: [data, docker]
+    depends_on:
+      <<: *data-ready
+      docker-proxy: { condition: service_started }
+
+  # Exposes only the container and image endpoints the judge needs. Creating containers is still a
+  # powerful permission: whoever controls the worker controls this host. Run the worker on a machine
+  # of its own once the stakes justify it (deploy/README.md, "Separate judge host").
+  docker-proxy:
+    <<: *common
+    image: tecnativa/docker-socket-proxy:v0.4.1
+    environment: { CONTAINERS: 1, IMAGES: 1, POST: 1, EVENTS: 0, NETWORKS: 0, VOLUMES: 0, EXEC: 0, INFO: 1 }
+    volumes: ['/var/run/docker.sock:/var/run/docker.sock:ro']
+    networks: [docker]
+
+  migrate:
+    image: ${IMAGE_PREFIX:-codeduel}/migrate:${IMAGE_TAG:-latest}
+    build: { context: .., target: migrate }
+    environment:
+      <<: *server-env
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+    networks: [data]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  postgres:
+    <<: *common
+    image: postgres:17-alpine
+    environment: { POSTGRES_USER: codeduel, POSTGRES_PASSWORD: '${POSTGRES_PASSWORD}', POSTGRES_DB: codeduel }
+    volumes: ['pgdata:/var/lib/postgresql/data']
+    shm_size: 256mb
+    stop_grace_period: 60s
+    networks: [data]
+    healthcheck: { test: ['CMD-SHELL', 'pg_isready -U codeduel -d codeduel'], interval: 5s, timeout: 3s, retries: 20 }
+
+  redis:
+    <<: *common
+    image: redis:7-alpine
+    # noeviction: BullMQ must never lose a job to memory pressure.
+    command: ['sh', '-c', 'exec redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy noeviction --requirepass "$$REDIS_PASSWORD"']
+    environment: { REDIS_PASSWORD: '${REDIS_PASSWORD}' }
+    volumes: ['redisdata:/data']
+    networks: [data]
+    healthcheck: { test: ['CMD-SHELL', 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG'], interval: 5s, timeout: 3s, retries: 20 }
+
+  # Enable with: docker compose --profile observability up -d
+  prometheus:
+    <<: *common
+    profiles: [observability]
+    image: prom/prometheus:v3.5.0
+    command: ['--config.file=/etc/prometheus/prometheus.yml', '--storage.tsdb.retention.time=30d']
+    configs:
+      - source: prometheus
+        target: /etc/prometheus/prometheus.yml
+      - source: metrics_token
+        target: /etc/prometheus/metrics_token
+    volumes: ['./observability/alerts.yml:/etc/prometheus/alerts.yml:ro', 'promdata:/prometheus']
+    networks: [edge, data, observe]
+
+  grafana:
+    <<: *common
+    profiles: [observability]
+    image: grafana/grafana:12.1.1
+    environment: { GF_SECURITY_ADMIN_PASSWORD: '${GRAFANA_PASSWORD:-}', GF_USERS_ALLOW_SIGN_UP: 'false' }
+    # Loopback only; reach it through an SSH tunnel.
+    ports: ['127.0.0.1:${GRAFANA_PORT:-3001}:3000']
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    networks: [observe, edge]
+
+  jaeger:
+    <<: *common
+    profiles: [observability]
+    image: jaegertracing/jaeger:2.10.0
+    ports: ['127.0.0.1:${JAEGER_PORT:-16686}:16686']
+    networks: [observe, edge, data]
+
+configs:
+  prometheus:
+    file: ./observability/prometheus.yml
+  metrics_token:
+    content: ${METRICS_TOKEN}
+
+networks:
+  edge:
+  observe:
+  # No route to the internet for the parts that have no business there.
+  data: { internal: true }
+  docker: { internal: true }
+
+volumes:
+  pgdata:
+  redisdata:
+  caddy_data:
+  caddy_config:
+  promdata:
+  grafanadata:

@@ -1,0 +1,55 @@
+import { randomUUID } from 'node:crypto';
+import { prisma } from '@codeduel/database';
+import { DomainError } from '@codeduel/server-kit';
+import { createRunSchema, idParam, redisKeys, RUN_TTL_SECONDS, type RunResult } from '@codeduel/shared';
+import type { Ctx } from '../context';
+import type { Api } from '../http/endpoint';
+import { FieldError, notFound } from '../http/errors';
+import { enqueueRun } from '../jobs/queues';
+
+/** Kept beside the result rather than in it: the result is what the judge overwrites and clients see. */
+const ownerKey = (id: string) => `${redisKeys.run(id)}:owner`;
+
+export function runRoutes(api: Api, ctx: Ctx): void {
+  api.add({
+    method: 'post', path: '/api/runs', auth: 'user', summary: 'Run code on samples, custom input or a stress test', returns: '{ run_id }', status: 202,
+    limit: { name: 'run', limit: 30, windowSeconds: 60 }, body: createRunSchema,
+    async handler({ user, body }) {
+      if (body.problem_id) {
+        const p = await prisma.problem.findUnique({
+          where: { id: body.problem_id }, select: { is_published: true, _count: { select: { test_cases: { where: { is_sample: true } } } } },
+        });
+        if (!p || !(p.is_published || user.role === 'admin')) throw notFound('Problem');
+        if (body.mode === 'samples' && p._count.test_cases === 0) throw new FieldError('problem_id', 'This problem has no sample tests');
+      }
+      const id = randomUUID();
+      const initial: RunResult = {
+        id, mode: body.mode, status: 'queued', compile_error: null, cases: [], error: null,
+        stress: body.mode === 'stress' ? { rounds_done: 0, rounds_total: body.rounds, counterexample: null, note: null } : null,
+      };
+      try {
+        // Written before enqueueing: a fast judge must not have its result overwritten by "queued".
+        await ctx.redis
+          .multi()
+          .set(redisKeys.run(id), JSON.stringify(initial), 'EX', RUN_TTL_SECONDS)
+          .set(ownerKey(id), user.id, 'EX', RUN_TTL_SECONDS)
+          .exec();
+        await enqueueRun(ctx, { runId: id, userId: user.id, payload: body });
+      } catch (err) {
+        ctx.log.error({ err, run: id }, 'could not enqueue run');
+        await ctx.redis.del(redisKeys.run(id), ownerKey(id)).catch(() => undefined);
+        throw new DomainError('UNAVAILABLE', 'The judge is unavailable right now, please try again', 503);
+      }
+      return { run_id: id };
+    },
+  });
+
+  api.add({
+    method: 'get', path: '/api/runs/:id', auth: 'user', summary: 'State of one of your runs', returns: 'RunResult', params: idParam,
+    async handler({ user, params }) {
+      const [owner, raw] = await ctx.redis.mget(ownerKey(params.id), redisKeys.run(params.id));
+      if (owner !== user.id || !raw) throw notFound('Run');
+      return JSON.parse(raw) as RunResult;
+    },
+  });
+}

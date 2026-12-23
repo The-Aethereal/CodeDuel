@@ -1,0 +1,203 @@
+import { prisma, type Prisma } from '@codeduel/database';
+import {
+  claimDuel, createLobby, DomainError, getDuelView, getSpectators, joinLobby, leaveLobby, requestRematch, resignDuel, startLobby,
+} from '@codeduel/server-kit';
+import {
+  codeParam, createDuelSchema, joinDuelSchema,
+  type DuelRecap, type DuelRecapPlayer, type DuelReplay, type DuelTimelineEvent, type DuelView, type LiveDuel,
+} from '@codeduel/shared';
+import type { Ctx } from '../context';
+import type { Api } from '../http/endpoint';
+import { notFound } from '../http/errors';
+import { leaveQueue } from '../jobs/matchmaker';
+import { syncDuel } from '../realtime/presence';
+import { assertCanView, OPEN_STATUSES } from './duelAccess';
+
+/** A replay larger than this is thinned out evenly; nobody can tell at playback speed. */
+const REPLAY_MAX_BYTES = 8 * 1024 * 1024;
+
+async function liveDuels(ctx: Ctx): Promise<LiveDuel[]> {
+  const now = new Date();
+  const rooms = await prisma.duelRoom.findMany({
+    where: { status: 'ONGOING', allow_spectators: true, started_at: { lte: now }, ends_at: { gt: now } },
+    orderBy: { started_at: 'desc' },
+    take: 50,
+    include: {
+      participants: { orderBy: { seat: 'asc' }, include: { user: { select: { username: true, rating: true } } } },
+      problem: { select: { title: true, _count: { select: { test_cases: true } } } },
+      submissions: { select: { user_id: true, passed_tests: true } },
+    },
+  });
+  return Promise.all(
+    rooms.map(async (r) => ({
+      code: r.code, difficulty: r.difficulty, rated: r.rated, ends_at: r.ends_at!.toISOString(), problem_title: r.problem?.title ?? 'Deleted problem',
+      spectators: await getSpectators(ctx.redis, r.id),
+      players: r.participants.map((p) => ({
+        username: p.user.username, rating: Math.round(p.user.rating), total_tests: r.problem?._count.test_cases ?? 0,
+        passed_tests: Math.max(0, ...r.submissions.filter((s) => s.user_id === p.user_id).map((s) => s.passed_tests)),
+      })),
+    })),
+  );
+}
+
+async function finishedRoom<T extends Prisma.DuelRoomInclude>(code: string, include: T) {
+  const room = await prisma.duelRoom.findUnique({ where: { code }, include });
+  if (!room) throw notFound('Duel');
+  if (room.status !== 'FINISHED' || !room.started_at || !room.ended_at) throw new DomainError('CONFLICT', 'This duel is not finished', 409);
+  // A duel resigned during the countdown ends before it starts.
+  const elapsed_ms = Math.max(0, room.ended_at.getTime() - room.started_at.getTime());
+  return { room, startedAt: room.started_at, endedAt: room.ended_at, elapsed_ms };
+}
+
+async function recap(code: string, signedIn: boolean): Promise<DuelRecap> {
+  const { room, startedAt, endedAt, elapsed_ms } = await finishedRoom(code, {
+    problem: { select: { slug: true, title: true, difficulty: true } },
+    participants: { orderBy: { seat: 'asc' }, include: { user: { select: { id: true, username: true, rating: true, rating_deviation: true } } } },
+    match_histories: true,
+    submissions: { orderBy: [{ submitted_at: 'asc' }, { id: 'asc' }] },
+    events: { orderBy: { at: 'asc' } },
+    _count: { select: { snapshots: true } },
+  } satisfies Prisma.DuelRoomInclude);
+  const at = (d: Date) => Math.max(0, d.getTime() - startedAt.getTime());
+
+  const players = room.participants.map(({ user }): DuelRecapPlayer => {
+    const subs = room.submissions.filter((s) => s.user_id === user.id);
+    const solved = subs.find((s) => s.status === 'accepted');
+    const best = solved ?? subs.reduce<(typeof subs)[number] | undefined>((b, s) => (!b || s.passed_tests >= b.passed_tests ? s : b), undefined);
+    const match = room.match_histories.find((m) => m.user_id === user.id);
+    const rating_after = match?.new_elo ?? Math.round(user.rating);
+    const rating_change = match?.elo_change ?? 0;
+    return {
+      id: user.id, username: user.username, rating: Math.round(user.rating), rd: Math.round(user.rating_deviation),
+      is_winner: room.winner_id === user.id, result: room.winner_id === null ? 'tie' : room.winner_id === user.id ? 'win' : 'loss',
+      rating_before: rating_after - rating_change, rating_after, rating_change,
+      attempts: subs.length, best_passed: best?.passed_tests ?? 0, total_tests: best?.total_tests ?? 0,
+      solved_at_ms: solved ? at(solved.submitted_at) : null,
+      best: best ? { language: best.language, status: best.status, exec_time_ms: best.exec_time_ms, memory_used_mb: best.memory_used_mb } : null,
+      source_code: signedIn ? (best?.source_code ?? null) : null,
+    };
+  });
+
+  const timeline: DuelTimelineEvent[] = [
+    { at_ms: 0, user_id: null, type: 'started' },
+    ...room.submissions.flatMap((s): DuelTimelineEvent[] => [
+      { at_ms: at(s.submitted_at), user_id: s.user_id, type: 'submitted' },
+      ...(s.judged_at
+        ? [{ at_ms: at(s.judged_at), user_id: s.user_id, type: 'judged' as const, status: s.status, passed_tests: s.passed_tests, total_tests: s.total_tests }]
+        : []),
+    ]),
+    ...room.events.map((e): DuelTimelineEvent => ({ at_ms: at(e.at), user_id: e.user_id, type: e.type as DuelTimelineEvent['type'] })),
+  ];
+  timeline.sort((a, b) => a.at_ms - b.at_ms);
+  timeline.push({ at_ms: elapsed_ms, user_id: room.winner_id, type: 'finished' });
+  return {
+    code: room.code, problem: room.problem, rated: room.rated, duration_mins: room.duration_mins, elapsed_ms,
+    started_at: startedAt.toISOString(), ended_at: endedAt.toISOString(), end_reason: room.end_reason ?? 'TIMEOUT', winner_id: room.winner_id,
+    players, timeline, has_replay: room._count.snapshots > 0,
+  };
+}
+
+async function replay(code: string): Promise<DuelReplay> {
+  const { room, elapsed_ms } = await finishedRoom(code, {
+    participants: { orderBy: { seat: 'asc' }, include: { user: { select: { id: true, username: true } } } },
+  } satisfies Prisma.DuelRoomInclude);
+  const sizes = await prisma.$queryRaw<{ id: bigint; bytes: number }[]>`
+    SELECT id, octet_length(source) AS bytes FROM duel_snapshots WHERE room_id = ${room.id}::uuid ORDER BY user_id, at_ms, id`;
+  const stride = Math.max(1, Math.ceil(sizes.reduce((n, s) => n + s.bytes, 0) / REPLAY_MAX_BYTES));
+  const frames = await prisma.duelSnapshot.findMany({
+    where: { id: { in: sizes.filter((_, i) => i % stride === 0).map((s) => s.id) } }, orderBy: [{ at_ms: 'asc' }, { id: 'asc' }],
+  });
+  return {
+    duration_ms: elapsed_ms,
+    tracks: room.participants.map(({ user }) => ({
+      user_id: user.id, username: user.username,
+      frames: frames.filter((f) => f.user_id === user.id).map((f) => ({ at_ms: f.at_ms, language: f.language, source: f.source })),
+    })),
+  };
+}
+
+export function duelRoutes(api: Api, ctx: Ctx): void {
+  const auth = 'user' as const;
+  const params = codeParam;
+  const returns = 'DuelView';
+  /** Membership changed over HTTP; sockets already in the room may now be players, or no longer welcome. */
+  const resync = (code: string) => syncDuel(ctx, code).catch((err: unknown) => ctx.log.warn({ err, code }, 'presence sync failed'));
+
+  api.add({
+    method: 'post', path: '/api/duels', auth, summary: 'Open a lobby', returns, status: 201, body: createDuelSchema,
+    limit: { name: 'duel-create', limit: 20, windowSeconds: 60 },
+    async handler({ user, body }) {
+      const view = await createLobby(user.id, body, ctx.duel);
+      await leaveQueue(ctx, user.id);
+      return view;
+    },
+  });
+  api.add({
+    method: 'post', path: '/api/duels/join', auth, summary: 'Take the free seat in a lobby', returns, body: joinDuelSchema,
+    // Tight enough that room codes cannot be guessed by trying them.
+    limit: { name: 'duel-join', limit: 30, windowSeconds: 60 },
+    async handler({ user, body }) {
+      await joinLobby(user.id, body.code, ctx.duel);
+      await Promise.all([leaveQueue(ctx, user.id), resync(body.code)]);
+      return getDuelView({ code: body.code }, ctx.redis);
+    },
+  });
+  api.add({
+    method: 'get', path: '/api/duels/active', auth, summary: 'Your open lobby or running duel', returns: 'DuelView | null',
+    async handler({ user }): Promise<DuelView | null> {
+      const room = await prisma.duelRoom.findFirst({
+        where: { status: { in: OPEN_STATUSES }, participants: { some: { user_id: user.id } } },
+        orderBy: [{ status: 'desc' }, { created_at: 'desc' }], // ONGOING sorts after WAITING
+        select: { id: true },
+      });
+      return room && getDuelView({ id: room.id }, ctx.redis);
+    },
+  });
+  api.add({
+    method: 'get', path: '/api/duels/live', auth: 'public', summary: 'Running duels open to spectators', returns: 'LiveDuel[]', handler: () => liveDuels(ctx),
+  });
+  api.add({
+    method: 'get', path: '/api/duels/:code', auth: 'optional', summary: 'State of a duel you may watch', returns, params,
+    async handler({ params: { code }, user }) {
+      await assertCanView(code, user?.id);
+      return getDuelView({ code }, ctx.redis);
+    },
+  });
+  api.add({
+    method: 'post', path: '/api/duels/:code/start', auth, summary: 'Start the countdown (host)', returns, params,
+    async handler({ params: { code }, user }) {
+      const view = await startLobby(user.id, code, ctx.duel);
+      await Promise.all([leaveQueue(ctx, ...view.players.map((p) => p.id)), resync(code)]);
+      return view;
+    },
+  });
+  api.add({
+    method: 'post', path: '/api/duels/:code/leave', auth, summary: 'Leave a lobby', params,
+    async handler({ params: { code }, user }) {
+      await leaveLobby(user.id, code, ctx.duel);
+      await resync(code);
+    },
+  });
+  const act = (action: string, summary: string, run: (userId: string, code: string) => Promise<unknown>) =>
+    api.add({
+      method: 'post', path: `/api/duels/:code/${action}`, auth, summary, returns, params,
+      async handler({ params: { code }, user }) {
+        await run(user.id, code);
+        return getDuelView({ code }, ctx.redis);
+      },
+    });
+  act('resign', 'Give up', (id, code) => resignDuel(id, code, ctx.duel));
+  act('claim', 'Take the win from an opponent who has been gone for 90 s', (id, code) => claimDuel(id, code, ctx.duel));
+  act('rematch', 'Offer or accept a rematch', async (id, code) => {
+    const view = await requestRematch(id, code, ctx.duel);
+    if (view.rematch.next_code) await leaveQueue(ctx, ...view.players.map((p) => p.id));
+  });
+  api.add({
+    method: 'get', path: '/api/duels/:code/recap', auth: 'optional', summary: 'Result and timeline of a finished duel; source code for signed-in callers',
+    returns: 'DuelRecap', params, handler: ({ params: { code }, user }) => recap(code, user !== null),
+  });
+  api.add({
+    method: 'get', path: '/api/duels/:code/replay', auth, summary: 'Editor contents over time', returns: 'DuelReplay', params,
+    handler: ({ params: { code } }) => replay(code),
+  });
+}
