@@ -84,7 +84,7 @@ COPY node/strip-types.mjs /opt/judge/strip-types.mjs
 USER 10001:10001
 COPY --from=runner /runner /runner
 
-FROM golang:1.25-bookworm AS go-toolchain
+FROM golang:1.27-bookworm AS go-toolchain
 ENV CGO_ENABLED=0 GOCACHE=/opt/go-cache GOTOOLCHAIN=local GOFLAGS=-trimpath
 RUN go build std && rm -rf /usr/local/go/test /usr/local/go/api /usr/local/go/doc /usr/local/go/misc \
       /usr/local/go/src/cmd /usr/local/go/bin/gofmt /usr/local/go/pkg/tool/*/cover \
