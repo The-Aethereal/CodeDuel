@@ -28,13 +28,13 @@ export const toSessionUser = (u: Pick<User, keyof typeof sessionSelect>): Sessio
   id: u.id, username: u.username, email: u.email, role: u.role, rating: Math.round(u.rating), rd: Math.round(u.rating_deviation),
 });
 
-const cookieOptions = (ctx: Ctx): CookieOptions => ({
+export const cookieOptions = (ctx: Ctx): CookieOptions => ({
   httpOnly: true, sameSite: 'lax', secure: ctx.config.NODE_ENV === 'production', path: '/api/auth',
 });
 const refreshCookie = (req: Request) => parseCookie(req.headers.cookie ?? '')[REFRESH_COOKIE];
 const unauthenticated = (message: string) => new DomainError('UNAUTHENTICATED', message, 401);
 
-async function issueRefreshToken(tx: Prisma.TransactionClient, userId: string, familyId: string, req: Request): Promise<string> {
+export async function issueRefreshToken(tx: Prisma.TransactionClient, userId: string, familyId: string, req: Request): Promise<string> {
   const token = newOpaqueToken();
   await tx.refreshToken.create({
     data: {
@@ -45,7 +45,7 @@ async function issueRefreshToken(tx: Prisma.TransactionClient, userId: string, f
   return token;
 }
 
-function openSession(ctx: Ctx, res: Response, user: Pick<User, keyof typeof sessionSelect>, refreshToken: string): AuthSession {
+export function openSession(ctx: Ctx, res: Response, user: Pick<User, keyof typeof sessionSelect>, refreshToken: string): AuthSession {
   res.cookie(REFRESH_COOKIE, refreshToken, { ...cookieOptions(ctx), maxAge: REFRESH_TTL_MS });
   res.set('Cache-Control', 'no-store');
   return { access_token: signToken(ctx.config, user), expires_in: ACCESS_TTL_SECONDS, user: toSessionUser(user) };
@@ -96,6 +96,22 @@ export async function revokeSessions(userId: string, exceptFamily?: string): Pro
   });
 }
 
+/** The unique indexes are case-sensitive; these locks make "Ada" and "ada" exclude each other too. */
+export async function createAccount(tx: Prisma.TransactionClient, data: { email: string; username: string; password_hash: string | null }): Promise<User> {
+  for (const key of [`email:${data.email}`, `username:${data.username.toLowerCase()}`]) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+  }
+  const taken = await tx.$queryRaw<{ email: boolean }[]>`
+    SELECT lower(email) = ${data.email} AS email FROM "User"
+    WHERE lower(email) = ${data.email} OR lower(username) = lower(${data.username}) ORDER BY 1 DESC LIMIT 1`;
+  if (taken[0]) {
+    throw taken[0].email
+      ? new FieldError('email', 'That email is already registered', 'CONFLICT', 409)
+      : new FieldError('username', 'That username is taken', 'CONFLICT', 409);
+  }
+  return tx.user.create({ data });
+}
+
 export function authRoutes(api: Api, ctx: Ctx): void {
   api.add({
     method: 'post', path: '/api/auth/signup', auth: 'public', summary: 'Create an account and sign in', returns: 'AuthSession', status: 201,
@@ -104,19 +120,7 @@ export function authRoutes(api: Api, ctx: Ctx): void {
       assertTrustedOrigin(ctx, req);
       const password_hash = await bcrypt.hash(body.password, BCRYPT_COST);
       const { user, token } = await prisma.$transaction(async (tx) => {
-        // The unique indexes are case-sensitive; these locks make "Ada" and "ada" exclude each other too.
-        for (const key of [`email:${body.email}`, `username:${body.username.toLowerCase()}`]) {
-          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
-        }
-        const taken = await tx.$queryRaw<{ email: boolean }[]>`
-          SELECT lower(email) = ${body.email} AS email FROM "User"
-          WHERE lower(email) = ${body.email} OR lower(username) = lower(${body.username}) ORDER BY 1 DESC LIMIT 1`;
-        if (taken[0]) {
-          throw taken[0].email
-            ? new FieldError('email', 'That email is already registered', 'CONFLICT', 409)
-            : new FieldError('username', 'That username is taken', 'CONFLICT', 409);
-        }
-        const user = await tx.user.create({ data: { email: body.email, username: body.username, password_hash } });
+        const user = await createAccount(tx, { email: body.email, username: body.username, password_hash });
         return { user, token: await issueRefreshToken(tx, user.id, randomUUID(), req) };
       });
       return openSession(ctx, res, user, token);
@@ -187,12 +191,13 @@ export function authRoutes(api: Api, ctx: Ctx): void {
   });
 
   api.add({
-    method: 'post', path: '/api/auth/password', auth: 'user', summary: 'Change the password and end other sessions',
+    method: 'post', path: '/api/auth/password', auth: 'user', summary: 'Change or set the password and end other sessions',
     limit: { name: 'password', limit: 10, windowSeconds: 900 }, body: changePasswordSchema,
     async handler({ user, body, req }) {
       assertTrustedOrigin(ctx, req);
       const row = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { password_hash: true } });
-      if (!(await bcrypt.compare(body.current_password, row.password_hash))) {
+      // Accounts made through a provider start without one.
+      if (row.password_hash !== null && !(await bcrypt.compare(body.current_password ?? '', row.password_hash))) {
         throw new FieldError('current_password', 'That is not your current password', 'INVALID_CREDENTIALS', 403);
       }
       const password_hash = await bcrypt.hash(body.new_password, BCRYPT_COST);

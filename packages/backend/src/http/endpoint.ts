@@ -56,6 +56,7 @@ export class Api {
       const result = await e.handler({
         user: user as UserFor<A>, body: body as Out<B>, query: query as Out<Q>, params: params as Out<P>, req, res,
       });
+      if (res.headersSent) return; // the handler answered with a redirect
       if (result === undefined) res.status(204).end();
       else res.status(e.status ?? 200).json(result);
     });

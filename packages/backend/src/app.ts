@@ -12,6 +12,7 @@ import { httpDuration } from './metrics';
 import { adminRoutes } from './modules/admin';
 import { adminProblemRoutes } from './modules/adminProblems';
 import { authRoutes } from './modules/auth';
+import { oauthRoutes } from './modules/oauth';
 import { duelRoutes } from './modules/duels';
 import { leaderboardRoutes } from './modules/leaderboard';
 import { matchmakingRoutes } from './modules/matchmaking';
@@ -63,7 +64,7 @@ export function createApp(ctx: Ctx): Express {
   app.use(opsRoutes(ctx));
   const api = new Api(ctx);
   for (const register of [
-    authRoutes, userRoutes, problemRoutes, adminProblemRoutes, submissionRoutes, runRoutes, duelRoutes, matchmakingRoutes,
+    authRoutes, oauthRoutes, userRoutes, problemRoutes, adminProblemRoutes, submissionRoutes, runRoutes, duelRoutes, matchmakingRoutes,
     leaderboardRoutes, adminRoutes,
   ]) {
     register(api, ctx);

@@ -51,6 +51,20 @@ docker compose exec -T postgres pg_restore -U codeduel -d codeduel --clean --if-
 
 Copy backups off the host. A disk failure takes both the database and `deploy/backups/` with it.
 
+## Sign-in providers
+
+Register an application with each provider you want, give it the callback address below, put the id and
+secret into `deploy/.env` and run `docker compose --env-file .env up -d api` in `deploy/`.
+
+| Provider | Register at | Callback address |
+| --- | --- | --- |
+| Google | console.cloud.google.com, APIs & Services, Credentials, OAuth client ID, Web application | `<SITE_URL>/api/auth/oauth/google/callback` |
+| GitHub | github.com/settings/developers, New OAuth App | `<SITE_URL>/api/auth/oauth/github/callback` |
+| Discord | discord.com/developers/applications, OAuth2 | `<SITE_URL>/api/auth/oauth/discord/callback` |
+| GitLab | gitlab.com/-/user_settings/applications, scopes `openid email profile` | `<SITE_URL>/api/auth/oauth/gitlab/callback` |
+
+Providers accept only the registered address, so set this up once the site has its final name.
+
 ## Published images
 
 Pushing a tag such as `v2.0.0` publishes every image to GitHub's registry. To use them, set the four
