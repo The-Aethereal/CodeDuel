@@ -23,7 +23,11 @@ RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 
 FROM manifests AS server-deps
 RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --no-audit --no-fund \
-      -w backend -w judge-worker -w @codeduel/server-kit -w @codeduel/shared -w @codeduel/database
+      -w backend -w judge-worker -w @codeduel/server-kit -w @codeduel/shared -w @codeduel/database \
+ # Needed to generate the Prisma client, which the line above has done, and by nothing at run time.
+ && rm -rf node_modules/prisma node_modules/@prisma/engines node_modules/@prisma/fetch-engine node_modules/@prisma/config \
+      node_modules/effect node_modules/fast-check node_modules/typescript node_modules/@types \
+      node_modules/@prisma/client/runtime/*wasm*
 
 FROM deps AS source
 COPY . .

@@ -209,8 +209,7 @@ containers that have exited, and every minute the workers remove those whose own
 
 ## Integrity signals
 
-During duels the web app reports large pastes, time spent away from the tab, leaving fullscreen and a second tab
-of the same duel. Each has innocent explanations, and a determined cheater can suppress them all. They feed a
+During duels the web app reports large pastes, time spent away from the tab and a second tab of the same duel. Each has innocent explanations, and a determined cheater can suppress them all. They feed a
 score that sorts the administrators' review list, next to the replay of the player's editor, and have no other
 effect. Players are told that this is recorded.
 

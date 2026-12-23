@@ -124,7 +124,7 @@ await api('POST', '/api/submissions', {
   token: a.token, body: { problem_id: other.id, language: 'python', source_code: 'print(1)', duel_code: code }, expect: [400, 403, 409],
 });
 const wrong = await submit(a.token, problem.id, 'python', 'print("no idea")\n', code);
-assert.notEqual((await verdict(a.token, wrong.submission_id)).status, 'accepted');
+assert.equal((await verdict(a.token, wrong.submission_id)).status, 'wrong_answer');
 const right = await submit(b.token, problem.id, problem.reference_language, problem.reference_source, code);
 assert.equal((await verdict(b.token, right.submission_id)).status, 'accepted');
 const done = await until('the result', () => a.seen('duel:state', (v) => v.phase === 'finished'));
