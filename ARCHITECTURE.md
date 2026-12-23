@@ -1,927 +1,251 @@
-# CodeDuel — Architecture Documentation
+# Architecture
 
-> **Audience:** Software engineers, system designers, and technical interviewers evaluating this codebase.
->
-> **Scope:** Current production architecture as implemented in the `contest-platform` monorepo.
+This document explains the parts of CodeDuel that are not obvious from the code: what guarantees the system
+makes, how it keeps them, and which alternatives were turned down. For setup see the [README](README.md),
+for production [deploy/README.md](deploy/README.md).
 
----
+- [Processes](#processes)
+- [The shared contract](#the-shared-contract)
+- [Following a submission](#following-a-submission)
+- [Duels](#duels)
+- [Matchmaking and rating](#matchmaking-and-rating)
+- [Realtime](#realtime)
+- [The judge](#the-judge)
+- [Sessions and access](#sessions-and-access)
+- [Integrity signals](#integrity-signals)
+- [When something fails](#when-something-fails)
+- [Observability](#observability)
+- [Limits of the design](#limits-of-the-design)
 
-## Table of Contents
+## Processes
 
-1. [System Overview](#1-system-overview)
-2. [Monorepo Structure](#2-monorepo-structure)
-3. [Frontend Architecture](#3-frontend-architecture)
-4. [Backend Architecture](#4-backend-architecture)
-5. [API Architecture](#5-api-architecture)
-6. [Real-Time Communication](#6-real-time-communication)
-7. [Queue & Worker Architecture](#7-queue--worker-architecture)
-8. [Judge & Execution Pipeline](#8-judge--execution-pipeline)
-9. [Lifecycle Diagrams](#9-lifecycle-diagrams)
-10. [Security Architecture](#10-security-architecture)
-11. [Architectural Decisions & Tradeoffs](#11-architectural-decisions--tradeoffs)
-
----
-
-## 1. System Overview
-
-CodeDuel is a **distributed competitive programming platform** composed of four npm workspace packages orchestrated by a root `package.json`. The system follows a classic **API gateway + async worker** pattern with **Redis** as the coordination backbone for both job queues and real-time pub/sub.
-
-### Complete system architecture
-
-```mermaid
-flowchart TB
-  subgraph Users["👤 Users"]
-    P["Participant"]
-    A["Admin"]
-  end
-
-  subgraph Frontend["🖥️ packages/frontend — Next.js 16"]
-    Pages["App Router Pages"]
-    AuthCtx["AuthContext"]
-    SocketLib["socket.ts singleton"]
-    Monaco["Monaco Editor"]
-    Pages --> AuthCtx
-    Pages --> SocketLib
-    Pages --> Monaco
-  end
-
-  subgraph Backend["⚡ packages/backend — Express 5"]
-    REST["REST Routes"]
-    MW["authGuard / roleCheck"]
-    QueueProd["submissionQueue producer"]
-    SocketSrv["Socket.io Server"]
-    RedisAdpt["@socket.io/redis-adapter"]
-    REST --> MW
-    REST --> QueueProd
-    SocketSrv --> RedisAdpt
-  end
-
-  subgraph Worker["⚙️ packages/judge-worker"]
-    BullCons["BullMQ Worker<br/>concurrency: 2"]
-    Proc["submissionProcessor"]
-    Sandbox["SandboxRunner"]
-    DuelRes["resolveDuel"]
-    Emitter["redis-emitter"]
-    BullCons --> Proc --> Sandbox
-    Proc --> DuelRes
-    Proc --> Emitter
-  end
-
-  subgraph Data["💾 packages/database"]
-    Prisma["Prisma Client"]
-    Schema["schema.prisma"]
-    Schema --> Prisma
-  end
-
-  subgraph External["Infrastructure"]
-    PG[("PostgreSQL 15")]
-    RD[("Redis 7")]
-    Docker["Docker Engine"]
-  end
-
-  P --> Frontend
-  A --> Frontend
-  Frontend -->|"HTTP"| REST
-  Frontend <-->|"WebSocket"| SocketSrv
-  REST --> Prisma
-  QueueProd -->|"BullMQ"| RD
-  RD -->|"dequeue"| BullCons
-  BullCons --> Prisma
-  Sandbox --> Docker
-  Emitter --> RD
-  RD --> RedisAdpt
-  Prisma --> PG
-
-  classDef fe fill:#6366f1,stroke:#4338ca,color:#fff
-  classDef be fill:#0ea5e9,stroke:#0284c7,color:#fff
-  classDef wk fill:#10b981,stroke:#059669,color:#fff
-  classDef db fill:#8b5cf6,stroke:#7c3aed,color:#fff
-  classDef ex fill:#64748b,stroke:#475569,color:#fff
-
-  class Pages,AuthCtx,SocketLib,Monaco fe
-  class REST,MW,QueueProd,SocketSrv,RedisAdpt be
-  class BullCons,Proc,Sandbox,DuelRes,Emitter wk
-  class Prisma,Schema db
-  class PG,RD,Docker ex
-```
-
-### Data flow summary
-
-| Flow | Path |
-|---|---|
-| **Authentication** | Browser → `POST /api/auth/login` → JWT in localStorage → `Authorization: Bearer` header |
-| **Problem fetch** | Browser → `GET /api/problems/:slug` → Prisma → PostgreSQL |
-| **Submission** | Browser → `POST /api/submissions` → DB row + BullMQ job → Worker → Docker → DB update + WebSocket emit |
-| **Duel lobby** | Browser → WebSocket `join_lobby_room` → API emits `lobby_update` |
-| **Duel resolution** | Worker AC → `resolveDuel()` → transactional ELO update → `duel_finished` emit |
-
----
-
-## 2. Monorepo Structure
-
-```mermaid
-flowchart LR
-  subgraph Root["contest-platform/"]
-    Scripts["npm scripts<br/>dev:backend<br/>dev:worker<br/>dev:frontend<br/>db:generate<br/>db:push"]
-  end
-
-  subgraph Packages["packages/*"]
-    FE["frontend<br/>Next.js UI"]
-    BE["backend<br/>API + WS"]
-    JW["judge-worker<br/>Sandbox executor"]
-    DB["@codeduel/database<br/>Prisma schema"]
-  end
-
-  subgraph Compose["docker-compose.yml"]
-    PG["postgres:15"]
-    RD["redis:7"]
-  end
-
-  Root --> Packages
-  FE -.->|"fetch + socket"| BE
-  BE --> DB
-  JW --> DB
-  BE --> RD
-  JW --> RD
-  DB --> PG
-
-  classDef pkg fill:#f0fdf4,stroke:#22c55e
-  classDef infra fill:#fef9c3,stroke:#eab308
-
-  class FE,BE,JW,DB pkg
-  class PG,RD infra
-```
-
-### Package ownership boundaries
-
-| Package | Owns | Does NOT own |
+| Process | State it keeps | Scaling |
 |---|---|---|
-| `frontend` | UI, client state, WebSocket subscriptions | Business logic, judging, DB writes |
-| `backend` | REST API, auth, queue production, lobby WS events | Code execution, verdict computation |
-| `judge-worker` | Sandbox execution, verdict persistence, duel resolution emits | HTTP routing, user-facing auth |
-| `@codeduel/database` | Schema, migrations, Prisma client | Application logic |
+| Web (Next.js) | none | any number |
+| API (Express, Socket.IO) | open sockets | any number; replicas coordinate through Redis |
+| Judge worker | a disposable cache of compiled programs | any number; they share the queue |
+| PostgreSQL | everything that must survive | one |
+| Redis | queues, presence, matchmaking, rate limits, run results | one, with append-only persistence |
 
----
+PostgreSQL is the only source of truth. If Redis is wiped, queued submissions are found again by the sweeper,
+running duels still end on time, and players in the matchmaking queue have to rejoin.
 
-## 3. Frontend Architecture
+The API runs four background jobs. Each is safe with several replicas: the duel clock is a BullMQ queue, and
+the matchmaker, sweeper and presence sync take a lock in Redis. No lock in Redis is relied on for correctness;
+rules that must hold are enforced by row locks in PostgreSQL.
 
-### Stack
+## The shared contract
 
-- **Next.js 16** App Router with route groups: `(auth)`, `admin/`, `duels/`, `problems/`, `profile/`
-- **React 18** with local component state (no global store)
-- **Tailwind CSS 3** with CSS variable theming and dark mode
-- **Monaco Editor** for the solve experience
-- **Socket.io Client** for real-time verdict and duel events
+`packages/shared` holds the request schemas (Zod), response types, socket events, language list, checkers and
+rating formulas. The API validates with it, the web app is typed by it, and the judge selects runners from it,
+so a change that breaks one of them fails to compile.
 
-### Application shell
+`packages/server-kit` holds logic that both the API and the judge execute, above all the duel state machine in
+`src/duels.ts`. A duel can be ended by a verdict (judge), by the clock or by a resignation (API), and all three
+go through the same function.
 
-```
-src/app/layout.tsx
-├── ThemeProvider
-├── AuthProvider          ← JWT + user in localStorage
-├── ToastProvider
-├── Navbar
-├── {children}
-└── Footer
-```
-
-### Key pages
-
-| Route | Component responsibility |
-|---|---|
-| `/` | Landing page, feature overview |
-| `/login`, `/signup` | Auth forms → `AuthContext.login()` |
-| `/problems` | Problem list with tag/difficulty filters |
-| `/problems/[slug]` | Monaco editor, submit, live verdict UI, duel mode |
-| `/duels` | Create/join duel form |
-| `/duels/[code]` | Lobby with WebSocket participant sync |
-| `/duels/[code]/summary` | Post-game ELO and code recap |
-| `/profile/[username]` | Stats, heatmap, streak, submissions |
-| `/admin/problems/*` | Admin CRUD guarded by role |
-
-### State management pattern
-
-```mermaid
-flowchart TB
-  subgraph Global["Global State"]
-    Auth["AuthContext<br/>token, user, login/logout"]
-    Theme["ThemeContext<br/>light/dark"]
-    Toast["ToastProvider<br/>notifications"]
-  end
-
-  subgraph Local["Page-Local State"]
-    Problems["useState — problem list"]
-    Editor["useState — source code"]
-    Verdict["useState — submission status"]
-    Socket["useEffect — WS listeners"]
-  end
-
-  subgraph Persist["Browser Persistence"]
-    LS_Token["localStorage: accessToken"]
-    LS_Draft["localStorage: code drafts<br/>problemSlug:language"]
-  end
-
-  Auth --> LS_Token
-  Editor --> LS_Draft
-  Socket --> Verdict
-```
-
-**Design choice:** No Redux/React Query. For the current scale, page-local state + context providers reduce complexity. A centralized API client and React Query cache are recommended before scaling to contest leaderboards.
-
-### API integration
-
-The frontend calls `http://localhost:4000/api/*` directly (hardcoded). Authenticated requests attach:
-
-```
-Authorization: Bearer <accessToken>
-```
-
-Socket connection (`src/lib/socket.ts`):
-
-```typescript
-io(NEXT_PUBLIC_SOCKET_URL || 'http://localhost:4000', {
-  autoConnect: false,
-  transports: ['websocket'],
-});
-```
-
-Connections are opened on-demand (solve page, duel lobby) and torn down on unmount.
-
----
-
-## 4. Backend Architecture
-
-### Entry point
-
-`packages/backend/src/index.ts` bootstraps:
-
-1. Express application with CORS + JSON body parser
-2. HTTP server wrapping Express (required for Socket.io)
-3. Socket.io with Redis adapter for horizontal scaling
-4. Route mounting under `/api/*`
-5. Health check at `GET /health`
-
-### Layered structure
-
-```mermaid
-flowchart TB
-  subgraph Transport["Transport Layer"]
-    HTTP["HTTP Server"]
-    WS["Socket.io"]
-  end
-
-  subgraph Application["Application Layer"]
-    Routes["Route Handlers<br/>7 route modules"]
-    MW["Middleware<br/>authGuard, roleCheck"]
-  end
-
-  subgraph Domain["Domain Layer"]
-    DuelSvc["duel.service.ts<br/>(unused duplicate)"]
-    Inline["Inline Prisma logic<br/>in route handlers"]
-  end
-
-  subgraph Infrastructure["Infrastructure Layer"]
-    Queue["submissionQueue.ts"]
-    Prisma["@codeduel/database"]
-    Redis["ioredis"]
-  end
-
-  HTTP --> Routes
-  WS --> Routes
-  Routes --> MW
-  MW --> Inline
-  Routes --> Queue
-  Inline --> Prisma
-  Queue --> Redis
-  WS --> Redis
-
-  classDef t fill:#dbeafe,stroke:#3b82f6
-  classDef a fill:#dcfce7,stroke:#22c55e
-  classDef d fill:#fef3c7,stroke:#f59e0b
-  classDef i fill:#f3e8ff,stroke:#a855f7
-
-  class HTTP,WS t
-  class Routes,MW a
-  class DuelSvc,Inline d
-  class Queue,Prisma,Redis i
-```
-
-### Middleware
-
-| Middleware | File | Behavior |
-|---|---|---|
-| `authGuard` | `middleware/authGuard.ts` | Extracts Bearer JWT, verifies with `JWT_SECRET`, attaches `req.user = { id, role }` |
-| `roleCheck(role)` | `middleware/authGuard.ts` | Allows access if role matches or user is `admin` |
-
-**Not yet implemented:** rate limiting, request validation library (Zod/Joi), global error handler, structured logging.
-
----
-
-## 5. API Architecture
-
-### Route modules
-
-| Prefix | Module | Responsibility |
-|---|---|---|
-| `/api/auth` | `auth.routes.ts` | Signup, login, token issuance |
-| `/api/problems` | `problem.routes.ts` | Problem CRUD, search, user solve status |
-| `/api/submissions` | `submission.routes.ts` | Submit code, query history |
-| `/api/testcases` | `testcase.routes.ts` | Test case CRUD (admin), sample visibility |
-| `/api/users` | `user.routes.ts` | Profile, stats, heatmap |
-| `/api/duels` | `duel.routes.ts` | Lobby, start, summary |
-| `/api/tags` | `tag.routes.ts` | Tag taxonomy |
-
-### Authentication flow
+## Following a submission
 
 ```mermaid
 sequenceDiagram
-  autonumber
-  participant C as Client
-  participant API as /api/auth
-  participant DB as PostgreSQL
-
-  Note over C,DB: Signup
-  C->>API: POST /signup {email, username, password}
-  API->>API: bcrypt.hash(password, 10)
-  API->>DB: INSERT User (role: participant)
-  API-->>C: 201 {user metadata}
-
-  Note over C,DB: Login
-  C->>API: POST /login {email, password}
-  API->>DB: SELECT User by email
-  API->>API: bcrypt.compare(password, hash)
-  API->>API: jwt.sign({id, role}, 15m)
-  API->>API: bcrypt.hash(refreshToken)
-  API->>DB: INSERT RefreshToken
-  API-->>C: 200 {accessToken, refreshToken, user}
-
-  Note over C,DB: Protected request
-  C->>API: GET /api/problems/:slug<br/>Authorization: Bearer <JWT>
-  API->>API: jwt.verify(token)
-  API->>DB: Query with user context
-  API-->>C: 200 {problem}
+  participant B as Browser
+  participant A as API
+  participant P as PostgreSQL
+  participant Q as Redis
+  participant J as Judge
+  B->>A: POST /api/submissions
+  A->>P: check and insert, holding the duel's row lock
+  A->>Q: enqueue, job id = submission id
+  A-->>B: 202
+  J->>Q: take the job
+  J->>J: compile, or find in the cache
+  loop each test, until one fails
+    J->>J: run in the sandbox, compare outside it
+    J-->>B: submission:test, and duel:progress to the room
+  end
+  J->>P: store the verdict, only if there is none yet
+  J->>P: settle the duel
+  J-->>B: submission:update, duel:state
 ```
 
-### Authorization matrix
+Every step can be repeated. Enqueueing twice is harmless because the job id is the submission id. A retried
+job deletes the partial results of the earlier attempt. A stored verdict is never overwritten, and counters
+change only in the transaction that stores it.
 
-| Resource | Public | Participant | Admin |
-|---|---|---|---|
-| List problems | ✅ | ✅ (+ solve status) | ✅ |
-| View unpublished problem | ❌ | ❌ | ✅ |
-| Submit code | ❌ | ✅ | ✅ |
-| Create/edit problems | ❌ | ❌ | ✅ |
-| Manage test cases | ❌ | ❌ | ✅ |
-| Create/join duels | ❌ | ✅ | ✅ |
+"Run" requests (samples, custom input, stress tests) use a separate queue with their own slots, so people
+experimenting do not delay submissions. Their results live in Redis for 15 minutes.
 
-### Request flow diagram
-
-```mermaid
-flowchart LR
-  REQ["Incoming Request"] --> CORS["CORS"]
-  CORS --> JSON["express.json()"]
-  JSON --> Route{"Route match?"}
-
-  Route -->|/api/auth/*| AuthR["auth.routes"]
-  Route -->|/api/problems/*| ProbR["problem.routes"]
-  Route -->|/api/submissions/*| SubR["submission.routes"]
-  Route -->|/api/duels/*| DuelR["duel.routes"]
-  Route -->|/health| Health["200 OK"]
-
-  AuthR --> Guard{"authGuard?"}
-  ProbR --> Guard
-  SubR --> Guard
-  DuelR --> Guard
-
-  Guard -->|No token| E401["401 Unauthorized"]
-  Guard -->|Invalid| E403["403 Forbidden"]
-  Guard -->|Valid| Role{"roleCheck?"}
-  Role -->|Denied| E403
-  Role -->|Allowed| Handler["Route Handler"]
-  Handler --> Prisma["Prisma Query"]
-  Handler --> Queue["Enqueue Job"]
-  Handler --> Emit["Socket.io Emit"]
-  Prisma --> Response["JSON Response"]
-  Queue --> Response
-  Emit --> Response
-```
-
----
-
-## 6. Real-Time Communication
-
-### Architecture
-
-Socket.io runs on the **same HTTP server** as Express. The **Redis adapter** enables multiple API replicas to share room membership. The **judge-worker** uses `@socket.io/redis-emitter` to publish events without maintaining WebSocket connections.
-
-```mermaid
-flowchart TB
-  subgraph Clients["Browser Clients"]
-    C1["Client A"]
-    C2["Client B"]
-  end
-
-  subgraph API1["API Replica 1"]
-    SIO1["Socket.io + Adapter"]
-  end
-
-  subgraph API2["API Replica 2"]
-    SIO2["Socket.io + Adapter"]
-  end
-
-  subgraph Worker["judge-worker"]
-    EM["redis-emitter"]
-  end
-
-  RD[("Redis Pub/Sub")]
-
-  C1 <-->|WS| SIO1
-  C2 <-->|WS| SIO2
-  SIO1 <--> RD
-  SIO2 <--> RD
-  EM --> RD
-
-  classDef client fill:#6366f1,stroke:#4338ca,color:#fff
-  classDef server fill:#0ea5e9,stroke:#0284c7,color:#fff
-  classDef worker fill:#10b981,stroke:#059669,color:#fff
-
-  class C1,C2 client
-  class SIO1,SIO2 server
-  class EM worker
-```
-
-### Room model
-
-| Room name | Join trigger | Events emitted |
-|---|---|---|
-| `{submissionId}` | `subscribe_submission` | `submission_update`, `test_case_update` |
-| `room_{CODE}` | `join_lobby_room` | `lobby_update`, `duel_started`, `opponent_progress`, `duel_finished` |
-
-### WebSocket communication flow
-
-```mermaid
-sequenceDiagram
-  autonumber
-  participant C as Client
-  participant API as Socket.io (API)
-  participant W as judge-worker
-  participant R as Redis
-
-  Note over C,R: Submission verdict streaming
-  C->>API: subscribe_submission(id)
-  API->>API: socket.join(id)
-  W->>R: emit submission_update to room id
-  R->>API: pub/sub relay
-  API->>C: submission_update {status: running}
-  W->>R: emit test_case_update
-  R->>API: relay
-  API->>C: test_case_update {testIndex, verdict}
-
-  Note over C,R: Duel lobby
-  C->>API: join_lobby_room(ABC123)
-  API->>API: socket.join(room_ABC123)
-  API->>C: lobby_update [participants]
-  API->>C: duel_started {problemSlug}
-```
-
-### Real-time event flow (complete)
-
-```mermaid
-flowchart TB
-  subgraph ClientEvents["Client → Server"]
-    SS["subscribe_submission"]
-    US["unsubscribe_submission"]
-    JL["join_lobby_room"]
-  end
-
-  subgraph BackendEmit["Backend → Client"]
-    LU["lobby_update"]
-    DS["duel_started"]
-  end
-
-  subgraph WorkerEmit["Worker → Client"]
-    SU["submission_update"]
-    TC["test_case_update"]
-    OP["opponent_progress"]
-    DF["duel_finished"]
-  end
-
-  SS --> Room1["Room: submissionId"]
-  JL --> Room2["Room: room_CODE"]
-
-  Room1 --> SU
-  Room1 --> TC
-  Room2 --> LU
-  Room2 --> DS
-  Room2 --> OP
-  Room2 --> DF
-```
-
----
-
-## 7. Queue & Worker Architecture
-
-### Producer (backend)
-
-```typescript
-// packages/backend/src/queue/submissionQueue.ts
-new Queue('submission-queue', {
-  defaultJobOptions: {
-    attempts: 3,
-    backoff: { type: 'exponential', delay: 1000 },
-    removeOnComplete: true,
-    removeOnFail: 100,
-  },
-});
-```
-
-Job payload:
-
-```json
-{
-  "submissionId": "uuid",
-  "problemId": "uuid",
-  "language": "python",
-  "sourceCode": "...",
-  "duelCode": "ABC123",
-  "userId": "uuid"
-}
-```
-
-### Consumer (judge-worker)
-
-```typescript
-// packages/judge-worker/src/index.ts
-new Worker('submission-queue', processSubmission, { concurrency: 2 });
-```
-
-### Queue processing flow
-
-```mermaid
-flowchart TB
-  subgraph Producer["Backend Producer"]
-    Submit["POST /api/submissions"]
-    Create["Create DB row<br/>status: queued"]
-    Enqueue["submissionQueue.add<br/>'evaluate-code'"]
-    Submit --> Create --> Enqueue
-  end
-
-  subgraph Redis["Redis / BullMQ"]
-    Q["submission-queue"]
-    Retry["Retry policy<br/>3 attempts, exp backoff"]
-    Q --> Retry
-  end
-
-  subgraph Consumer["judge-worker"]
-    Dequeue["Worker picks job"]
-    Run["processSubmission"]
-    Sandbox["SandboxRunner.run"]
-    Persist["Update DB + emit WS"]
-    Dequeue --> Run --> Sandbox --> Persist
-  end
-
-  Enqueue --> Q
-  Q --> Dequeue
-
-  Persist -->|fail| Retry
-  Retry --> Dequeue
-```
-
----
-
-## 8. Judge & Execution Pipeline
-
-### SandboxRunner execution model
-
-Each submission creates a **temporary directory** on the worker host. Source code is written to disk, mounted into ephemeral Docker containers via bind mounts.
-
-```mermaid
-flowchart TB
-  Start["Job received"] --> Temp["mkdtemp judge-*"]
-  Temp --> Write["Write solution.py / solution.cpp"]
-  Write --> Compile{"C++?"}
-  Compile -->|Yes| CompCont["judge-cpp compile container<br/>NetworkMode: none"]
-  CompCont --> CompErr{"Compile error?"}
-  CompErr -->|Yes| CE["Return compile_error"]
-  CompErr -->|No| Loop
-  Compile -->|No| Loop
-
-  Loop["For each test case"] --> InFile["Write input.txt"]
-  InFile --> RunCont["Runtime container<br/>Memory + swap limit<br/>Watchdog timer"]
-  RunCont --> Check{"Verdict?"}
-  Check -->|TLE| Kill["container.kill()"]
-  Check -->|MLE| OOM["OOMKilled inspect"]
-  Check -->|RE| Exit["Non-zero exit code"]
-  Check -->|OK| Compare["Compare stdout vs expected"]
-  Compare -->|Mismatch| WA["wrong_answer"]
-  Compare -->|Match| Next{"More tests?"}
-  Next -->|Yes| Loop
-  Next -->|No| AC["accepted"]
-  WA --> Short["Short-circuit return"]
-  Kill --> Short
-  OOM --> Short
-  RE --> Short
-  Short --> Cleanup["rm temp dir"]
-  AC --> Cleanup
-  CE --> Cleanup
-```
-
-### Security properties of execution
-
-| Property | Implementation |
-|---|---|
-| Network isolation | `NetworkMode: 'none'` |
-| Memory limit | `Memory` + `MemorySwap` = `memoryLimitMb * 1024²` |
-| Time limit | `setTimeout` → `container.kill()` |
-| Privilege | Non-root `sandboxuser` (UID 1000) in images |
-| Filesystem | Bind mount single temp dir; cleaned in `finally` |
-| Output truncation | `actualOutput` capped at 1000 chars in DB |
-
-### Supported languages
-
-| Language | Image | Status |
-|---|---|---|
-| Python | `judge-python` (3.11-alpine) | ✅ Production |
-| C++ | `judge-cpp` (GCC 13) | ✅ Production |
-| Java, JS, Go, Rust | — | 🗺️ Schema + UI only |
-
----
-
-## 9. Lifecycle Diagrams
-
-### Practice submission lifecycle
+## Duels
 
 ```mermaid
 stateDiagram-v2
-  [*] --> pending: User clicks Submit
-  pending --> queued: API persists + enqueues
-  queued --> running: Worker picks job
-  running --> accepted: All tests pass
-  running --> wrong_answer: Output mismatch
-  running --> time_limit_exceeded: Watchdog kill
-  running --> memory_limit_exceeded: OOM
-  running --> runtime_error: Non-zero exit
-  running --> compile_error: C++ compile fail
-  running --> system_error: Worker crash
-  accepted --> [*]
-  wrong_answer --> [*]
-  time_limit_exceeded --> [*]
-  memory_limit_exceeded --> [*]
-  runtime_error --> [*]
-  compile_error --> [*]
-  system_error --> [*]
+  [*] --> lobby: create a room
+  [*] --> countdown: matched, or rematch
+  lobby --> countdown: host starts, both seats taken
+  lobby --> cancelled: last player leaves, or idle for 2 h
+  countdown --> live: start time reached
+  countdown --> finished: resign
+  live --> finished: solved, resigned, abandoned or time up
 ```
 
-### Submission lifecycle (sequence)
+`countdown` and `live` are the same stored status, `ONGOING`; the phase follows from comparing `started_at` with
+the clock. There is no moment at which a job has to run for a duel to begin.
 
-```mermaid
-sequenceDiagram
-  autonumber
-  participant U as User
-  participant FE as Frontend
-  participant API as Backend
-  participant Q as BullMQ
-  participant W as Worker
-  participant D as Docker
-  participant DB as PostgreSQL
+**Transitions are serial.** Each one locks the room row, then the players' rows in id order. That makes "one
+running duel per player", "two players per room" and "one result per duel" hold under simultaneous requests.
 
-  U->>FE: Submit code
-  FE->>API: POST /api/submissions
-  API->>DB: INSERT (queued)
-  API->>Q: add job
-  API-->>FE: submissionId
-  FE->>FE: subscribe_submission(id)
+**The problem is secret until the start.** Until then the API's view of the room contains no problem, and all
+editorials are locked for both players. Locking only the right one would give it away.
 
-  Q->>W: dequeue
-  W->>DB: status → running
-  W-->>FE: submission_update (running)
+**The first to submit wins, not the first to be judged.** `submitted_at` is taken under the room lock. When an
+accepted solution comes in while the opponent has an earlier submission still being judged, the duel waits for
+that verdict. A slow language or a busy worker cannot cost anyone a duel. If time runs out while submissions are
+in flight, those are judged first; without an accepted one the duel is a draw.
 
-  loop Test cases
-    W->>D: execute container
-    D-->>W: stdout / error
-    W->>DB: INSERT SubmissionTestResult
-    W-->>FE: test_case_update
-    alt First failure
-      W->>DB: final status
-      W-->>FE: submission_update (verdict)
-    end
-  end
+**Clocks.** Browsers measure their offset to the server's clock over the socket and use the sample with the
+shortest round trip, so both players see the countdown end together.
 
-  W->>DB: final status + score
-  W-->>FE: submission_update (accepted)
-```
+**Leaving.** Presence is recorded when a player's last socket in the room closes. After 90 seconds the other
+player may claim the win. It is an offer and not automatic, since the opponent may be about to reconnect.
 
-### Duel lifecycle
+**Choosing the problem.** A random published one of the right difficulty that neither player has solved,
+preferably one they have not met in a duel. If they have solved everything, one they have not seen for a while.
 
-```mermaid
-stateDiagram-v2
-  [*] --> WAITING: POST /duels/create
-  WAITING --> WAITING: POST /duels/join
-  WAITING --> ONGOING: POST /room/:code/start
-  ONGOING --> FINISHED: First AC submission
-  FINISHED --> [*]
+## Matchmaking and rating
 
-  note right of WAITING
-    lobby_update events
-    Participants join via code
-  end note
+The queue pairs the longest-waiting player with the closest rating in reach. Reach starts at about 80 points
+plus a quarter of the player's rating deviation and grows by 8 points a second. The gap must fit *both* players'
+reach, so someone who has just joined is not given a lopsided match because the other has waited long. Two
+players who just met are paired again only if nobody else is there.
 
-  note right of ONGOING
-    duel_started → problem assigned
-    opponent_progress events
-  end note
+Clients send a heartbeat; after 30 seconds without one the player leaves the queue. Leaving, timing out and
+being matched all go through one atomic Redis script that removes the player, so only one of them can happen.
 
-  note right of FINISHED
-    ELO updated
-    duel_finished event
-    Summary page available
-  end note
-```
+Ratings use Glicko-2, starting at 1200 with a deviation of 350. Elo with a fixed K moves a newcomer and a
+veteran by the same amount; Glicko-2 moves uncertain ratings quickly and settled ones slowly. The deviation
+grows while a player is inactive. Every quarter a new season pulls ratings part of the way to the middle and
+raises the deviation. Casual duels, and rated ones beyond three a day between the same pair, change nothing.
 
-### Duel lifecycle (sequence)
+## Realtime
 
-```mermaid
-sequenceDiagram
-  autonumber
-  participant P1 as Player 1 (Creator)
-  participant P2 as Player 2
-  participant API as Backend
-  participant WS as Socket.io
-  participant W as Worker
+Socket.IO with the Redis adapter. The judge publishes through the same channel, so events reach a browser
+whichever replica holds its socket.
 
-  P1->>API: POST /duels/create {difficulty, duration}
-  API-->>P1: {code: ABC123}
-  P1->>WS: join_lobby_room(ABC123)
-  P2->>API: POST /duels/join {code}
-  API->>WS: lobby_update → room_ABC123
-  P2->>WS: join_lobby_room(ABC123)
+| Room | Who is in it | Events |
+|---|---|---|
+| `user:<id>` | that user's sockets | `submission:update`, `submission:test`, `run:update`, `match:found`, `match:removed`, `achievement:earned` |
+| `duel:<code>` | players and permitted spectators | `duel:state`, `duel:progress` |
 
-  P1->>API: POST /room/ABC123/start
-  API->>API: Select random eligible problem
-  API->>WS: duel_started {problemSlug}
-  WS->>P1: redirect to problem
-  WS->>P2: redirect to problem
+- **Reconnecting needs no replay of missed events.** `duel:state` always carries the whole view, and joining a
+  room returns it. A client that missed ten events is correct after the next one.
+- **Presence is reconciled, not counted.** Joins and leaves trigger a comparison of the stored presence with the
+  sockets that are actually in the room. A refresh, a second tab or a crashed replica cannot leave a wrong count.
+- **Spectators and opponents get counts only:** tests passed, attempts, the last verdict. Never code.
 
-  P1->>API: POST /submissions {duelCode: ABC123}
-  W->>W: Evaluate in sandbox
-  W->>WS: opponent_progress → room_ABC123
-  W->>W: resolveDuel(winnerId)
-  W->>WS: duel_finished {winnerId, loserId}
-  WS->>P1: show result
-  WS->>P2: show result
-```
+## The judge
 
-### Contest lifecycle (planned)
+### One program, one container
 
-> Not yet implemented. Architectural target for the contest module:
+A container is started for each program and runs all of its tests. PID 1 is a small static C program,
+[`runner.c`](packages/judge-worker/docker/runner/runner.c), which the worker drives over the attached stdin and
+stdout. Starting a container for every test would add its start-up time to each one, and measuring from outside
+would charge that time to the contestant.
 
-```mermaid
-stateDiagram-v2
-  [*] --> DRAFT: Admin creates contest
-  DRAFT --> REGISTRATION: Publish contest
-  REGISTRATION --> LIVE: Start time reached
-  LIVE --> FROZEN: End time reached
-  FROZEN --> ARCHIVED: Standings finalized
-  ARCHIVED --> [*]
+For each test the runner forks, sets limits, runs the program, and measures CPU time and peak memory with
+`wait4`. Then it kills every remaining process and wipes the files the program left. Being PID 1 protects it: the
+kernel drops signals that a container's own processes send to it, so the program cannot kill or stop its judge.
 
-  note right of LIVE
-    Multiple problems
-    Penalty-based ranking
-    Submission rate limits
-  end note
-```
+### What a program cannot do
 
-### Judge pipeline (detailed)
+| Attempt | What stops it |
+|---|---|
+| Reach the network | no network, and `socket` is not in the seccomp profile |
+| Write outside its directory | read-only root; `/box` is a size-limited tmpfs |
+| Gain privileges | non-root user, no capabilities, `no-new-privileges` |
+| Attack the kernel | seccomp profile without namespaces, mounts, `bpf`, `io_uring`, `ptrace` and more |
+| Fork bomb | process limit, then a kill of everything that beats `fork` |
+| Exhaust memory or disk | memory limit without swap; the tmpfs counts towards it |
+| Flood the output | 16 MB limit, with backpressure all the way to the program |
+| Read the expected output | it never enters the container; comparison happens in the worker |
+| Leave something for the next test | processes and files are removed in between |
+| Leak a hidden test through a verdict | exit codes and signals are shown for samples only |
 
-```mermaid
-flowchart LR
-  subgraph Input["Input"]
-    Job["BullMQ Job"]
-  end
+Custom checkers are themselves programs and run in a sandbox of their own.
 
-  subgraph Load["Load Phase"]
-    Problem["Fetch problem + test_cases<br/>ORDER BY order_index"]
-  end
+### Verdicts
 
-  subgraph Execute["Execute Phase"]
-    SR["SandboxRunner.run()"]
-    CB["onTestCaseComplete callback"]
-    SR --> CB
-  end
+Time is CPU time, so a busy host does not cause time-outs. A wall-clock limit of twice the time limit plus one
+second catches programs that sleep. Each language gets a factor on the time limit and extra memory for its
+runtime (`packages/shared/src/languages.ts`). Judging stops at the first test that fails.
 
-  subgraph Persist["Persist Phase"]
-    STR["SubmissionTestResult rows"]
-    SubUp["Submission status/score"]
-    CB --> STR
-    SR --> SubUp
-  end
+`system_error` means the fault is ours. It is retried twice. If it persists, the submission is left out of all
+statistics and does not affect the result of a duel.
 
-  subgraph Notify["Notify Phase"]
-    SU["submission_update"]
-    TC["test_case_update"]
-    OP["opponent_progress (duel)"]
-    STR --> TC
-    SubUp --> SU
-    TC --> OP
-  end
+### Compiled programs are cached, compilers do not share one
 
-  subgraph Resolve["Resolve Phase"]
-    Duel{"AC + duel?"}
-    ELO["resolveDuel()"]
-    Duel -->|Yes| ELO
-    ELO --> DF["duel_finished"]
-  end
+The worker stores each compiled program under the hash of its source, compiler flags and image. A rejudge or a
+repeated submission skips compilation. ccache on a volume shared by compile containers was considered and turned
+down: compilers process hostile input, and one that was subverted could plant an object file for somebody else's
+submission. Here only the worker writes to the cache.
 
-  Job --> Problem --> SR
-  SubUp --> Duel
-```
+### Cleaning up
 
----
+A container ends when the worker's connection to it closes, so a crashed worker takes its containers with it.
+Three more layers cover the rest: each container has a deadline after which its runner exits, Docker removes
+containers that have exited, and every minute the workers remove those whose owner has stopped sending heartbeats.
 
-## 10. Security Architecture
+## Sessions and access
 
-### Threat model
+- **Access token:** a JWT valid for 15 minutes, kept in memory by the web app. Nothing worth stealing is in
+  `localStorage`.
+- **Refresh token:** random, in an `httpOnly` cookie, stored as a hash. Each use replaces it. Presenting one that
+  was already replaced means it was copied, and ends all sessions descended from that sign-in. A 10-second grace
+  period keeps two tabs that wake up together from triggering this.
+- **Bans** take effect at once: sessions are revoked, sockets closed, and a flag in Redis covers access tokens
+  that are still valid. The admin role is checked against the database on every use.
+- **Rate limits** count per user, or per address when signed out, in Redis. If Redis is down they let requests
+  through: an outage should not lock everyone out.
+- **The duel's code** is checked on joining: private duels admit only their players.
 
-```mermaid
-flowchart TB
-  subgraph Threats["Threat Actors & Vectors"]
-    T1["Malicious user code"]
-    T2["Stolen JWT"]
-    T3["Brute-force auth"]
-    T4["Queue flooding"]
-    T5["IDOR on submissions"]
-  end
+## Integrity signals
 
-  subgraph Mitigations["Current Mitigations"]
-    M1["Docker sandbox<br/>no network, mem cap"]
-    M2["Short-lived JWT (15m)"]
-    M3["bcrypt password hash"]
-    M4["🗺️ Rate limiting planned"]
-    M5["Author/admin check on GET /submissions/:id"]
-  end
+During duels the web app reports large pastes, time spent away from the tab, leaving fullscreen and a second tab
+of the same duel. Each has innocent explanations, and a determined cheater can suppress them all. They feed a
+score that sorts the administrators' review list, next to the replay of the player's editor, and have no other
+effect. Players are told that this is recorded.
 
-  T1 --> M1
-  T2 --> M2
-  T3 --> M3
-  T4 --> M4
-  T5 --> M5
-```
+## When something fails
 
-### JWT flow
+| Failure | What happens |
+|---|---|
+| API replica dies | sockets reconnect to another; the full state arrives on joining |
+| Judge dies mid-submission | the job is taken over and judged from the start; its containers end by themselves |
+| Judging fails three times | `system_error`, and a duel waiting for the verdict moves on |
+| Crash between storing and enqueueing a submission | the sweeper enqueues it after a minute |
+| The clock job of a duel is lost | the sweeper ends the duel within 30 seconds |
+| Redis is down | submissions are refused with a clear error; no limits apply until it is back |
+| Deploy or restart | readiness fails first, then requests and jobs in hand finish, then connections close |
 
-| Token | Lifetime | Storage | Validation |
-|---|---|---|---|
-| Access token | 15 minutes | Client localStorage | `authGuard` on each request |
-| Refresh token | 7 days | PostgreSQL (hashed) | 🗺️ `/api/auth/refresh` not yet wired |
+## Observability
 
-### Secure code execution checklist
+Logs are JSON with a request id that is also returned in `X-Request-Id` and in error bodies. Passwords, tokens
+and cookies are redacted.
 
-- [x] Separate worker process (never on API server)
-- [x] Ephemeral containers per test case
-- [x] Network disabled
-- [x] Memory + swap capped
-- [x] Time limit enforced via watchdog
-- [x] Non-root container user
-- [x] Temp directory cleanup in `finally`
-- [ ] seccomp/AppArmor profiles (roadmap)
-- [ ] Read-only root filesystem (roadmap)
-- [ ] gVisor/Firecracker runtime (roadmap)
+`/metrics` on the API and the judge feeds the dashboard and the alerts in `deploy/observability`. The one to watch
+is `codeduel_judge_queue_wait_seconds`, the time a submission waits before a worker takes it. When it grows, add
+workers.
 
----
+With `OTEL_EXPORTER_OTLP_ENDPOINT` set, a trace follows a submission from the HTTP request through the queue to
+the verdict.
 
-## 11. Architectural Decisions & Tradeoffs
+## Limits of the design
 
-### Why BullMQ instead of synchronous judging?
-
-**Problem:** Running user code in the API process blocks the event loop and creates a single point of failure.
-
-**Decision:** Enqueue every submission; dedicated workers consume at controlled concurrency.
-
-**Tradeoff:** Verdicts are eventually consistent (typically sub-second). Requires Redis availability.
-
-**Alternative considered:** Serverless functions (AWS Lambda). Rejected for local dev complexity and cold-start latency on compile-heavy C++.
-
-### Why Docker instead of isolate/nsjail?
-
-**Decision:** Dockerode-managed containers with cgroup limits.
-
-**Tradeoff:** Requires Docker daemon on worker nodes; weaker isolation than microVMs.
-
-**Alternative considered:** Piston API, Judge0 hosted service. Rejected to maintain full control and avoid vendor dependency.
-
-### Why Redis for both queue and Socket.io?
-
-**Decision:** Single Redis cluster serves BullMQ and Socket.io pub/sub.
-
-**Tradeoff:** Redis is a critical dependency; failure affects both async processing and real-time.
-
-**Alternative considered:** Separate Redis instances for queue vs pub/sub. Deferred until scale requires isolation.
-
-### Why Prisma shared package?
-
-**Decision:** `@codeduel/database` exports one Prisma client used by backend and worker.
-
-**Tradeoff:** Schema changes require coordinated deploys of both services.
-
-**Alternative considered:** Generated OpenAPI types for frontend. Frontend currently uses local interfaces; Prisma types could be shared via a `@codeduel/types` package.
-
----
+- **Sandboxes share the host's kernel.** The profile is narrow, but a kernel exploit could escape. For a public
+  site run sandboxes under gVisor (`JUDGE_RUNTIME=runsc`) on a separate host.
+- **The judge can create containers,** which amounts to root on its host. The socket proxy in production narrows
+  what it can ask of Docker without changing that fact.
+- **CPU time varies between machines.** Use the same type for all workers, or a solution near the limit may pass
+  on one and fail on another.
+- **PostgreSQL and Redis are single instances.** Losing either stops the site until it is back. Backups are taken
+  before each deploy; schedule more frequent ones for a site that matters.
+- **An editorial lock follows the account.** Nothing stops a player from reading it on a second device.
