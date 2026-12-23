@@ -1,9 +1,8 @@
-import { prisma } from '@codeduel/database';
 import { awardForDuel, broadcastDuel, createRedis, settleDuel, type DuelDeps } from '@codeduel/server-kit';
 import { QUEUES, type DuelClockJob } from '@codeduel/shared';
 import { DelayedError, Worker } from 'bullmq';
 import type { Ctx } from '../context';
-import { duelsFinished, duelsStarted } from '../metrics';
+import { duelsStarted } from '../metrics';
 
 export const EXPIRE_RETRY_MS = 3_000;
 
@@ -25,8 +24,6 @@ export function createDuelDeps({ redis, publish, queues, log }: Pick<Ctx, 'redis
         .catch((err: unknown) => log.error({ err, room: room.id }, 'could not schedule duel clock'));
     },
     async onFinished(roomId) {
-      const room = await prisma.duelRoom.findUnique({ where: { id: roomId }, select: { end_reason: true } });
-      duelsFinished.inc({ reason: room?.end_reason ?? 'unknown' });
       // Achievements are decoration; failing to award one must not fail the request that ended the duel.
       await awardForDuel(roomId, publish).catch((err: unknown) => log.error({ err, roomId }, 'awarding failed'));
     },

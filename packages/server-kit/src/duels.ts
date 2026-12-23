@@ -6,6 +6,7 @@ import {
 } from '@codeduel/shared';
 import type { Redis } from 'ioredis';
 import { DomainError } from './errors';
+import { duelsFinished } from './metrics';
 import { getPresence, getRematchOffers, getSpectators, offerRematch } from './presence';
 import type { Publish } from './publisher';
 import { ensureSeason } from './seasons';
@@ -19,7 +20,7 @@ export interface DuelDeps {
   publish: Publish;
   /** Schedules the "problem revealed" and "time is up" callbacks. Only the API needs this. */
   scheduleClock?: (room: { id: string; started_at: Date; ends_at: Date }) => Promise<void>;
-  /** Runs after a duel is over and committed (achievements, metrics). */
+  /** Runs after a duel is over and committed (achievements). */
   onFinished?: (roomId: string) => Promise<void>;
 }
 
@@ -362,7 +363,8 @@ export async function settleDuel(roomId: string, deps: DuelDeps): Promise<'finis
 }
 
 async function afterFinish(roomId: string, deps: DuelDeps) {
-  await broadcastDuel({ id: roomId }, deps);
+  const view = await broadcastDuel({ id: roomId }, deps);
+  duelsFinished.inc({ reason: view.end_reason ?? 'unknown' });
   await deps.onFinished?.(roomId);
 }
 

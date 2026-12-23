@@ -25,9 +25,6 @@ export const httpDuration = new prom.Histogram({
 export const duelsStarted = new prom.Counter({
   name: 'codeduel_duels_started_total', help: 'Duels started', registers,
 });
-export const duelsFinished = new prom.Counter({
-  name: 'codeduel_duels_finished_total', help: 'Duels decided by this process, by reason', labelNames: ['reason'], registers,
-});
 export const matchWait = new prom.Histogram({
   name: 'codeduel_matchmaking_wait_seconds',
   help: 'Time from joining the queue to being matched',
