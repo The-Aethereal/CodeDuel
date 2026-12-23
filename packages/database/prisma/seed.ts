@@ -52,7 +52,8 @@ async function seedProblem(p: SeedProblem, index: number, authorId: string): Pro
   if (existing && !force) return false;
   const tests = [
     ...p.samples.map((s) => ({ input: s.input, is_sample: true, explanation: s.explanation ?? null })),
-    ...p.tests(new Rng(index + 1)).map((input) => ({ input, is_sample: false, explanation: null })),
+    // Library tests must be the very ones verify.ts checked.
+    ...p.tests(new Rng(index < STARTERS.length ? index + 1 : 1)).map((input) => ({ input, is_sample: false, explanation: null })),
   ];
   const checker = p.checker;
   const data = {
