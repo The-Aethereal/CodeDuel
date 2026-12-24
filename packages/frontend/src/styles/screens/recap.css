@@ -102,3 +102,4 @@
 
 /* In Enamel the chart is a lit window, so its reading glass is dark as well. */
 [data-theme='enamel'] .timeline .chart-tip { background: #1c2426; }
+.compare td:first-child { white-space: nowrap; padding-right: 14px; }

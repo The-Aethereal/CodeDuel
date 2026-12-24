@@ -25,7 +25,11 @@ export function Dialog({
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (open && !el.open) el.showModal();
+    if (open && !el.open) {
+      el.showModal();
+      // The browser would start on Close. Content that is a choice starts on the current one.
+      el.querySelector<HTMLElement>('[data-start]')?.focus();
+    }
     if (!open && el.open) el.close();
   }, [open]);
   return (

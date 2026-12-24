@@ -145,7 +145,7 @@ export function Workspace({ problem, duel, header }: { problem: ProblemDetail; d
           value={left}
           onChange={setLeft}
           tabs={[
-            { id: 'problem', label: 'Problem' },
+            { id: 'problem', label: 'Statement' },
             ...(duel ? [] : [{ id: 'editorial' as const, label: 'Editorial' }]),
             { id: 'submissions', label: duel ? 'Your attempts' : 'Submissions' },
           ]}

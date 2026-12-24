@@ -96,7 +96,7 @@ export function Lobby({ view, meId, onView }: { view: DuelView; meId: string | n
                 <>
                   <UserLink username={p.username} />
                   <Rating rating={p.rating} rd={p.rd} showTier />
-                  <span className="seat-state">{[p.is_host && 'host', p.id === meId && 'you', p.connected ? 'here' : 'not here yet'].filter(Boolean).join(', ')}</span>
+                  <span className="seat-state">{p.id === meId ? (p.is_host ? 'You are hosting' : 'Your seat') : `${p.is_host ? 'Host' : 'Guest'}, ${p.connected ? 'here' : 'not here yet'}`}</span>
                 </>
               ) : (
                 <>

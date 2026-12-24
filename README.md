@@ -20,6 +20,10 @@ whether it is up right now.
 | --- | --- |
 | ![The home page](docs/images/home.jpg) | ![A finished duel: who passed how many tests when, and both solutions](docs/images/recap.jpg) |
 
+Six themes, one product:
+
+![The theme picker: six cards, each showing a duel's score in its own theme](docs/images/themes.jpg)
+
 ## Quick start
 
 You need Node.js 22.12 or newer and Docker.
@@ -64,6 +68,10 @@ window.
 - Stress testing: give it a generator and a brute force, and it looks for an input that breaks your solution
 - C++, Python, Java, JavaScript, TypeScript, Go and Rust
 - A daily problem, editorials, and a profile that shows how much of each tag you have solved
+
+**Looking the way you like**
+- Six themes with their own type, material and motion, from a graphite instrument to a page from a fencing
+  manual. Press `t` to choose. [docs/design.md](docs/design.md) explains how they work and how to add one
 
 **Running a site**
 - Problem editor, bulk test import, custom checkers and rejudging

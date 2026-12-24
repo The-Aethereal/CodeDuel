@@ -257,5 +257,7 @@ fieldset.field .label { margin-bottom: 7px; }
 .home-link { display: flex; align-items: center; min-height: 32px; }
 .footer button { min-height: 24px; }
 /* Whatever a theme does to single-line fields, a text area keeps reading type and its own height. */
-[data-theme] textarea.input-area { height: auto; min-height: 88px; font-size: 15px; font-weight: 400; letter-spacing: 0; text-transform: none; line-height: 1.5; }
+[data-theme] textarea.input-area { height: auto; font-family: var(--font-ui); min-height: 88px; font-size: 15px; font-weight: 400; letter-spacing: 0; text-transform: none; line-height: 1.5; }
 [data-theme] textarea.input-area.font-mono { font: 400 14px / 1.55 var(--font-code); }
+/* On wide screens the frame lines up with the page it frames. Full-window screens keep the edges. */
+.app:not([data-immersive]) :is(.topbar, .footer) { padding-inline: max(var(--gutter), calc((100% - var(--page)) / 2)); }

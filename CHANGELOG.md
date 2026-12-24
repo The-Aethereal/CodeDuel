@@ -2,6 +2,19 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+A new interface for the whole site, in six themes.
+
+- Choose between Apparatus, Enamel, Treatise, Overprint, Grandstand and Undertone, or match your system. Press
+  `t` anywhere. A saved dark or light setting becomes Apparatus or Enamel
+- The duel clock and both scores lead the duel room, with the strip edge to edge below them
+- One timeline on the recap page is both the chart and the replay control
+- The arena shows the rating range you would be matched in before you queue
+- On phones, a bar at the bottom for the main sections, and Run and Submit within reach of the thumb
+- Fixed: "Reset to the template" could stay disabled after a reload, and clearing the problem filters could
+  bring an old search back
+
 ## 2.0.0 (2026-12-24)
 
 A rebuild of CodeDuel around live, ranked 1v1 duels.

@@ -38,7 +38,7 @@ function Face({ id }: { id: ThemeId }) {
 export function ThemePicker() {
   const { choice, theme } = useTheme();
   const name = useId();
-  const radio = (value: ThemeChoice) => <input type="radio" name={name} value={value} checked={choice === value} onChange={() => setTheme(value)} />;
+  const radio = (value: ThemeChoice) => <input type="radio" data-start={choice === value || undefined} name={name} value={value} checked={choice === value} onChange={() => setTheme(value)} />;
   return (
     <fieldset className="theme-picker">
       <legend className="sr-only">Theme</legend>
