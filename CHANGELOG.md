@@ -1,0 +1,39 @@
+# Changelog
+
+Versions follow [Semantic Versioning](https://semver.org).
+
+## 2.0.0 (2026-12-24)
+
+A rebuild of CodeDuel around live, ranked 1v1 duels.
+
+### Duels
+- Ranked and casual matchmaking, private lobbies with a code, rematches and spectators
+- A countdown synchronised to the server's clock, and progress that streams in test by test
+- Reconnecting puts a player back where they were; long absences can be claimed against
+- Recap pages with a replay of how both players wrote their solution
+- Glicko-2 ratings, quarterly seasons, a leaderboard and achievements
+
+### Judge
+- Every program runs in its own container without network, capabilities or a writable root filesystem
+- C++, Python, Java, JavaScript, TypeScript, Go and Rust, with custom checkers
+- A judge that dies mid-run has its submissions picked up by another within about 20 seconds
+
+### Problems
+- 301 original problems (119 easy, 122 medium, 60 hard), each with an editorial
+- Run samples or your own input, and stress-test a solution against a brute force
+
+### Accounts and administration
+- Sign in with Google, GitHub, Discord or GitLab, or with a password
+- A problem editor, rejudging, queue controls, user management and integrity signals
+
+### Running it
+- One script deploys the whole stack with HTTPS, backs up the database first and checks the result
+- Prometheus metrics, alert rules, a Grafana dashboard and OpenTelemetry traces
+- Published images for every service and sandbox
+
+### Upgrading from version 1
+- Ratings, submissions and duels are kept. The database needs one extra step, described in
+  [deploy/README.md](https://github.com/The-Aethereal/CodeDuel/blob/main/deploy/README.md#upgrading-a-version-1-database)
+- Everyone has to sign in again
+
+[All changes](https://github.com/The-Aethereal/CodeDuel/pull/1)

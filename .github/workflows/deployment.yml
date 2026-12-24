@@ -1,0 +1,44 @@
+name: Deployment
+# Records a production deployment on GitHub, but only once the live site says it runs that version.
+# Deploying itself happens on the server; see "Making a release" in deploy/README.md. The site is
+# switched off between demonstrations, so there is no schedule and nothing to do when it is down.
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: 'Release that was deployed, for example v2.0.0', required: true, type: string }
+permissions: { contents: read }
+concurrency: { group: production }
+env: { SITE_URL: 'https://13-207-73-242.sslip.io' }
+jobs:
+  reachable:
+    name: Is the site on?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs: { up: '${{ steps.ask.outputs.up }}' }
+    steps:
+      - id: ask
+        run: |
+          if curl -fsS --max-time 15 --retry 3 --retry-all-errors "$SITE_URL/health/live"; then echo up=true >> "$GITHUB_OUTPUT"
+          else echo "::warning::$SITE_URL does not answer, so no deployment was recorded"; fi
+
+  production:
+    name: Confirm the live version
+    needs: reachable
+    if: needs.reachable.outputs.up == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: { name: production, url: 'https://13-207-73-242.sslip.io' }
+    steps:
+      - name: Wait until the site reports the version
+        env: { VERSION: '${{ inputs.version }}' }
+        run: |
+          for _ in $(seq 60); do
+            live=$(curl -fsS --max-time 10 "$SITE_URL/health/ready" | jq -r '.version // "unknown"' || echo unreachable)
+            [[ "$live" == "$VERSION" ]] && { echo "Running $live"; exit 0; }
+            echo "Running $live, waiting for $VERSION"; sleep 10
+          done
+          exit 1
+      - name: Pages and problems load
+        run: |
+          for path in / /problems /leaderboard /login; do curl -fsS --max-time 15 -o /dev/null "$SITE_URL$path"; echo "ok $path"; done
+          curl -fsS --max-time 15 "$SITE_URL/api/problems?limit=1" | jq -e '.total > 0'

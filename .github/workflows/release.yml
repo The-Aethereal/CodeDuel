@@ -1,12 +1,31 @@
 name: Release
-# Publishes images to GHCR for tags like v2.0.0. Deploy them with `deploy/deploy.sh --pull`.
+# For tags like v2.0.0: publishes images to GHCR, then a release with that version's notes from
+# CHANGELOG.md. Deploy the images with `deploy/deploy.sh --pull`.
 on:
   push: { tags: ['v*'] }
-permissions: { contents: read, packages: write }
+permissions: { contents: read }
 jobs:
+  notes:
+    name: Release notes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Take this version's section from the changelog
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '/^## /{on = ($2 == v); next} /^\[/{on = 0} on' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "::error::CHANGELOG.md has no section for $version"; exit 1; }
+          grep -q "\"version\": \"$version\"" package.json || { echo "::error::package.json is not at $version"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with: { name: notes, path: notes.md }
+
   images:
+    name: Image (${{ matrix.target }})
+    needs: notes
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    permissions: { contents: read, packages: write }
     strategy:
       matrix: { target: [api, worker, web, migrate] }
     steps:
@@ -23,13 +42,20 @@ jobs:
           tags: |
             ${{ steps.name.outputs.repo }}/${{ matrix.target }}:${{ github.ref_name }}
             ${{ steps.name.outputs.repo }}/${{ matrix.target }}:latest
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ github.ref_name }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
           provenance: true
           sbom: true
+
   sandboxes:
+    name: Sandbox images
+    needs: notes
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    permissions: { contents: read, packages: write }
     steps:
       - uses: actions/checkout@v5
       - uses: docker/login-action@v3
@@ -38,3 +64,15 @@ jobs:
           export JUDGE_IMAGE_PREFIX="ghcr.io/${GITHUB_REPOSITORY,,}" JUDGE_IMAGE_TAG="$GITHUB_REF_NAME"
           node packages/judge-worker/docker/build-images.mjs
           for i in cpp python java node go rust native; do docker push "$JUDGE_IMAGE_PREFIX/judge-$i:$JUDGE_IMAGE_TAG"; done
+
+  release:
+    name: Publish the release
+    needs: [images, sandboxes]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v5
+        with: { name: notes }
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "CodeDuel ${GITHUB_REF_NAME#v}" --notes-file notes.md
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }

@@ -77,6 +77,16 @@ Pushing a tag such as `v2.0.0` publishes every image to GitHub's registry. To us
 `IMAGE_*` lines at the end of `deploy/.env` and run `./deploy/deploy.sh --pull`. The host then needs no
 build tools and 4 GB of RAM is enough.
 
+## Making a release
+
+1. Add a section for the version to [CHANGELOG.md](../CHANGELOG.md), set the version in `package.json` and
+   merge to `main`.
+2. `git tag v2.1.0 && git push origin v2.1.0`. GitHub builds the images and publishes a release whose notes
+   are that section.
+3. On the server: `git fetch --tags && git checkout v2.1.0 && ./deploy/deploy.sh`.
+4. Run the **Deployment** workflow with that version. It waits until the site reports the version at
+   `/health/ready` and only then records a production deployment on GitHub.
+
 ## Upgrading a version 1 database
 
 Version 1 was set up with `prisma db push` and has no migration history. Mark the baseline as applied
