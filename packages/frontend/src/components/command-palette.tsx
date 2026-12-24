@@ -101,8 +101,6 @@ function PaletteBody({
   };
   const code = roomCodeSchema.safeParse(term);
   const isCode = code.success && code.data.length === 6 && /\d|^[A-Z]+$/.test(term);
-  const heading =
-    '[&_[cmdk-group-heading]]:label [&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-3';
   const problemRows = problems.data && problems.data.items.length > 0 && (
     <Command.Group heading="Problems">
       {problems.data.items.map((p) => (
