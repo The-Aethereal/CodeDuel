@@ -77,7 +77,7 @@ const dir = mkdtempSync(join(tmpdir(), 'cd-verify-'));
 const work: { p: LibraryProblem; inputs: string[]; expected: string[]; big: number }[] = [];
 for (const p of problems) {
   if (only && p.slug !== only) continue;
-  for (const key of [p.slug, p.title.toLowerCase()]) {
+  for (const key of new Set([p.slug, p.title.toLowerCase()])) {
     if (seen.has(key)) fail(p, `"${key}" is already used by ${seen.get(key)}`);
     seen.set(key, p.slug);
   }
