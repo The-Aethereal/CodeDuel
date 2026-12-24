@@ -1,0 +1,265 @@
+/*
+ * Undertone: the quiet dark. There are no lines. Four warm tones, ground, rest, lit and raised,
+ * do all the separating, and the region you are working in is the one that is lit.
+ */
+[data-theme='undertone'] {
+  --scheme: dark;
+  /* The ramp. Each step is a visible but quiet rise. */
+  --bg: #1b1412;
+  --panel: #251d19;
+  --lit: #2e2420;
+  --raised: #3b2f2a;
+  --lift: #4a3c35;
+  --well: #130e0c;
+  --hover: #30261f;
+  --line: transparent;
+  --line-strong: #56463e;
+  --control: #97867c;
+  --fg: #efe6df;
+  --muted: #c1b0a5;
+  --faint: #a8968b;
+  --you: #f3a77b;
+  --you-ink: #f5b18a;
+  --you-wash: #4a2f20;
+  --on-you: #26130a;
+  --opp: #54889a;
+  --opp-ink: #9cc7d4;
+  --pass: #a9cf92;
+  --pass-wash: #29331f;
+  --fail: #ff838e;
+  --on-fail: #2c060b;
+  --slow: #e3c46e;
+  --cell: #3b2f2a;
+  --focus: #f3a77b;
+
+  --font-display: 'Hanken Grotesk', sans-serif;
+  --font-ui: 'Hanken Grotesk', sans-serif;
+  --font-label: var(--font-ui);
+  --font-data: 'Geist Mono', monospace;
+  --font-code: 'Geist Mono', monospace;
+  --font-score: 'Hanken Grotesk', sans-serif;
+  --score-weight: 300;
+  --display-weight: 300;
+  --display-size: clamp(44px, 7vw, 108px);
+  --display-track: -0.052em;
+  --display-lead: 0.98;
+  --h-weight: 400;
+  --h-track: -0.022em;
+  --label-weight: 500;
+
+  --bw: 0px;
+  --r1: 8px;
+  --r2: 10px;
+  --r3: 14px;
+  --row: 42px;
+  --bar: 46px;
+  --dur: 200ms;
+  --ease: cubic-bezier(0.3, 0.7, 0.2, 1);
+  --cell-gap: 0px;
+  --code-lead: 23px;
+
+  --pane-bg: var(--panel);
+  --pane-gap: 8px;
+  --bench-pad: 8px;
+  --bench-bg: var(--bg);
+  --pane-r: 12px;
+  --sample-bg: var(--well);
+  --seg-on: var(--lift);
+  --seg-ink: var(--fg);
+  --sol-gap: 8px;
+  --sol-bg: transparent;
+  --sol-border: 0;
+
+  --c-com: #a39085;
+  --c-key: #f0ab84;
+  --c-type: #9cc7d4;
+  --c-str: #bfd2a2;
+  --c-num: #e3c46e;
+  --c-fn: #efe6df;
+}
+
+[data-theme='undertone'] :focus-visible { border-radius: 8px; }
+[data-theme='undertone'] ::selection { background: #6b4632; color: var(--fg); }
+
+/* ── Type: weight stays light, size does the talking ── */
+[data-theme='undertone'] .h1 { font-size: 32px; }
+[data-theme='undertone'] .h2 { font-size: 26px; margin-bottom: 18px; }
+[data-theme='undertone'] .page-head .h1 { font-size: clamp(44px, 5.2vw, 76px); font-weight: 300; letter-spacing: -0.045em; }
+[data-theme='undertone'] .display-2 { font-size: clamp(34px, 5.4vw, 80px); }
+[data-theme='undertone'] .strong { font-weight: 550; }
+[data-theme='undertone'] .name { font-weight: 550; }
+[data-theme='undertone'] .lede { font-size: 20px; }
+[data-theme='undertone'] .logo { font-weight: 600; }
+[data-theme='undertone'] .digits { font-variant-numeric: tabular-nums; }
+[data-theme='undertone'] .digits > span { width: 0.575em; }
+[data-theme='undertone'] .digits > [data-sep] { width: 0.3em; }
+
+/* ── Shell ── */
+[data-theme='undertone'] .topbar nav { align-items: center; }
+[data-theme='undertone'] .topbar nav a { height: 34px; border-radius: 8px; padding-inline: 14px; transition: background var(--dur), color var(--dur); }
+[data-theme='undertone'] .topbar nav a:hover { background: var(--panel); }
+[data-theme='undertone'] .topbar nav a[aria-current] { background: var(--lit); }
+[data-theme='undertone'] .topbar nav a::after { display: none; }
+[data-theme='undertone'] .search { background: var(--panel); height: 34px; padding-inline: 12px; }
+[data-theme='undertone'] .search:hover { background: var(--lit); }
+[data-theme='undertone'] .dock { --bar-bg: var(--panel); }
+[data-theme='undertone'] .dock a { transition: background var(--dur); border-radius: 12px; margin: 5px; }
+[data-theme='undertone'] .dock a[aria-current] { background: var(--raised); }
+
+/* ── Controls answer with tone, then give a little ── */
+[data-theme='undertone'] .btn { font-weight: 550; }
+[data-theme='undertone'] .btn-face { transition: background var(--dur) var(--ease), transform 120ms var(--ease); }
+[data-theme='undertone'] .btn:not(:disabled):hover .btn-face { background: var(--lift); }
+[data-theme='undertone'] .btn:not(:disabled):active .btn-face { transform: scale(0.98); background: var(--line-strong); }
+[data-theme='undertone'] .btn[data-variant='primary']:not(:disabled):hover .btn-face { background: #ffbf98; }
+[data-theme='undertone'] .btn[data-variant='primary']:not(:disabled):active .btn-face { background: #e2946a; }
+[data-theme='undertone'] .btn[data-size='sm'] { border-radius: 8px; }
+[data-theme='undertone'] .btn[data-size='sm'] .btn-face { height: 32px; }
+[data-theme='undertone'] .btn[data-size='lg'] .btn-face { height: 54px; padding-inline: 28px; }
+[data-theme='undertone'] .btn[data-size='lg'] { border-radius: 14px; }
+[data-theme='undertone'] .input { background: var(--panel); height: 42px; box-shadow: inset 0 -1px 0 var(--control); border-radius: 10px 10px 4px 4px; }
+[data-theme='undertone'] .input:hover { background: var(--lit); }
+[data-theme='undertone'] .input:focus { background: var(--lit); }
+[data-theme='undertone'] .input[aria-invalid] { box-shadow: inset 0 -2px 0 var(--fail); }
+[data-theme='undertone'] .join .btn-face { height: 42px; }
+[data-theme='undertone'] .seg { background: var(--panel); height: 42px; padding: 4px; }
+[data-theme='undertone'] .seg-thumb { top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / var(--n)); border-radius: 7px; }
+[data-theme='undertone'] .switch { background: var(--lift); border-radius: 12px; padding: 4px; }
+[data-theme='undertone'] .switch i { width: 16px; border-radius: 8px; background: var(--muted); }
+[data-theme='undertone'] .switch:hover { background: var(--line-strong); }
+[data-theme='undertone'] .switch[aria-checked='true'] { background: var(--you); }
+[data-theme='undertone'] .switch[aria-checked='true'] i { background: var(--on-you); }
+[data-theme='undertone'] .tabs { align-items: center; gap: 2px; }
+[data-theme='undertone'] .tabs button { height: 32px; border-radius: 8px; }
+[data-theme='undertone'] .tabs button:hover { background: var(--hover); }
+[data-theme='undertone'] .tabs button[aria-selected='true'] { background: var(--raised); }
+[data-theme='undertone'] .tabs button::after { display: none; }
+
+/* ── One soft bar. Cells are felt as a change of light, not as boxes ── */
+[data-theme='undertone'] .piste-cells { border-radius: 8px; overflow: hidden; }
+[data-theme='undertone'] .piste[data-size='md'] .piste-cells { border-radius: 7px; }
+[data-theme='undertone'] .piste[data-size='xl'] .piste-cells { border-radius: 14px; }
+[data-theme='undertone'] .cell::before { background: linear-gradient(90deg, transparent calc(100% - 1px), rgb(60 24 6 / 0.3) 0), linear-gradient(#ffc6a3 0 2px, var(--you) 2px); }
+[data-theme='undertone'] .cell::after { background: linear-gradient(90deg, transparent calc(100% - 1px), rgb(6 30 40 / 0.32) 0), linear-gradient(#a9d0dc 0 2px, var(--opp) 2px); }
+[data-theme='undertone'] .piste:is([data-size='md'], [data-size='sm']) .cell::before { background: linear-gradient(90deg, transparent calc(100% - 1px), rgb(60 24 6 / 0.3) 0), var(--you); }
+[data-theme='undertone'] .piste:is([data-size='md'], [data-size='sm']) .cell::after { background: linear-gradient(90deg, transparent calc(100% - 1px), rgb(6 30 40 / 0.32) 0), var(--opp); }
+/* Shared ground: your tone above, theirs below, so the crossing reads as one bar laid over another. */
+[data-theme='undertone'] .cell[data-l][data-r]::before { clip-path: inset(0 0 50% 0); }
+[data-theme='undertone'] .cell[data-l][data-r]::after { clip-path: inset(50% 0 0 0); }
+[data-theme='undertone'] .cell { box-shadow: inset -1px 0 rgb(0 0 0 / 0.22); }
+[data-theme='undertone'] .cell:last-child { box-shadow: none; }
+[data-theme='undertone'] .cell[data-next] { box-shadow: none; background: var(--control); }
+
+/* ── Épées: a silhouette and one light edge ── */
+[data-theme='undertone'] .epee :is(.ep-grip > path:first-child, .ep-pommel) { fill: color-mix(in oklab, var(--ink) 34%, var(--bg)); }
+[data-theme='undertone'] .epee .ep-blade { fill: color-mix(in oklab, var(--ink) 62%, var(--bg)); }
+[data-theme='undertone'] .epee .ep-guard { fill: color-mix(in oklab, var(--ink) 48%, var(--bg)); }
+[data-theme='undertone'] .epee .ep-tip { fill: var(--ink); }
+[data-theme='undertone'] .epee .ep-fuller { stroke: var(--ink); stroke-width: 1.8; transform-origin: 160px 62px; transform: translateY(-4px) rotate(0.45deg); }
+[data-theme='undertone'] .epee .ep-rim { stroke: var(--ink); stroke-width: 2; }
+
+@media (width >= 720px) { [data-theme='undertone'] { --sword-h: clamp(54px, 6.8vw, 100px); } }
+[data-theme='undertone'] .lane { height: calc(var(--sword-h) * 1.16); }
+
+/* ── Home ── */
+[data-theme='undertone'] .display span { color: var(--muted); }
+[data-theme='undertone'] .display span:last-child { color: var(--fg); }
+[data-theme='undertone'] .stage { background: var(--panel); border-radius: 22px; margin-top: clamp(24px, 2.6vw, 38px); padding: clamp(16px, 1.7vw, 26px) clamp(16px, 2.2vw, 32px); margin-inline: calc(clamp(0px, 2.2vw, 32px) * -1); transition: background 400ms var(--ease); }
+[data-theme='undertone'] .stage:is(:hover, :focus-within) { background: var(--lit); }
+[data-theme='undertone'] .tally { align-items: baseline; }
+[data-theme='undertone'] .tally-num { font-size: clamp(48px, 6vw, 88px); letter-spacing: -0.04em; }
+[data-theme='undertone'] .tally-name { font-weight: 550; }
+[data-theme='undertone'] .live, [data-theme='undertone'] .rank-list { display: grid; gap: 4px; }
+[data-theme='undertone'] .live a { border-radius: 12px; padding: 16px; background: var(--panel); }
+[data-theme='undertone'] .live a:hover { background: var(--raised); }
+[data-theme='undertone'] .rank-list li { border-radius: 8px; padding-inline: 12px 14px; }
+[data-theme='undertone'] .rank-list { gap: 0; }
+[data-theme='undertone'] .rank-list li:nth-child(odd) { background: var(--panel); }
+[data-theme='undertone'] .judging dl > div { padding-block: 14px; }
+[data-theme='undertone'] .judging dt { font-size: 18px; font-weight: 450; letter-spacing: -0.01em; }
+
+/* ── Tables: every other row rests one step up ── */
+[data-theme='undertone'] .table tbody tr:nth-child(odd) td { background: var(--panel); }
+[data-theme='undertone'] .table tbody tr td { transition: background var(--dur); }
+[data-theme='undertone'] .table tbody tr td:first-child { border-radius: 8px 0 0 8px; }
+[data-theme='undertone'] .table tbody tr td:last-child { border-radius: 0 8px 8px 0; }
+[data-theme='undertone'] .table tbody tr:hover, [data-theme='undertone'] .table tr[data-me] { background: none; }
+[data-theme='undertone'] .table tbody tr:hover td { background: var(--raised); }
+[data-theme='undertone'] .table tbody tr[data-me] td { background: var(--you-wash); }
+[data-theme='undertone'] .table td, [data-theme='undertone'] .table th { padding-inline: 14px; }
+
+/* ── Arena ── */
+[data-theme='undertone'] .queue { border-radius: 22px; }
+[data-theme='undertone'] .mode { background: var(--raised); border-radius: 14px; padding: 20px; }
+[data-theme='undertone'] .mode:hover { background: var(--lift); }
+[data-theme='undertone'] .mode:active { transform: scale(0.99); }
+[data-theme='undertone'] .mode[data-on] { background: var(--you-wash); }
+[data-theme='undertone'] .mode[data-on] .mode-name { color: var(--you-ink); }
+[data-theme='undertone'] .mode[data-on] :is(.mode-text, .mode-wait) { color: var(--fg); }
+[data-theme='undertone'] .mode-name { font-size: 28px; }
+[data-theme='undertone'] .queue-clock { letter-spacing: -0.05em; }
+[data-theme='undertone'] .scope-field { height: 88px; border-radius: 12px; background: var(--bg); }
+[data-theme='undertone'] .scope-window { border: 0; background: color-mix(in oklab, var(--you) 26%, var(--bg)); }
+[data-theme='undertone'] .scope-tier { background: var(--raised); }
+[data-theme='undertone'] .scope :is(.scope-player, .scope-me) { border-radius: 2px; width: 4px; }
+[data-theme='undertone'] .scope-me { background: var(--you); }
+
+/* ── Duel: the pane you are in is lit ── */
+[data-theme='undertone'] .bout { background: var(--bg); padding: 6px 24px 0; }
+[data-theme='undertone'] .bout .piste { margin: 12px -16px 0; }
+[data-theme='undertone'] .score { font-size: 46px; letter-spacing: -0.04em; }
+[data-theme='undertone'] .score-of { letter-spacing: 0; margin-left: 8px; }
+[data-theme='undertone'] .clock { font-size: 64px; letter-spacing: -0.045em; }
+[data-theme='undertone'] .fencer .name { font-size: 19px; }
+[data-theme='undertone'] .outcome { margin: 8px 8px 0; border-radius: 14px; padding: 16px 20px; }
+[data-theme='undertone'] .outcome-title { font-size: 34px; font-weight: 400; }
+[data-theme='undertone'] .outcome .btn-face { background: var(--bg); }
+[data-theme='undertone'] .pane { transition: background 320ms var(--ease); }
+[data-theme='undertone'] .bench .pane-code { --pane-bg: var(--lit); }
+[data-theme='undertone'] .pane:is(:hover, :focus-within) { --pane-bg: var(--lit); --hover: #3b2f2a; }
+[data-theme='undertone'] .pane-code:is(:hover, :focus-within) { --pane-bg: #352a25; --hover: #42352f; }
+[data-theme='undertone'] .pane .btn[data-variant='secondary'] .btn-face { background: var(--lift); }
+[data-theme='undertone'] .pane .btn[data-variant='secondary']:not(:disabled):hover .btn-face { background: #5a4940; }
+[data-theme='undertone'] .pane .tabs button[aria-selected='true'] { background: var(--lift); }
+[data-theme='undertone'] .pane-bar { padding-inline: 10px; }
+[data-theme='undertone'] .prose { padding-top: 14px; line-height: 1.66; }
+[data-theme='undertone'] .prose .h3 { font-weight: 550; }
+[data-theme='undertone'] .sample { background: none; gap: 4px; }
+[data-theme='undertone'] .sample > * { background: var(--sample-bg); }
+[data-theme='undertone'] .sample > p { padding-block: 10px; }
+[data-theme='undertone'] .difficulty-bars i { border-radius: 1px; }
+[data-theme='undertone'] .case { width: 34px; height: 32px; background: var(--raised); color: var(--muted); }
+[data-theme='undertone'] .case[data-tone='pass'] { background: #37452a; color: #c3e3ac; }
+[data-theme='undertone'] .case[data-tone='fail'] { background: var(--fail); color: var(--on-fail); }
+[data-theme='undertone'] .meter > i { background: var(--lift); border-radius: 2px; overflow: hidden; }
+[data-theme='undertone'] .code-no { opacity: 0.85; }
+[data-theme='undertone'] .code-line { margin-inline: 6px; border-radius: 6px; }
+[data-theme='undertone'] .code-no { width: 46px; }
+
+/* ── Recap ── */
+[data-theme='undertone'] .recap-facts { padding-top: 0; }
+[data-theme='undertone'] :is(.replay-score, .replay-time) { white-space: nowrap; }
+[data-theme='undertone'] .replay-score { font-size: 48px; letter-spacing: -0.04em; }
+[data-theme='undertone'] .ch-grid { stroke: var(--raised); }
+[data-theme='undertone'] .ch-line { stroke-linejoin: round; stroke-width: 3; }
+[data-theme='undertone'] .solutions { border-radius: 0; overflow: visible; }
+[data-theme='undertone'] .solutions .pane { border-radius: 14px; }
+
+@media (width < 860px) {
+  [data-theme='undertone'] .search span { display: none; }
+  [data-theme='undertone'] .pane-tabs { background: var(--bg); padding-inline: 8px; height: 50px; }
+  [data-theme='undertone'] .bench { padding: 0 8px 8px; }
+  [data-theme='undertone'] .bench .pane { border-radius: 14px; }
+  [data-theme='undertone'] .thumb-bar { background: var(--bg); padding-top: 2px; padding-inline: 8px; }
+}
+@media (width < 720px) {
+  [data-theme='undertone'] .replay-bar { gap: 12px; }
+  [data-theme='undertone'] .replay-score { font-size: 28px; }
+  [data-theme='undertone'] .replay-time { font-size: 13px; }
+  [data-theme='undertone'] .stage { margin-inline: -8px; }
+  [data-theme='undertone'] .bout { padding-inline: 14px; }
+  [data-theme='undertone'] .bout .piste { margin-inline: -6px; }
+  [data-theme='undertone'] .score { font-size: 38px; }
+  [data-theme='undertone'] .clock { font-size: 48px; }
+  [data-theme='undertone'] .table td, [data-theme='undertone'] .table th { padding-inline: 10px; }
+}

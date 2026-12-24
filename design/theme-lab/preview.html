@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en" data-theme="apparatus">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CodeDuel preview</title>
+    <link rel="icon" href="data:," />
+    <script>
+      // Before first paint, so a preview never flashes another theme.
+      const q = new URLSearchParams(location.search);
+      document.documentElement.dataset.theme = q.get('theme') || 'apparatus';
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/preview.tsx"></script>
+  </body>
+</html>

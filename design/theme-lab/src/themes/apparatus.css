@@ -1,0 +1,183 @@
+[data-theme='apparatus'] {
+  --scheme: dark;
+  --bg: #08090a;
+  --panel: #0e1012;
+  --raised: #15181b;
+  --well: #050607;
+  --hover: #1a1e22;
+  --line: #22272c;
+  --line-strong: #3b434a;
+  --control: #707b84;
+  --fg: #eef1f2;
+  --muted: #a6b0b8;
+  --faint: #8a959e;
+  --you: #d2ff00;
+  --you-ink: #d2ff00;
+  --you-wash: #1a2004;
+  --on-you: #0b0d00;
+  --opp: #8fa9c4;
+  --opp-ink: #a9c0d8;
+  --pass: #6fdf9f;
+  --pass-wash: #0f2219;
+  --fail: #ff6f59;
+  --on-fail: #160301;
+  --slow: #ffb648;
+  --cell: #191d21;
+  --focus: #d2ff00;
+  --font-display: 'Archivo', sans-serif;
+  --font-ui: 'Archivo', sans-serif;
+  --font-label: 'Martian Mono', monospace;
+  --font-data: 'Martian Mono', monospace;
+  --font-code: 'JetBrains Mono', monospace;
+  --c-com: #7d8892;
+  --c-key: #c3d58a;
+  --c-type: #a9c0d8;
+  --c-str: #d9c7a0;
+  --c-num: #e8b071;
+  --c-fn: #eef1f2;
+  --font-logo: 'Archivo', sans-serif;
+  --opp-fill: repeating-linear-gradient(135deg, var(--opp) 0 3px, #4d6074 3px 5px);
+  --grid: rgb(142 160 176 / 0.075);
+  --tick: #8a959e;
+  --display-weight: 600;
+  --display-track: -0.045em;
+  --display-size: clamp(44px, 7vw, 108px);
+  --display-lead: 0.96;
+  --h-weight: 600;
+  --h-track: -0.02em;
+  --score-weight: 500;
+  --label-size: 11.5px;
+  --label-weight: 400;
+  --sword-h: clamp(56px, 7.2vw, 104px);
+  --dur: 120ms;
+  --row: 38px;
+  --seg-on: var(--fg);
+}
+
+/* ── Type: Archivo set wide for headings, Martian Mono set narrow for anything measured ── */
+[data-theme='apparatus'] :is(.display, .display-2, .h1, .h2, .mode-name, .logo, .result-title, .outcome-title) { font-stretch: 114%; }
+[data-theme='apparatus'] :is(.num, .digits, .label, .piste-scale, kbd, .table th, .score, .clock, .tally-num, .queue-clock, .replay-score, .score-of, .ch-text) { font-stretch: 75%; }
+[data-theme='apparatus'] .num:not(.replay-score, .case, .limits, .input) { font-size: 0.88em; }
+[data-theme='apparatus'] .compare :is(.verdict, th) { font-stretch: 100%; }
+[data-theme='apparatus'] .compare .verdict { font-size: 14px; }
+[data-theme='apparatus'] .h2 { font-size: 18px; }
+[data-theme='apparatus'] :is(.score, .clock, .tally-num, .queue-clock) { letter-spacing: -0.03em; }
+
+/* ── Registration ticks: eight strokes drawn on one overlay, used by framed panels only ── */
+[data-theme='apparatus'] :is(.stage, .queue)::after {
+  content: ''; position: absolute; inset: -1px; pointer-events: none; --t: 14px;
+  background:
+    linear-gradient(var(--tick) 0 0) 0 0 / var(--t) 1px, linear-gradient(var(--tick) 0 0) 0 0 / 1px var(--t),
+    linear-gradient(var(--tick) 0 0) 100% 0 / var(--t) 1px, linear-gradient(var(--tick) 0 0) 100% 0 / 1px var(--t),
+    linear-gradient(var(--tick) 0 0) 0 100% / var(--t) 1px, linear-gradient(var(--tick) 0 0) 0 100% / 1px var(--t),
+    linear-gradient(var(--tick) 0 0) 100% 100% / var(--t) 1px, linear-gradient(var(--tick) 0 0) 100% 100% / 1px var(--t);
+  background-repeat: no-repeat;
+}
+[data-theme='apparatus'] .queue { position: relative; }
+
+/* ── Stage ── */
+[data-theme='apparatus'] .stage { --pad: clamp(14px, 2vw, 28px); padding: var(--pad); border: 1px solid var(--line); background-color: var(--panel); }
+/* The grid is cut to the tests: one column of it is one cell of the strip. */
+[data-theme='apparatus'] .engagement::before {
+  content: ''; position: absolute; inset: calc(var(--pad) * -0.4) 0 0; pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, var(--grid) 0 1px, transparent 1px calc((100% + var(--cell-gap)) / 24)),
+    repeating-linear-gradient(0deg, transparent 0 27px, var(--grid) 27px 28px);
+}
+[data-theme='apparatus'] .tally { align-items: baseline; }
+[data-theme='apparatus'] .tally-name { font-size: 16px; }
+[data-theme='apparatus'] .stage-foot { margin: 18px calc(var(--pad) * -1) calc(var(--pad) * -1); padding: 14px var(--pad); border-top: 1px solid var(--line); }
+/* The hilts run on to the frame instead of being cut short at the first test. */
+[data-theme='apparatus'] .lane { margin-inline: calc(var(--pad) * -1); padding-inline: var(--pad); background: linear-gradient(var(--line-strong) 0 0) 50% 100% / 1px 40% no-repeat; }
+
+[data-theme='apparatus'] .epee-track { inset: 0 var(--pad); }
+
+/* ── Épées as elevation drawings: outline and section lines, never a filled silhouette ── */
+[data-theme='apparatus'] .epee path { stroke: var(--ink); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: miter; }
+[data-theme='apparatus'] .epee :is(.ep-grip path:first-child, .ep-pommel, .ep-guard) { fill: var(--panel); }
+[data-theme='apparatus'] .epee .ep-blade { fill: color-mix(in oklab, var(--ink) 30%, var(--panel)); }
+[data-theme='apparatus'] .epee .ep-guard { fill: color-mix(in oklab, var(--ink) 14%, var(--panel)); }
+[data-theme='apparatus'] .epee :is(.ep-wrap, .ep-fuller, .ep-rim) { fill: none; stroke-width: 1; opacity: 0.6; }
+[data-theme='apparatus'] .epee .ep-tip { fill: var(--ink); }
+
+/* ── The strip and its ruler ── */
+[data-theme='apparatus'] .cell { box-shadow: inset 0 0 0 1px #242a2f; }
+[data-theme='apparatus'] .cell[data-l]::before, [data-theme='apparatus'] .cell[data-r]::after { inset: 0; }
+[data-theme='apparatus'] .cell[data-next] { box-shadow: inset 0 0 0 1px var(--you), inset 0 0 12px rgb(210 255 0 / 0.22); }
+[data-theme='apparatus'] .piste-scale { margin-top: 0; }
+[data-theme='apparatus'] .piste-scale span { position: relative; padding-top: 14px; color: var(--muted); }
+[data-theme='apparatus'] .piste-scale span::before { content: ''; position: absolute; top: 4px; left: 50%; width: 1px; height: 6px; background: var(--line-strong); }
+[data-theme='apparatus'] .piste-scale span:nth-child(6n)::before { height: 8px; background: var(--fg); }
+[data-theme='apparatus'] .piste-scale span:nth-child(6n) { color: var(--fg); }
+
+/* ── Buttons: brackets close on the target from outside, then the press lands without delay ── */
+[data-theme='apparatus'] .btn::before {
+  content: ''; position: absolute; inset: 0; opacity: 0; pointer-events: none; --t: 8px; --k: var(--line-strong);
+  background:
+    linear-gradient(var(--k) 0 0) 0 0 / var(--t) 1px, linear-gradient(var(--k) 0 0) 0 0 / 1px var(--t),
+    linear-gradient(var(--k) 0 0) 100% 0 / var(--t) 1px, linear-gradient(var(--k) 0 0) 100% 0 / 1px var(--t),
+    linear-gradient(var(--k) 0 0) 0 100% / var(--t) 1px, linear-gradient(var(--k) 0 0) 0 100% / 1px var(--t),
+    linear-gradient(var(--k) 0 0) 100% 100% / var(--t) 1px, linear-gradient(var(--k) 0 0) 100% 100% / 1px var(--t);
+  background-repeat: no-repeat;
+  transition: inset 180ms var(--ease), opacity 100ms linear;
+}
+[data-theme='apparatus'] .btn:not(:disabled):hover::before { inset: -5px; opacity: 1; --k: var(--fg); }
+[data-theme='apparatus'] .btn[data-variant='primary']:not(:disabled):hover::before { --k: var(--you); }
+[data-theme='apparatus'] .btn:not(:disabled):active::before { inset: 0; transition-duration: 0ms; }
+[data-theme='apparatus'] .btn[data-variant='secondary']:not(:disabled):hover .btn-face { border-color: var(--control); background: #1d2125; }
+[data-theme='apparatus'] .btn[data-variant='secondary']:not(:disabled):active .btn-face { background: var(--well); border-color: var(--fg); transition-duration: 0ms; }
+[data-theme='apparatus'] .btn[data-variant='primary']:not(:disabled):hover .btn-face { background: #e2ff52; }
+[data-theme='apparatus'] .btn[data-variant='primary']:not(:disabled):active .btn-face { background: #a9cc00; box-shadow: inset 0 0 0 2px var(--on-you); transition-duration: 0ms; }
+[data-theme='apparatus'] .btn[data-variant='primary'][aria-busy] .btn-face { background: var(--you-wash); color: var(--you); border-color: var(--you); }
+[data-theme='apparatus'] .btn:focus-visible { outline-offset: 3px; }
+
+/* ── Controls ── */
+[data-theme='apparatus'] .topbar nav a[aria-current]::after { inset: auto 12px -1px; }
+[data-theme='apparatus'] .topbar nav a:not([aria-current]):hover { background: linear-gradient(var(--line-strong) 0 0) 50% 100% / calc(100% - 24px) 1px no-repeat; }
+[data-theme='apparatus'] .tabs button:not([aria-selected='true']):hover { background: var(--hover); }
+[data-theme='apparatus'] .seg label:not(:first-of-type)::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 1px; background: var(--line-strong); }
+[data-theme='apparatus'] .seg label[data-on]::before, [data-theme='apparatus'] .seg label[data-on] + label::before { opacity: 0; }
+[data-theme='apparatus'] .switch[aria-checked='true'] { background: var(--you-wash); border-color: var(--you); }
+[data-theme='apparatus'] .switch[aria-checked='true'] i { background: var(--you); }
+[data-theme='apparatus'] .mode { grid-template-rows: auto 1fr auto; align-content: stretch; padding: 16px 16px 14px 20px; background: var(--bg); }
+[data-theme='apparatus'] .mode::before { content: ''; position: absolute; left: -1px; top: -1px; bottom: -1px; width: 4px; background: var(--you); transform: scaleY(0); transform-origin: bottom; transition: transform 200ms var(--ease); }
+[data-theme='apparatus'] .mode:not([data-on]):hover { background: var(--raised); border-color: var(--control); }
+[data-theme='apparatus'] .mode[data-on] { background: var(--raised); border-color: var(--control); }
+[data-theme='apparatus'] .mode[data-on]::before { transform: none; }
+[data-theme='apparatus'] .mode:active { background: var(--well); transition-duration: 0ms; }
+
+/* ── Rating scope ── */
+[data-theme='apparatus'] .scope-field { border: 1px solid var(--line-strong); background: repeating-linear-gradient(90deg, var(--grid) 0 1px, transparent 1px calc(100% / 28)), repeating-linear-gradient(0deg, var(--grid) 0 1px, transparent 1px 19px), var(--well); }
+[data-theme='apparatus'] .scope-window { background: rgb(210 255 0 / 0.1); border-inline-width: 1px; }
+[data-theme='apparatus'] .scope-me { background: var(--you); }
+
+/* ── Duel ── */
+[data-theme='apparatus'] .bout .fencer { position: relative; }
+[data-theme='apparatus'] .clock { padding-inline: 0.45em; border-inline: 1px solid var(--line-strong); }
+[data-theme='apparatus'] .case[data-tone='pass'] { background: transparent; }
+[data-theme='apparatus'] .case[data-tone='pass']:hover { background: var(--pass-wash); }
+[data-theme='apparatus'] .outcome .btn[data-variant='secondary'] .btn-face { background: var(--on-you); border-color: var(--on-you); }
+[data-theme='apparatus'] .outcome .btn[data-variant='secondary']:not(:disabled):hover .btn-face { background: #1d2200; }
+[data-theme='apparatus'] .outcome .btn:not(:disabled):hover::before { --k: var(--on-you); }
+[data-theme='apparatus'] .outcome { --muted: var(--on-you); }
+
+/* ── Recap ── */
+[data-theme='apparatus'] :is(.replay-score, .replay-time) { white-space: nowrap; }
+[data-theme='apparatus'] .replay-score { letter-spacing: -0.03em; word-spacing: -0.3em; }
+[data-theme='apparatus'] .ch-area { fill: rgb(210 255 0 / 0.06); }
+[data-theme='apparatus'] .ch-grid { stroke: var(--line); }
+[data-theme='apparatus'] .ch-line { stroke-width: 2; }
+[data-theme='apparatus'] .solutions .pane::before { content: ''; height: 2px; flex: none; background: var(--you); }
+[data-theme='apparatus'] .solutions .pane[data-side='opp']::before { background: repeating-linear-gradient(90deg, var(--opp) 0 6px, transparent 6px 9px); }
+
+@media (width < 720px) {
+  [data-theme='apparatus'] { --sword-h: 37px; }
+  [data-theme='apparatus'] .stage { margin-inline: calc(var(--gutter) * -0.5); }
+  [data-theme='apparatus'] .replay-bar { gap: 14px; }
+  [data-theme='apparatus'] .replay-score { font-size: 24px; }
+  [data-theme='apparatus'] .piste-scale { height: 9px; }
+  [data-theme='apparatus'] .piste-scale span { padding: 0; }
+  [data-theme='apparatus'] .clock { border: 0; padding: 0; }
+  [data-theme='apparatus'] .stage-foot .btn { width: 100%; }
+  [data-theme='apparatus'] .stage-foot .btn-face { height: 46px; }
+}
