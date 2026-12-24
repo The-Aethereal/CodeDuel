@@ -1,8 +1,11 @@
 name: Deployment
 # Records a production deployment on GitHub, but only once the live site says it runs that version.
-# Deploying itself happens on the server; see "Making a release" in deploy/README.md. The site is
-# switched off between demonstrations, so there is no schedule and nothing to do when it is down.
+# Deploying itself happens on the server; see "Making a release" in deploy/README.md. Runs after each
+# release, or by hand. The site is switched off between demonstrations; then nothing is recorded.
 on:
+  workflow_call:
+    inputs:
+      version: { required: true, type: string }
   workflow_dispatch:
     inputs:
       version: { description: 'Release that was deployed, for example v2.0.0', required: true, type: string }

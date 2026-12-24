@@ -83,9 +83,11 @@ build tools and 4 GB of RAM is enough.
    merge to `main`.
 2. `git tag v2.1.0 && git push origin v2.1.0`. GitHub builds the images and publishes a release whose notes
    are that section.
-3. On the server: `git fetch --tags && git checkout v2.1.0 && ./deploy/deploy.sh`.
-4. Run the **Deployment** workflow with that version. It waits until the site reports the version at
-   `/health/ready` and only then records a production deployment on GitHub.
+3. On the server, straight away: `git fetch --tags && git checkout v2.1.0 && ./deploy/deploy.sh`.
+
+Once the release is out, GitHub waits up to ten minutes for the site to report the new version at
+`/health/ready` and then records a production deployment. If the site is switched off it records nothing;
+run the **Deployment** workflow with that version after you have deployed.
 
 ## Upgrading a version 1 database
 
