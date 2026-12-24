@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- Play Bug Sprint solo or challenge a friend on the same five snippets without an account.
+- Share a replay at a specific millisecond, tap the timeline or jump to a verdict from the event list.
+- Preserve both players’ opening and closing frames while limiting replay source data to 8 MiB.
+- Recheck queue entries and heartbeats together before expiry or pairing to protect recent rejoins.
+- Run the CI proxy on loopback ports 18080 and 18443 and wait for readiness before starting the duel test.
+
 ## 2.0.0 (2026-12-24)
 
 A rebuild of CodeDuel around live, ranked 1v1 duels.

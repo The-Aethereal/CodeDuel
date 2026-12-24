@@ -53,6 +53,13 @@ export function Arena() {
           <section aria-label="Find an opponent">
             <QueuePanel blocked={blocked} />
           </section>
+          <section className="flex flex-wrap items-center justify-between gap-3 border-y border-line bg-panel px-4 py-4">
+            <div>
+              <h2 className="text-sm font-semibold">Bug Sprint</h2>
+              <p className="mt-1 text-sm text-muted">Warm up with five debugging puzzles. A match takes priority if you’re in the queue.</p>
+            </div>
+            <ButtonLink href="/sprint">Play a sprint</ButtonLink>
+          </section>
           <section>
             <div className="mb-2 flex items-baseline justify-between">
               <h2 className="text-sm font-semibold">Live now</h2>

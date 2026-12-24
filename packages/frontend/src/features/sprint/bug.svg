@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 260" fill="none">
+  <defs>
+    <pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse">
+      <circle cx="6" cy="6" r=".9" fill="#789499" opacity=".46"/>
+    </pattern>
+    <g id="half" stroke-linejoin="round">
+      <g stroke="#44858f" stroke-width="1.5" opacity=".85">
+        <path d="M0 109H43L66 86H94M0 169H54L76 147H110M21 139H40L56 123H90M78 30L108 60M83 215L109 189"/>
+        <path d="M66 226H44L21 203M29 70H45L60 55H85"/>
+      </g>
+      <g fill="#68bdc5">
+        <circle cx="94" cy="86" r="3"/><circle cx="90" cy="123" r="3"/>
+        <circle cx="21" cy="139" r="3"/><circle cx="45" cy="70" r="2"/>
+        <path d="M60 222h7v7h-7zM75 27h6v6h-6zM82 209h6v6h-6z"/>
+      </g>
+      <g stroke="#df9e4f" stroke-width="2.5">
+        <path d="M87 84V57H114M87 176V203H114"/>
+        <path d="M70 130H85M110 35h10m-5-5v10"/>
+      </g>
+      <path stroke="#5999a1" stroke-width="1.5" d="M125 59A90 90 0 0 0 125 201" stroke-dasharray="1 6"/>
+      <g transform="translate(110 55) scale(5)" shape-rendering="crispEdges">
+        <path fill="#19363b" d="M3 14h5v-4h2V8h2V6h2v20h-3v-2H9v-2H7v-5H3z"/>
+        <path fill="#d49248" d="M6 2h2v2H6zM8 4h2v2H8zM2 8h2v3H2zM4 11h4v2H4zM0 16h7v2H0zM5 21h3v2H5zM3 23h2v3H3z"/>
+        <path fill="#ffcd85" d="M6 2h2v1H6zM2 8h2v1H2zM0 16h3v1H0zM3 23h2v1H3z"/>
+        <path fill="#287b86" d="M8 12V9h2V6h4v21h-4v-2H8v-3H6v-9h2z"/>
+        <path fill="#51b5c3" d="M8 12V9h2V6h4v17h-3v-2H8v-8H6v6h2v-7z"/>
+        <path fill="#96e2de" d="M8 10V8h2V6h4v2h-4v2zM6 13h2v6H6zM8 12h2v2H8z"/>
+        <path fill="#122b30" d="M9 10h5v7H8v-6h1zM13 19h1v8h-1z"/>
+        <path fill="#fff2d8" d="M10 12h2v3h-2z"/>
+        <path fill="#9ce5e1" d="M9 19h2v2H9zM11 23h1v1h-1z"/>
+      </g>
+    </g>
+  </defs>
+  <rect width="360" height="260" fill="url(#dots)"/>
+  <circle cx="180" cy="130" r="110" stroke="#4e939d" opacity=".4"/>
+  <circle cx="180" cy="130" r="94" fill="#12292e" fill-opacity=".9" stroke="#4e939d" stroke-dasharray="72 8 5 7"/>
+  <use href="#half"/><use href="#half" transform="translate(360 0) scale(-1 1)"/>
+  <path d="M180 10v25m0 190v25" stroke="#d6984e" stroke-width="2.5"/>
+</svg>

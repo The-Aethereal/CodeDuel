@@ -133,6 +133,7 @@ function Shell({ children }: { children: ReactNode }) {
   useShortcut('goHome', () => router.push('/'));
   useShortcut('goProblems', () => router.push('/problems'));
   useShortcut('goDuels', () => router.push('/duels'));
+  useShortcut('goSprint', () => router.push('/sprint'));
   useShortcut('goLeaderboard', () => router.push('/leaderboard'));
   useShortcut('goSettings', () => router.push('/settings'));
   useShortcut('goProfile', () => router.push(user ? `/u/${user.username}` : '/login'));

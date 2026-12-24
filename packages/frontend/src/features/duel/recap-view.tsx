@@ -46,10 +46,10 @@ function Compare({ recap }: { recap: DuelRecap }) {
       : []),
   ];
   return (
-    <table className="w-full text-sm">
+    <table className="w-full table-fixed text-sm [overflow-wrap:anywhere]">
       <thead>
         <tr className="border-b border-line [&>th]:h-8 [&>th]:text-left [&>th]:font-medium">
-          <th className="w-32 font-normal!">
+          <th className="w-24 font-normal! sm:w-32">
             <span className="sr-only">Measure</span>
           </th>
           <th className="text-you">{a.username}</th>
@@ -71,7 +71,7 @@ function Compare({ recap }: { recap: DuelRecap }) {
 
 function Solutions({ recap }: { recap: DuelRecap }) {
   return (
-    <div className="grid overflow-hidden rounded-md border border-line md:grid-cols-2 md:divide-x md:divide-line">
+    <div className="grid min-w-0 grid-cols-1 overflow-hidden rounded-md border border-line md:grid-cols-2 md:divide-x md:divide-line">
       {recap.players.map((p, i) => (
         <section key={p.id} aria-label={`${p.username}'s best solution`} className="min-w-0">
           <header className="flex h-8 items-center gap-2 border-b border-line bg-panel pl-3 pr-1 text-xs">
@@ -91,7 +91,7 @@ function Solutions({ recap }: { recap: DuelRecap }) {
   );
 }
 
-export function RecapView({ code, initial }: { code: string; initial: DuelRecap | null }) {
+export function RecapView({ code, initial, moment }: { moment?: number; code: string; initial: DuelRecap | null }) {
   const session = useSession();
   const qc = useQueryClient();
   const signedIn = session.status === 'authenticated';
@@ -131,6 +131,7 @@ export function RecapView({ code, initial }: { code: string; initial: DuelRecap 
   }
   const [a, b] = recap.players;
   const h = recapHeadline(recap);
+  const next = `/duels/${recap.code}/recap` + (moment === undefined ? '' : `?t=${moment}`);
   const url = typeof window === 'undefined' ? '' : window.location.origin + `/duels/${recap.code}/recap`;
   return (
     <div className="page pt-8">
@@ -153,6 +154,7 @@ export function RecapView({ code, initial }: { code: string; initial: DuelRecap 
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {signedIn && recap.has_replay && <ButtonLink href="#replay">Watch replay</ButtonLink>}
           {mine && room.data && session.user && <RematchButton view={room.data} meId={session.user.id} onView={(v) => qc.setQueryData(keys.duel(code), v)} />}
           <CopyButton text={url} label="Copy the link">
             Copy link
@@ -190,7 +192,7 @@ export function RecapView({ code, initial }: { code: string; initial: DuelRecap 
           <Solutions recap={recap} />
         ) : session.status === 'anonymous' ? (
           <div className="border-y border-line">
-            <EmptyState title="Sign in to read the code" action={<ButtonLink href={`/login?next=/duels/${recap.code}/recap`}>Sign in</ButtonLink>}>
+            <EmptyState title="Sign in to read the code" action={<ButtonLink href={`/login?next=${encodeURIComponent(next)}`}>Sign in</ButtonLink>}>
               Both solutions and the full replay are open to anyone with an account.
             </EmptyState>
           </div>
@@ -200,9 +202,9 @@ export function RecapView({ code, initial }: { code: string; initial: DuelRecap 
       </section>
 
       {signedIn && recap.has_replay && (
-        <section className="mt-10">
+        <section id="replay" className="mt-10 scroll-mt-16">
           <h2 className="mb-2 text-sm font-semibold">Replay</h2>
-          {replay.data ? <ReplayPlayer recap={recap} replay={replay.data} /> : replay.error ? <ErrorState title="The replay did not load" error={replay.error} onRetry={() => void replay.refetch()} /> : <Skeleton className="h-96" />}
+          {replay.data ? <ReplayPlayer key={`${recap.code}:${moment}`} moment={moment} recap={recap} replay={replay.data} /> : replay.error ? <ErrorState title="The replay did not load" error={replay.error} onRetry={() => void replay.refetch()} /> : <Skeleton className="h-96" />}
         </section>
       )}
     </div>

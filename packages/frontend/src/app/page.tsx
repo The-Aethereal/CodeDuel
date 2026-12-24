@@ -1,5 +1,6 @@
 import { LANGUAGE_LIST, LIMITS } from '@codeduel/shared';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { Piste } from '@/components/piste';
 import { ButtonLink } from '@/components/ui/button';
 import { LiveNow } from '@/features/landing/live-now';
@@ -43,6 +44,10 @@ export default async function HomePage() {
               Practise alone
             </ButtonLink>
           </div>
+          <p className="mt-4 text-sm text-muted">
+            <Link className="font-medium text-you hover:underline" href="/sprint">Play Bug Sprint →</Link>
+            <span className="ml-2">Five quick puzzles. No account needed.</span>
+          </p>
         </div>
         <PisteDemo />
       </section>

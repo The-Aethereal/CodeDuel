@@ -12,6 +12,7 @@ export const SHORTCUTS = {
   goHome: { keys: 'g h', label: 'Go to the home page', group: 'Go to' },
   goProblems: { keys: 'g p', label: 'Go to problems', group: 'Go to' },
   goDuels: { keys: 'g d', label: 'Go to the arena', group: 'Go to' },
+  goSprint: { keys: 'g b', label: 'Play Bug Sprint', group: 'Go to' },
   goLeaderboard: { keys: 'g l', label: 'Go to the leaderboard', group: 'Go to' },
   goProfile: { keys: 'g u', label: 'Go to your profile', group: 'Go to' },
   goSettings: { keys: 'g s', label: 'Go to settings', group: 'Go to' },
@@ -30,8 +31,8 @@ export const SHORTCUTS = {
   replayToggle: { keys: 'space', label: 'Play or pause', group: 'Replay' },
   replayBack: { keys: 'left', label: 'Back 5 seconds', group: 'Replay' },
   replayForward: { keys: 'right', label: 'Forward 5 seconds', group: 'Replay' },
-  replayPrevEvent: { keys: '[', label: 'Previous submission', group: 'Replay' },
-  replayNextEvent: { keys: ']', label: 'Next submission', group: 'Replay' },
+  replayPrevEvent: { keys: '[', label: 'Previous verdict', group: 'Replay' },
+  replayNextEvent: { keys: ']', label: 'Next verdict', group: 'Replay' },
   replayFaster: { keys: '.', label: 'Play faster', group: 'Replay' },
   replaySlower: { keys: ',', label: 'Play slower', group: 'Replay' },
 } as const satisfies Record<string, { keys: string; label: string; group: string }>;
