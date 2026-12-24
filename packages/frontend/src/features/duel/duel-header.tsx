@@ -3,14 +3,14 @@
 import { Flag, Info, WifiSlash } from '@phosphor-icons/react';
 import { IN_FLIGHT_STATUSES, isFinal, LIMITS, VERDICT_META, type DuelPlayer, type DuelView } from '@codeduel/shared';
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { Digits } from '@/components/digits';
 import { Piste } from '@/components/piste';
-import { Rating } from '@/components/player';
+import { Rating, UserLink } from '@/components/player';
 import { Button, IconButton } from '@/components/ui/button';
 import { ConfirmDialog, Dialog } from '@/components/ui/dialog';
 import { toast } from '@/components/ui/toast';
 import { VerdictLabel } from '@/components/verdict';
-import { cn } from '@/lib/cn';
 import { formatClock, plural } from '@/lib/format';
 import { duelAction } from '@/lib/queries';
 import type { ConnectionState } from '@/lib/realtime';
@@ -30,67 +30,95 @@ export const awaitingEarlier = (view: DuelView): DuelPlayer | undefined =>
 export function EarlierPending({ solver }: { solver: DuelPlayer }) {
   return (
     <>
-      <span className="font-medium">{solver.username} passed every test.</span>{' '}
-      <span className="text-muted">An earlier submission is still being judged. If it is accepted too, the earlier one wins.</span>
+      <span className="strong">{solver.username} passed every test.</span>{' '}
+      <span className="muted">An earlier submission is still being judged. If it is accepted too, the earlier one wins.</span>
     </>
   );
 }
 
-export function PlayerScore({ player, side, me = false }: { player: DuelPlayer | undefined; side: 'left' | 'right'; me?: boolean }) {
-  if (!player) return <div />;
-  const right = side === 'right';
+function Fencer({ player, side, me, link }: { player: DuelPlayer | undefined; side: 'you' | 'opp'; me: boolean; link: boolean }) {
+  if (!player) return <div className="fencer" data-side={side} />;
   return (
-    <div className={cn('min-w-0', right && 'text-right')}>
-      <div className={cn('flex items-baseline gap-2', right && 'flex-row-reverse')}>
-        <span className={cn('truncate text-sm font-semibold', right ? 'text-opp' : 'text-you')}>{player.username}</span>
-        {me && <span className="text-2xs text-faint">you</span>}
-        <Rating rating={player.rating} rd={player.rd} className="text-xs max-sm:hidden" />
-      </div>
-      <div className={cn('flex items-center gap-x-2.5 whitespace-nowrap text-xs text-muted', right && 'flex-row-reverse')}>
+    <div className="fencer" data-side={side}>
+      {link ? <UserLink username={player.username} /> : <span className="name">{player.username}</span>}
+      <span className="fencer-rating">
+        {me && <span className="sr-only">you</span>}
+        <Rating rating={player.rating} rd={player.rd} />
+      </span>
+      <span className="fencer-meta">
         {player.connected ? (
           <>
-            <span className="num text-fg">
-              {player.passed_tests}
-              {player.total_tests > 0 && <span className="text-faint">/{player.total_tests}</span>}
-            </span>
-            <span className="hidden sm:inline">{player.attempts === 0 ? 'no attempts' : plural(player.attempts, 'attempt')}</span>
-            {player.last_verdict && (isFinal(player.last_verdict) ? <VerdictLabel status={player.last_verdict} short /> : <span className="animate-blink">judging</span>)}
+            <span>{player.attempts === 0 ? 'no attempts' : plural(player.attempts, 'attempt')}</span>
+            {player.last_verdict && (isFinal(player.last_verdict) ? <VerdictLabel status={player.last_verdict} short /> : <span className="blink">judging</span>)}
           </>
         ) : (
-          <span className="flex items-center gap-1 text-fg">
-            <WifiSlash size={13} /> disconnected
+          <span className="strong flex items-center gap-1.5">
+            <WifiSlash size={14} aria-hidden /> disconnected
           </span>
         )}
-      </div>
+      </span>
     </div>
   );
 }
 
-export function DuelClock({ view, now, className }: { view: DuelView; now: number; className?: string }) {
+const Score = ({ player, side, total }: { player: DuelPlayer | undefined; side: 'you' | 'opp'; total: number }) => (
+  <div className="score" data-side={side}>
+    <Digits value={String(player?.passed_tests ?? 0).padStart(2, '0')} />
+    {total > 0 && <span className="score-of">/{total}</span>}
+  </div>
+);
+
+export function DuelClock({ view, now }: { view: DuelView; now: number }) {
   // Once it is over the clock shows what was left, rather than running on.
   const at = view.ended_at ? Date.parse(view.ended_at) : now;
   const left = view.ends_at && at ? Math.max(0, Date.parse(view.ends_at) - at) : null;
   const minutes = left === null ? null : Math.ceil(left / 60_000);
   // Announce milestones only; a clock that speaks every second is unusable.
   const milestone = left === null || left <= 0 || view.phase !== 'live' ? '' : left <= 10_000 ? '10 seconds left' : minutes === 1 ? '1 minute left' : minutes === 5 ? '5 minutes left' : '';
+  const low = left !== null && left < 60_000 && left > 0 && view.phase === 'live';
   return (
-    <>
-      <span role="timer" aria-label="Time left" className={cn('num font-semibold', left !== null && left < 60_000 && left > 0 && view.phase === 'live' && 'animate-blink', className)}>
-        {left === null ? '--:--' : formatClock(left)}
+    <div className="clock" data-low={low || undefined} data-last={(low && left <= 10_000) || undefined}>
+      <span role="timer" aria-label="Time left">
+        <Digits value={left === null ? '--:--' : formatClock(left)} />
       </span>
+      {/* The last minute drains away below the digits: urgent to see, and nothing flashes. */}
+      {low && <i aria-hidden className="clock-drain" style={{ transform: `scaleX(${Math.ceil(left / 1000) / 60})` }} />}
       <span role="status" className="sr-only">
         {milestone}
       </span>
-    </>
+    </div>
   );
 }
 
-export function DuelHeader({ view, meId, connection, onView }: { view: DuelView; meId: string; connection: ConnectionState; onView: (v: DuelView) => void }) {
+/** The scoreboard every running duel hangs from, for players and spectators alike. */
+export function Bout({ view, left, right, now, meId, link = false, tools }: { view: DuelView; left: DuelPlayer | undefined; right: DuelPlayer | undefined; now: number; meId?: string; link?: boolean; tools?: ReactNode }) {
+  const total = Math.max(left?.total_tests ?? 0, right?.total_tests ?? 0);
+  return (
+    <div className="bout" data-tools={!!tools || undefined}>
+      <Fencer player={left} side="you" me={!!meId && left?.id === meId} link={link} />
+      {tools && <div className="bout-tools">{tools}</div>}
+      <Score player={left} side="you" total={total} />
+      <DuelClock view={view} now={now} />
+      <Score player={right} side="opp" total={total} />
+      <Fencer player={right} side="opp" me={false} link={link} />
+      <Piste
+        size="lg"
+        total={total}
+        left={left?.passed_tests ?? 0}
+        right={right?.passed_tests ?? 0}
+        active={isJudging(left)}
+        {...(!meId && { leftName: left?.username ?? '' })}
+        rightName={right?.username ?? 'Opponent'}
+      />
+    </div>
+  );
+}
+
+export function DuelHeader({ view, meId, connection, onView, outcome }: { view: DuelView; meId: string; connection: ConnectionState; onView: (v: DuelView) => void; outcome?: ReactNode }) {
   const now = useServerNow(250);
   const [dialog, setDialog] = useState<'resign' | 'info' | null>(null);
   const me = view.players.find((p) => p.id === meId);
   const opp = view.players.find((p) => p.id !== meId);
-  const total = Math.max(me?.total_tests ?? 0, opp?.total_tests ?? 0);
   const act = useMutation({
     mutationFn: (a: 'resign' | 'claim') => duelAction(view.code, a),
     onSuccess: (v) => {
@@ -106,46 +134,44 @@ export function DuelHeader({ view, meId, connection, onView }: { view: DuelView;
   const goneSince = Math.max(Date.parse(opp?.disconnected_at ?? '') || 0, Date.parse(view.starts_at ?? '') || 0);
   const goneFor = running && opp && !opp.connected && goneSince && now ? now - goneSince : 0;
   return (
-    <section aria-label="Duel" className="shrink-0 border-b border-line bg-panel">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 px-3 py-2 lg:grid-cols-[minmax(0,200px)_minmax(0,1fr)_minmax(0,200px)_auto]">
-        <PlayerScore player={me} side="left" me />
-        <div className="order-last col-span-3 min-w-0 lg:order-none lg:col-span-1">
-          <Piste size="lg" total={total} left={me?.passed_tests ?? 0} right={opp?.passed_tests ?? 0} active={isJudging(me)} rightName={opp?.username ?? 'Opponent'} />
-        </div>
-        <div className="flex justify-center lg:hidden">
-          <DuelClock view={view} now={now} className="text-lg" />
-        </div>
-        <PlayerScore player={opp} side="right" />
-        <div className="col-span-3 flex items-center justify-between gap-1.5 border-line lg:col-span-1 lg:border-l lg:pl-3">
-          <div className="hidden w-[76px] justify-center lg:flex">
-            <DuelClock view={view} now={now} className="text-xl" />
-          </div>
-          <IconButton label="What this duel records" onClick={() => setDialog('info')}>
-            <Info size={16} />
-          </IconButton>
-          <Button size="sm" variant="ghost" icon={<Flag size={14} />} disabled={!running} onClick={() => setDialog('resign')}>
-            Resign
-          </Button>
-        </div>
-      </div>
+    <section aria-label="Duel" className="shrink-0">
+      <Bout
+        view={view}
+        left={me}
+        right={opp}
+        now={now}
+        meId={meId}
+        tools={
+          <>
+            <IconButton label="What this duel records" onClick={() => setDialog('info')}>
+              <Info size={18} aria-hidden />
+            </IconButton>
+            <IconButton label="Resign" disabled={!running} onClick={() => setDialog('resign')}>
+              <Flag size={18} aria-hidden />
+            </IconButton>
+          </>
+        }
+      />
       {connection !== 'online' ? (
-        <p role="status" className="flex items-center gap-2 border-t border-line bg-bg px-3 py-1.5 text-xs">
-          <WifiSlash size={14} /> <span className="font-medium">Reconnecting.</span>
-          <span className="text-muted">Keep coding: your draft is saved and submissions still work. The scores catch up when you are back.</span>
+        <p role="status" className="bout-note">
+          <WifiSlash size={16} aria-hidden /> <span className="strong">Reconnecting.</span>
+          <span className="muted">Keep coding: your draft is saved and submissions still work. The scores catch up when you are back.</span>
         </p>
       ) : solver ? (
-        <p role="status" className="border-t border-line bg-bg px-3 py-1.5 text-xs">
-          <EarlierPending solver={solver} />
+        <p role="status" className="bout-note">
+          <span>
+            <EarlierPending solver={solver} />
+          </span>
         </p>
       ) : running && over ? (
-        <p role="status" className="border-t border-line bg-bg px-3 py-1.5 text-xs">
-          <span className="font-medium">Time.</span> <span className="text-muted">Waiting for the last submissions to be judged.</span>
+        <p role="status" className="bout-note">
+          <span className="strong">Time.</span> <span className="muted">Waiting for the last submissions to be judged.</span>
         </p>
       ) : goneFor > 5_000 && opp ? (
-        <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line bg-bg px-3 py-1.5 text-xs">
+        <div role="status" className="bout-note" data-claim={goneFor >= LIMITS.claimAfterMs || undefined}>
           <span>
-            <span className="font-medium">{opp.username} {opp.disconnected_at ? 'lost connection' : 'has not joined'}</span>{' '}
-            <span className="text-muted">
+            <span className="strong">{opp.username} {opp.disconnected_at ? 'lost connection' : 'has not joined'}</span>{' '}
+            <span className="muted">
               {opp.disconnected_at ? '' : 'for '}
               <span className="num">{formatClock(goneFor)}</span>
               {opp.disconnected_at ? ' ago.' : '.'}
@@ -156,12 +182,13 @@ export function DuelHeader({ view, meId, connection, onView }: { view: DuelView;
               Claim the win
             </Button>
           ) : (
-            <span className="text-muted">
+            <span className="muted">
               You can claim the win in <span className="num">{formatClock(LIMITS.claimAfterMs - goneFor)}</span>.
             </span>
           )}
         </div>
       ) : null}
+      {outcome}
       <span role="status" className="sr-only">
         {opp?.last_verdict && isFinal(opp.last_verdict) ? `${opp.username}: ${VERDICT_META[opp.last_verdict].label}, ${opp.passed_tests} of ${opp.total_tests} tests` : ''}
       </span>

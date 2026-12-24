@@ -35,56 +35,59 @@ export function Integrity() {
       {error && !data ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : !data ? (
-        <SkeletonRows className="border-y border-line" />
+        <SkeletonRows />
       ) : data.items.length === 0 ? (
         <EmptyState title="No signals recorded">Large pastes, time away from the tab and duplicate tabs during live duels are listed here.</EmptyState>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-sm">
-            <thead className="text-left text-xs text-faint">
-              <tr className="border-y border-line [&>th]:h-8 [&>th]:pr-4 [&>th]:font-normal">
-                <th>Player</th>
-                <th>What was recorded</th>
-                <th>Largest paste</th>
-                <th>Review priority</th>
-                <th>Played</th>
-                <th>
-                  <span className="sr-only">Replay</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.items.map((r) => (
-                <tr key={`${r.duel_code}${r.user.id}`} className="border-b border-line align-top [&>td]:py-2.5 [&>td]:pr-4">
-                  <td>
-                    <UserLink username={r.user.username} />
-                    <p className="text-xs text-faint">
-                      {r.user.won ? 'won' : 'did not win'}, {r.rated ? 'rated' : 'casual'}
-                    </p>
-                  </td>
-                  <td>
-                    <ul className="text-xs leading-5 text-muted">
-                      {r.signals.map((s) => (
-                        <li key={s.kind}>{signalText(s)}</li>
-                      ))}
-                    </ul>
-                  </td>
-                  <td className="num text-xs text-muted">{r.largest_paste_ratio === null ? '\u2013' : `${Math.round(r.largest_paste_ratio * 100)}% of the solution`}</td>
-                  <td className="text-xs">
-                    <span className="num">{r.attention}</span> <span className="text-muted">{attention(r.attention)}</span>
-                  </td>
-                  <td className="text-xs text-muted">{formatAgo(r.played_at)}</td>
-                  <td className="pr-0! text-right">
-                    <ButtonLink size="sm" href={`/duels/${r.duel_code}/recap`}>
-                      Watch the replay
-                    </ButtonLink>
-                  </td>
+        <>
+          <div className="desk-scroll">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Player</th>
+                  <th>What was recorded</th>
+                  <th className="mid">Largest paste</th>
+                  <th>Review priority</th>
+                  <th className="wide">Played</th>
+                  <th>
+                    <span className="sr-only">Replay</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {data.items.map((r) => (
+                  <tr key={`${r.duel_code}${r.user.id}`} className="desk-tall">
+                    <td>
+                      <UserLink username={r.user.username} />
+                      <p className="desk-sub">
+                        {r.user.won ? 'won' : 'did not win'}, {r.rated ? 'rated' : 'casual'}
+                      </p>
+                    </td>
+                    <td>
+                      <ul>
+                        {r.signals.map((s) => (
+                          <li key={s.kind}>{signalText(s)}</li>
+                        ))}
+                      </ul>
+                    </td>
+                    <td className="muted mid">{r.largest_paste_ratio === null ? '\u2013' : `${Math.round(r.largest_paste_ratio * 100)}% of the solution`}</td>
+                    <td>
+                      <span className="num strong">{r.attention}</span>
+                      <p className="desk-sub">{attention(r.attention)}</p>
+                    </td>
+                    <td className="muted wide">{formatAgo(r.played_at)}</td>
+                    <td className="r">
+                      <ButtonLink size="sm" href={`/duels/${r.duel_code}/recap`}>
+                        Watch<span className="max-sm:sr-only"> the replay</span>
+                      </ButtonLink>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <Pagination page={page} limit={data.limit} total={data.total} onPage={setPage} />
-        </div>
+        </>
       )}
     </>
   );

@@ -2,7 +2,6 @@
 
 import { X } from '@phosphor-icons/react';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { cn } from '@/lib/cn';
 import { Button, IconButton } from './button';
 
 /** Native modal dialog: the browser provides the focus trap, Escape, and inert background. */
@@ -26,7 +25,11 @@ export function Dialog({
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (open && !el.open) el.showModal();
+    if (open && !el.open) {
+      el.showModal();
+      // The browser would start on Close. Content that is a choice starts on the current one.
+      el.querySelector<HTMLElement>('[data-start]')?.focus();
+    }
     if (!open && el.open) el.close();
   }, [open]);
   return (
@@ -35,23 +38,21 @@ export function Dialog({
       aria-labelledby={titleId}
       onClose={onClose}
       onPointerDown={(e) => e.target === e.currentTarget && onClose()}
-      className={cn(
-        'm-auto max-h-[min(88dvh,900px)] w-[calc(100vw-24px)] overflow-hidden rounded-lg border border-line-strong bg-raised p-0 shadow-pop backdrop:bg-overlay open:flex open:animate-rise',
-        wide ? 'max-w-5xl' : 'max-w-md',
-      )}
+      data-wide={wide || undefined}
+      className="dialog"
     >
       {open && (
-        <div className="flex min-h-0 w-full flex-col">
-          <header className="flex h-11 shrink-0 items-center justify-between border-b border-line pl-4 pr-2">
-            <h2 id={titleId} className="text-sm font-medium">
+        <div className="dialog-body">
+          <header className="dialog-head">
+            <h2 id={titleId} className="h2">
               {title}
             </h2>
             <IconButton label="Close" onClick={onClose}>
-              <X size={16} />
+              <X size={18} weight="bold" aria-hidden />
             </IconButton>
           </header>
-          <div className="min-h-0 flex-1 relative overflow-y-auto p-4">{children}</div>
-          {footer && <footer className="flex shrink-0 justify-end gap-2 border-t border-line px-4 py-3">{footer}</footer>}
+          <div className="dialog-main">{children}</div>
+          {footer && <footer className="dialog-foot">{footer}</footer>}
         </div>
       )}
     </dialog>
@@ -91,7 +92,7 @@ export function ConfirmDialog({
         </>
       }
     >
-      <div className="text-sm text-muted">{body}</div>
+      <div className="text-muted">{body}</div>
     </Dialog>
   );
 }

@@ -8,9 +8,9 @@ export const metadata: Metadata = { title: 'Problems', description: 'Practice pr
 
 export default function ProblemsPage() {
   return (
-    <div className="page">
+    <div className="page problems">
       <PageHeader title="Problems" />
-      <Suspense fallback={<SkeletonRows rows={14} className="border-y border-line" />}>
+      <Suspense fallback={<SkeletonRows rows={14} />}>
         <ProblemTable />
       </Suspense>
     </div>

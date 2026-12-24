@@ -1,0 +1,259 @@
+/*
+ * Treatise. A fencing manual typeset as a working tool: ink line on laid paper, no flat decoration.
+ * You are solid ink. The opponent is engraved hatching, so the sides differ without colour.
+ */
+[data-theme='treatise'] {
+  --scheme: light;
+  --bg: #f3eee2;
+  --panel: #f8f4ea;
+  --raised: #fbf8f1;
+  --well: #ebe4d4;
+  --hover: #e9e1cf;
+  --line: #cdc2a9;
+  --line-strong: #a19377;
+  --control: #75684f;
+  --fg: #211811;
+  --muted: #554733;
+  --faint: #6b5d46;
+  --you: #8c1d18;
+  --you-ink: #861a15;
+  --you-wash: #f0dccd;
+  --on-you: #fcf7ec;
+  --opp: #23405e;
+  --opp-ink: #1f3a56;
+  --pass: #2f571d;
+  --pass-wash: #e2e6cb;
+  --fail: #a3240f;
+  --on-fail: #fcf7ec;
+  --slow: #6e4a00;
+  --cell: transparent;
+  --focus: #23405e;
+  --font-display: 'Newsreader', 'Iowan Old Style', Georgia, serif;
+  --font-ui: 'Newsreader', 'Iowan Old Style', Georgia, serif;
+  --font-label: var(--font-ui);
+  --font-data: 'IBM Plex Mono', monospace;
+  --font-code: 'IBM Plex Mono', monospace;
+  --font-score: var(--font-display);
+  --score-weight: 350;
+  --c-com: #6b5d46;
+  --c-key: #861a15;
+  --c-type: #1f3a56;
+  --c-str: #2f571d;
+  --c-num: #6e4a00;
+  --c-fn: #211811;
+
+  --text: 16.5px;
+  --row: 42px;
+  --top: 56px;
+  --label-size: 15px;
+  --label-weight: 400;
+  --display-size: clamp(48px, 6.3vw, 104px);
+  --display-weight: 330;
+  --display-track: -0.032em;
+  --display-lead: 0.98;
+  --h-weight: 420;
+  --h-track: -0.012em;
+  --cell-gap: 0px;
+  --seg-on: var(--fg);
+  --dur: 200ms;
+  --code-size: 13.5px;
+
+  --hatch: repeating-linear-gradient(135deg, var(--opp) 0 1.6px, transparent 1.6px 4.6px);
+  --opp-fill: var(--hatch);
+  --rule: 3px double var(--control);
+}
+[data-theme='treatise'] body { font-optical-sizing: auto; font-variant-numeric: lining-nums; }
+
+/* ── Voice: italic for whatever is said about the content rather than being it ── */
+[data-theme='treatise'] :is(.label, .table th, .hint, .tally-of, .page-head p, .recap-head p, .tally-name, .live-title, .sample figcaption, .mode-wait, .fencer-meta, .scope-labels) { font-style: italic; }
+[data-theme='treatise'] :is(.hint, .live-meta, .mode-wait, .fencer-meta, .sample figcaption, .error, .scope-labels, .meter) { font-size: 14.5px; }
+[data-theme='treatise'] :is(.hint, .tally-of, .mode-wait) .num, [data-theme='treatise'] .fencer-meta .verdict { font-style: normal; }
+[data-theme='treatise'] .table .compare th, [data-theme='treatise'] .compare th:is(.you, .opp) { font-style: normal; font-size: 16px; }
+[data-theme='treatise'] .table { font-size: 15.5px; }
+[data-theme='treatise'] .num { font-size: max(12px, 0.86em); }
+[data-theme='treatise'] .h2 { font-size: 27px; }
+[data-theme='treatise'] .h1 { font-size: 36px; letter-spacing: -0.02em; }
+[data-theme='treatise'] .h3 { font-size: 18px; font-weight: 560; }
+[data-theme='treatise'] .strong, [data-theme='treatise'] .name { font-weight: 560; }
+[data-theme='treatise'] :is(.topbar nav a, .tabs button, .lang) { font-size: 16px; font-weight: 440; }
+
+/* ── Rules ── */
+[data-theme='treatise'] .topbar { border-bottom: var(--rule); }
+[data-theme='treatise'] .topbar nav a[aria-current]::after { display: none; }
+[data-theme='treatise'] .topbar nav a { font-style: normal; }
+[data-theme='treatise'] .topbar nav a[aria-current] { font-style: italic; color: var(--you-ink); }
+[data-theme='treatise'] .topbar nav a span, [data-theme='treatise'] .logo { font-weight: 560; font-size: 20px; letter-spacing: -0.015em; }
+[data-theme='treatise'] .logo svg { stroke-width: 1.4; }
+[data-theme='treatise'] .search { background: none; border-width: 0 0 1px; border-color: var(--line-strong); font-size: 15px; font-style: italic; }
+[data-theme='treatise'] .search kbd { font-style: normal; opacity: 1; }
+[data-theme='treatise'] :is(.table thead:not(.sr-only) th, .judging .table tr:first-child td) { border-top: var(--rule); }
+[data-theme='treatise'] :is(.live, .rank-list, .judging dl) { border-block: var(--rule); }
+[data-theme='treatise'] :is(.live li, .rank-list li, .judging dl > div):first-child { border-top: 0; }
+[data-theme='treatise'] :is(.live li, .rank-list li, .judging dl > div):last-child { border-bottom: 0; }
+[data-theme='treatise'] .table tbody tr:last-child td { border-bottom: var(--rule); }
+[data-theme='treatise'] .judging dt { font-weight: 440; font-size: 19px; font-style: italic; line-height: 1.3; }
+
+/* ── Buttons: a ruled plate. Hatching is drawn in on hover, a press floods it with ink ── */
+[data-theme='treatise'] .btn { font-weight: 500; font-size: 16px; }
+[data-theme='treatise'] .btn[data-size='sm'] { font-size: 15px; }
+[data-theme='treatise'] .btn[data-size='lg'] { font-size: 19px; }
+[data-theme='treatise'] .btn[data-size='lg'] .btn-face { height: 54px; padding-inline: 28px; }
+[data-theme='treatise'] .btn .btn-face { border-color: var(--fg); background: var(--raised); color: var(--fg); isolation: isolate; }
+[data-theme='treatise'] .btn .btn-face::before { content: ''; position: absolute; inset: 2px; border: 1px solid var(--line-strong); z-index: -1; transition: border-color var(--dur); }
+[data-theme='treatise'] .btn .btn-face::after { content: ''; position: absolute; inset: 3px; z-index: -1; background: repeating-linear-gradient(135deg, var(--hatch-ink, var(--line)) 0 1px, transparent 1px 5px); clip-path: inset(0 100% 0 0); transition: clip-path 320ms var(--ease); }
+[data-theme='treatise'] .btn:not(:disabled):hover .btn-face::after { clip-path: inset(0); }
+[data-theme='treatise'] .btn:not(:disabled):hover .btn-face::before { border-color: var(--fg); }
+[data-theme='treatise'] .btn[data-variant='primary'] .btn-face { background: var(--you); border-color: var(--you); color: var(--on-you); --hatch-ink: #6d120e; }
+[data-theme='treatise'] .btn[data-variant='primary'] .btn-face::before { border-color: rgb(252 247 236 / 0.5); }
+[data-theme='treatise'] .btn[data-variant='primary']:not(:disabled):hover .btn-face::before { border-color: var(--on-you); }
+[data-theme='treatise'] .btn:not(:disabled):active .btn-face { background: var(--fg); border-color: var(--fg); color: var(--bg); transition-duration: 0ms; --hatch-ink: transparent; }
+[data-theme='treatise'] .btn kbd { font-size: 12px; opacity: 0.85; }
+
+/* ── Controls ── */
+[data-theme='treatise'] :is(.seg, .input, .switch) { background-color: var(--raised); border-color: var(--control); }
+[data-theme='treatise'] .seg label { font-size: 16px; }
+[data-theme='treatise'] .input { font-size: 15px; height: 40px; }
+[data-theme='treatise'] .switch i { background: var(--fg); }
+[data-theme='treatise'] .switch[aria-checked='false'] { background: repeating-linear-gradient(135deg, var(--line) 0 1px, transparent 1px 4px), var(--raised); }
+[data-theme='treatise'] .switch[aria-checked='true'] { background: var(--you); border-color: var(--you); }
+[data-theme='treatise'] .switch[aria-checked='true'] i { background: var(--on-you); }
+[data-theme='treatise'] .tabs button::after { height: 3px; background: none; border-block: 1px solid var(--fg); transform-origin: left; }
+[data-theme='treatise'] .tabs button[aria-selected='true'] { font-style: italic; }
+
+/* ── The strip: ruled paper, solid ink against hatching ── */
+[data-theme='treatise'] .piste-cells { border: 1px solid var(--fg); background: var(--raised); }
+[data-theme='treatise'] .cell + .cell { border-left: 1px solid var(--line-strong); }
+[data-theme='treatise'] .cell[data-l] + .cell[data-l]:not([data-r]) { border-left-color: var(--on-you); }
+[data-theme='treatise'] .cell[data-r] + .cell[data-r] { border-left-color: var(--opp); }
+[data-theme='treatise'] .piste-scale { font-size: 11.5px; color: var(--muted); }
+[data-theme='treatise'] .piste:is([data-size='sm'], [data-size='md']) { --hatch: repeating-linear-gradient(135deg, var(--opp) 0 1.5px, transparent 1.5px 3.6px); --opp-fill: var(--hatch); }
+[data-theme='treatise'] .bout .piste-cells { border-width: 1px 0 0; }
+
+/* ── Épées: outline, fuller, wraps ── */
+[data-theme='treatise'] .epee path { stroke: var(--ink); stroke-width: 1.3; fill: var(--bg); vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+[data-theme='treatise'] .epee :is(.ep-fuller, .ep-wrap, .ep-rim) { fill: none; stroke-width: 1; }
+[data-theme='treatise'] .epee :is(.ep-tip, .ep-pommel) { fill: var(--ink); }
+[data-theme='treatise'] .epee .ep-guard { fill: color-mix(in oklab, var(--ink) 16%, var(--bg)); stroke-width: 1.6; }
+
+/* ── Home: a title page on one axis, with the plate below it ── */
+[data-theme='treatise'] .hero { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; row-gap: 14px; padding-top: clamp(22px, 2.2vw, 40px); }
+[data-theme='treatise'] .display span:nth-child(3) { font-style: italic; }
+[data-theme='treatise'] .hero-side { max-width: none; }
+[data-theme='treatise'] .lede { font-size: 21px; line-height: 1.4; max-width: 96ch; margin-inline: auto; text-wrap: balance; }
+[data-theme='treatise'] .hero-side .actions { justify-content: center; margin-top: 18px; }
+[data-theme='treatise'] .stage { width: 100%; margin-top: 12px; text-align: left; --strip: calc(clamp(36px, 4.6vw, 64px) + 21px); --plate-w: clamp(380px, 45vw, 760px); }
+[data-theme='treatise'] .stage .lane { height: clamp(200px, 16vw, 286px); }
+/* The strip is the diameter of the circle, as in Thibault. */
+[data-theme='treatise'] .plate { display: block; position: absolute; grid-area: 1 / 1 / 3 / -1; width: var(--plate-w); aspect-ratio: 1; left: 50%; bottom: calc(var(--strip) - var(--plate-w) / 2); transform: translateX(-50%); clip-path: inset(0 0 50%); fill: none; stroke: var(--control); stroke-width: 1.3; }
+[data-theme='treatise'] .plate-fine { stroke: var(--line-strong); stroke-width: 0.8; }
+[data-theme='treatise'] .plate text { font: italic 400 25px var(--font-display); fill: var(--muted); stroke: var(--bg); stroke-width: 9; paint-order: stroke; }
+[data-theme='treatise'] .plate text:is(:nth-of-type(5), :nth-of-type(13)) { display: none; }
+[data-theme='treatise'] .tally { align-items: baseline; }
+[data-theme='treatise'] .tally-name { font-weight: 400; font-size: 21px; }
+[data-theme='treatise'] .tally-num { font-size: clamp(52px, 6.4vw, 96px); letter-spacing: -0.02em; }
+[data-theme='treatise'] .stage-foot p { font-style: italic; font-size: 18px; }
+[data-theme='treatise'] .reading ol { counter-reset: fig; }
+[data-theme='treatise'] .situation { counter-increment: fig; }
+[data-theme='treatise'] .situation-note h3 { font-size: 21px; font-weight: 440; }
+[data-theme='treatise'] .situation-note h3::before { content: 'Fig. ' counter(fig) '. '; font-style: italic; color: var(--muted); }
+
+/* ── Arena ── */
+[data-theme='treatise'] .page-title { flex-direction: column; align-items: flex-start; gap: 8px; }
+[data-theme='treatise'] .page-head .h1 { font-size: clamp(44px, 5.4vw, 80px); font-weight: 330; letter-spacing: -0.03em; }
+[data-theme='treatise'] .page-head p { font-size: 20px; }
+[data-theme='treatise'] .queue { background: none; border: 0; border-block: var(--rule); padding-inline: 0; }
+[data-theme='treatise'] .modes { gap: 14px; }
+[data-theme='treatise'] .mode { background: var(--raised); border-color: var(--line-strong); }
+[data-theme='treatise'] .mode-name { font-size: 28px; }
+[data-theme='treatise'] .mode-text { font-size: 16px; }
+[data-theme='treatise'] .mode::before { content: ''; position: absolute; inset: 3px; border: 1px solid transparent; pointer-events: none; transition: border-color var(--dur); }
+[data-theme='treatise'] .mode:hover::before { border-color: var(--line-strong); }
+[data-theme='treatise'] .mode[data-on] { background: var(--raised); border-color: var(--you); }
+[data-theme='treatise'] .mode[data-on]::before { border-color: var(--you); }
+[data-theme='treatise'] .mode[data-on] .mode-name { color: var(--you-ink); font-style: italic; }
+[data-theme='treatise'] .scope-field { background: var(--raised); border-color: var(--fg); }
+[data-theme='treatise'] .scope-window { background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--you) 45%, transparent) 0 1px, transparent 1px 5px); border-width: 0 1px; }
+[data-theme='treatise'] .scope-player[data-in] { background: var(--opp); }
+[data-theme='treatise'] .scope-labels, [data-theme='treatise'] .scope-read { font-size: 16px; }
+
+/* ── Duel ── */
+[data-theme='treatise'] .bout { border-bottom: 1px solid var(--fg); padding-top: 6px; }
+[data-theme='treatise'] .bout .fencer .name { font-size: 23px; font-weight: 460; letter-spacing: -0.01em; }
+[data-theme='treatise'] .bout .piste { margin-top: 6px; }
+[data-theme='treatise'] .score { font-size: 48px; }
+[data-theme='treatise'] .clock { font-size: 66px; letter-spacing: -0.02em; }
+[data-theme='treatise'] .bench { --bench-bg: var(--line-strong); }
+[data-theme='treatise'] .pane { --pane-bg: var(--panel); }
+[data-theme='treatise'] .prose { font-size: 18px; line-height: 1.55; }
+[data-theme='treatise'] .prose .h3 { font-size: 20px; font-weight: 420; font-style: italic; }
+[data-theme='treatise'] .prose code { background: none; border: 1px solid var(--line-strong); padding: 0 5px; font-size: 0.82em; }
+[data-theme='treatise'] .facts { font-size: 16px; }
+[data-theme='treatise'] .difficulty-bars i { background: none; box-shadow: inset 0 0 0 1px var(--line-strong); }
+[data-theme='treatise'] .difficulty-bars i[data-on] { background: var(--fg); box-shadow: none; }
+[data-theme='treatise'] .sample { background: var(--raised); border-color: var(--control); }
+[data-theme='treatise'] .result-title { font-size: 25px; font-style: italic; }
+[data-theme='treatise'] .case { background: var(--raised); }
+[data-theme='treatise'] .case[data-tone='idle'] { background: none; border-color: var(--line); }
+[data-theme='treatise'] .case[data-tone='fail'] { background: var(--fail); }
+[data-theme='treatise'] .case:not(:disabled):hover { transform: none; box-shadow: inset 0 -3px 0 currentColor; }
+[data-theme='treatise'] .meter > i { height: 5px; background: none; border: 1px solid var(--line-strong); }
+[data-theme='treatise'] .outcome { background: var(--you); border-bottom: 1px solid var(--fg); }
+[data-theme='treatise'] .outcome-title { font-size: 38px; font-style: italic; }
+[data-theme='treatise'] .outcome-text { font-size: 18px; }
+
+/* ── Recap ── */
+[data-theme='treatise'] .display-2 { font-size: clamp(38px, 6vw, 84px); }
+[data-theme='treatise'] .display-2 { font-style: italic; }
+[data-theme='treatise'] .display-2 span { font-style: normal; }
+[data-theme='treatise'] .recap-head p { font-size: 20px; }
+[data-theme='treatise'] .recap-facts { border-top: var(--rule); }
+[data-theme='treatise'] .recap-facts a { font-weight: 480; font-size: 18px; line-height: 1.35; }
+[data-theme='treatise'] .replay-score { font-size: 50px; }
+[data-theme='treatise'] .replay-score .muted { font-size: 26px; font-style: italic; }
+[data-theme='treatise'] .legend { font-size: 16px; }
+[data-theme='treatise'] .legend .muted { font-style: italic; }
+[data-theme='treatise'] .ch-grid { stroke: var(--line); }
+[data-theme='treatise'] .ch-line { stroke-width: 2; }
+[data-theme='treatise'] .ch-area { opacity: 0.6; }
+[data-theme='treatise'] .ch-text { font-size: 12px; }
+[data-theme='treatise'] .solutions { border-color: var(--control); --sol-bg: var(--control); }
+
+@media (width >= 720px) {
+  [data-theme='treatise'] .display span:nth-child(-n + 2) { display: inline; }
+}
+@media (width < 720px) {
+  [data-theme='treatise'] { --display-size: clamp(42px, 13.6vw, 84px); }
+  [data-theme='treatise'] .lede { font-size: 19px; }
+  [data-theme='treatise'] .stage { --strip: 37px; --plate-w: 316px; }
+  [data-theme='treatise'] .piste-scale { font-size: 0; }
+  [data-theme='treatise'] .btn[data-size='lg'] .btn-face { padding-inline: 20px; }
+  [data-theme='treatise'] .plate { stroke-width: 2.4; }
+  [data-theme='treatise'] .plate-fine { stroke-width: 1.5; }
+  [data-theme='treatise'] .plate text { font-size: 44px; stroke-width: 16; }
+  [data-theme='treatise'] .stage .lane { height: 164px; }
+  [data-theme='treatise'] .dock { border-top: var(--rule); }
+  [data-theme='treatise'] .dock a { font-size: 14px; }
+  [data-theme='treatise'] .dock a[aria-current] { font-style: italic; }
+  [data-theme='treatise'] .bout .fencer .name { font-size: 18px; }
+  [data-theme='treatise'] .score { font-size: 38px; }
+  [data-theme='treatise'] .clock { font-size: 50px; }
+  [data-theme='treatise'] .replay-bar { gap: 14px; }
+  [data-theme='treatise'] .replay-score { font-size: 38px; white-space: nowrap; }
+  [data-theme='treatise'] .replay-score .muted { font-size: 20px; }
+}
+@media (width < 380px) {
+  [data-theme='treatise'] .hero-side .actions { gap: 8px; }
+  [data-theme='treatise'] .btn[data-size='lg'] { font-size: 17px; }
+  [data-theme='treatise'] .btn[data-size='lg'] .btn-face { padding-inline: 16px; }
+  [data-theme='treatise'] .replay-score { font-size: 32px; }
+  [data-theme='treatise'] .replay-bar { gap: 10px; }
+}
+
+/* Quiet actions are words, underlined when pointed at. A dangerous one is hatched in its own ink. */
+[data-theme='treatise'] .btn[data-variant='ghost'] .btn-face { border-color: transparent; background: none; color: var(--muted); text-decoration: underline transparent; text-underline-offset: 4px; }
+[data-theme='treatise'] .btn[data-variant='ghost'] .btn-face::before, [data-theme='treatise'] .btn[data-variant='ghost'] .btn-face::after { content: none; }
+[data-theme='treatise'] .btn[data-variant='ghost']:not(:disabled):hover .btn-face { color: var(--fg); text-decoration-color: currentColor; }
+[data-theme='treatise'] .btn[data-variant='ghost']:not(:disabled):active .btn-face { background: var(--fg); color: var(--bg); }
+[data-theme='treatise'] .btn[data-variant='danger'] .btn-face { color: var(--fail); border-color: var(--fail); --hatch-ink: color-mix(in oklab, var(--fail) 28%, transparent); }
+[data-theme='treatise'] .btn[data-variant='danger']:not(:disabled):hover .btn-face { background: var(--raised); color: var(--fail); }
+[data-theme='treatise'] .btn[data-variant='danger']:not(:disabled):active .btn-face { background: var(--fail); color: var(--on-fail); }

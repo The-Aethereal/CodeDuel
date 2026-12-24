@@ -20,6 +20,10 @@ whether it is up right now.
 | --- | --- |
 | ![The home page](docs/images/home.jpg) | ![A finished duel: who passed how many tests when, and both solutions](docs/images/recap.jpg) |
 
+Six themes, one product:
+
+![The theme picker: six cards, each showing a duel's score in its own theme](docs/images/themes.jpg)
+
 ## Play offline
 
 With Node.js 24, run `node scripts/build-sprint.mjs` from the repository root and open
@@ -84,6 +88,10 @@ five rounds as a friend by sharing your results link. The daily set changes at m
 - Stress testing: give it a generator and a brute force, and it looks for an input that breaks your solution
 - C++, Python, Java, JavaScript, TypeScript, Go and Rust
 - A daily problem, editorials, and a profile that shows how much of each tag you have solved
+
+**Looking the way you like**
+- Six themes with their own type, material and motion, from a graphite instrument to a page from a fencing
+  manual. Press `t` to choose. [docs/design.md](docs/design.md) explains how they work and how to add one
 
 **Running a site**
 - Problem editor, bulk test import, custom checkers and rejudging
@@ -153,5 +161,5 @@ privately, as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-[MIT](LICENSE), problems included. The Geist fonts in `packages/frontend/src/assets/fonts` are by Vercel, under
-the [SIL Open Font License](https://github.com/vercel/geist-font/blob/main/LICENSE.txt).
+[MIT](LICENSE), problems included. The typefaces in `packages/frontend/public/fonts` are under the SIL Open Font License;
+their authors are listed [beside them](packages/frontend/public/fonts/LICENSE.txt).

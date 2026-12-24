@@ -21,23 +21,23 @@ export function ActivityIndicator() {
     const started = duel.phase === 'live' || (duel.phase === 'countdown' && now > 0 && !!duel.starts_at && now >= Date.parse(duel.starts_at));
     const running = started && duel.ends_at;
     return (
-      <Link href={`/duels/${duel.code}`} className="flex h-7 items-center gap-2 rounded-md bg-you-wash px-2.5 text-xs text-you hover:bg-you-wash/80">
-        <Sword size={14} />
-        <span className="hidden sm:inline">{running ? 'Duel in progress' : duel.phase === 'countdown' ? 'Duel starting' : 'Your lobby is open'}</span>
+      <Link href={`/duels/${duel.code}`} className="activity">
+        <Sword size={16} aria-hidden />
+        <span className="activity-text">{running ? 'Duel in progress' : duel.phase === 'countdown' ? 'Duel starting' : 'Your lobby is open'}</span>
         {running && now > 0 && <span className="num">{formatClock(Date.parse(duel.ends_at!) - now)}</span>}
       </Link>
     );
   }
   if (!duel && queue?.in_queue && path !== '/duels') {
     return (
-      <span className="flex h-7 items-center gap-1 rounded-md bg-you-wash pl-2.5 text-xs text-you">
-        <Link href="/duels" className="flex items-center gap-2">
-          <i aria-hidden className="size-1.5 animate-blink rounded-full bg-you-mark" />
-          <span className="hidden sm:inline">Finding a {queue.mode} match</span>
+      <span className="activity" data-queue>
+        <Link href="/duels" className="flex h-full items-center gap-2">
+          <i aria-hidden className="activity-lamp" />
+          <span className="activity-text">Finding a {queue.mode} match</span>
           {queue.joined_at && now > 0 && <span className="num">{formatElapsed(now - Date.parse(queue.joined_at))}</span>}
         </Link>
         <IconButton size="sm" label="Leave the queue" onClick={() => leave.mutate()}>
-          <X size={12} />
+          <X size={14} aria-hidden />
         </IconButton>
       </span>
     );

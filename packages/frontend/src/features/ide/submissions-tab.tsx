@@ -52,9 +52,9 @@ function SubmissionDialog({ id, problem, onClose, onRestore }: { id: string | nu
           <Skeleton className="h-40" />
         </div>
       ) : (
-        <div className="-m-4 grid lg:grid-cols-2 lg:divide-x lg:divide-line">
-          <CodeEditor className="h-[46dvh] border-b border-line lg:h-[62dvh] lg:border-b-0" compact readOnly label="Submitted code" language={data.language} value={data.source_code} />
-          <div className="relative overflow-y-auto lg:h-[62dvh]">
+        <div className="attempt-split">
+          <CodeEditor className="code-ground" compact readOnly label="Submitted code" language={data.language} value={data.source_code} />
+          <div className="relative">
             <SubmissionPanel
               checker={problem.checker_type}
               limits={effectiveLimits(data.language, problem)}
@@ -97,38 +97,38 @@ export function SubmissionsTab({ problem, duelCode, onRestore }: { problem: Prob
     return <EmptyState title="No submissions yet">{duelCode ? 'Your attempts in this duel will be listed here.' : 'Submit a solution and it will be listed here with its verdict and code.'}</EmptyState>;
   }
   return (
-    <div className="@container">
-      <table className="w-full text-sm">
-        <thead className="text-left text-xs text-faint">
-          <tr className="border-b border-line [&>th]:h-8 [&>th]:px-3 [&>th]:font-normal">
+    <div>
+      <table className="table attempts">
+        <thead>
+          <tr>
             <th>Verdict</th>
-            <th className="text-right">Tests</th>
-            <th className="hidden text-right @md:table-cell">Time</th>
-            <th className="hidden text-right @md:table-cell">Memory</th>
+            <th className="r">Tests</th>
+            <th className="r extra">Time</th>
+            <th className="r extra">Memory</th>
             <th>Language</th>
-            <th className="text-right">When</th>
+            <th className="r">When</th>
           </tr>
         </thead>
         <tbody>
           {items.map((s) => (
-            <tr key={s.id} className="group relative border-b border-line hover:bg-hover [&>td]:h-9 [&>td]:px-3">
+            <tr key={s.id}>
               <td>
-                <button type="button" className="text-left after:absolute after:inset-0" onClick={() => setOpen(s.id)}>
+                <button type="button" onClick={() => setOpen(s.id)}>
                   <VerdictLabel status={s.status} />
                 </button>
               </td>
-              <td className="num text-right text-xs text-muted">
+              <td className="num r">
                 {s.passed_tests}/{s.total_tests}
               </td>
-              <td className="num hidden text-right text-xs text-muted @md:table-cell">{formatMs(s.exec_time_ms)}</td>
-              <td className="num hidden text-right text-xs text-muted @md:table-cell">{formatMb(s.memory_used_mb)}</td>
-              <td className="text-xs text-muted">{LANGUAGES[s.language].name}</td>
-              <td className="whitespace-nowrap text-right text-xs text-muted">{formatAgo(s.submitted_at)}</td>
+              <td className="num r extra">{formatMs(s.exec_time_ms)}</td>
+              <td className="num r extra">{formatMb(s.memory_used_mb)}</td>
+              <td className="muted">{LANGUAGES[s.language].name}</td>
+              <td className="r muted whitespace-nowrap">{formatAgo(s.submitted_at)}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <div className="px-3">
+      <div className="px-4">
         <Pagination page={page} limit={data.limit} total={data.total} onPage={setPage} />
       </div>
       <SubmissionDialog id={open} problem={problem} onClose={() => setOpen(null)} onRestore={onRestore} />

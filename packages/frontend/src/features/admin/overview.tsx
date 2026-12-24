@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { ErrorState, Skeleton } from '@/components/ui/states';
 import { toast } from '@/components/ui/toast';
 import { VerdictLabel } from '@/components/verdict';
+import { cn } from '@/lib/cn';
 import { apiOrigin } from '@/lib/env';
 import { formatAgo, formatCount, formatPercent, plural } from '@/lib/format';
 import { adminApi, keys, useOverview } from '@/lib/queries';
@@ -24,13 +25,13 @@ function Queues({ queues }: { queues: QueueCounts[] }) {
   });
   const pending = (name: string, action: string) => act.isPending && act.variables.name === name && act.variables.action === action;
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[620px] text-sm">
-        <thead className="text-left text-xs text-faint">
-          <tr className="border-y border-line [&>th]:h-8 [&>th]:pr-4 [&>th]:font-normal">
+    <div className="desk-scroll">
+      <table className="table min-w-[640px]">
+        <thead>
+          <tr>
             <th>Queue</th>
             {['Waiting', 'Active', 'Delayed', 'Failed', 'Done'].map((h) => (
-              <th key={h} className="text-right">
+              <th key={h} className="r">
                 {h}
               </th>
             ))}
@@ -41,18 +42,22 @@ function Queues({ queues }: { queues: QueueCounts[] }) {
         </thead>
         <tbody>
           {queues.map((q) => (
-            <tr key={q.name} className="border-b border-line [&>td]:h-10 [&>td]:pr-4">
-              <td>
-                {QUEUE_NAMES[q.name] ?? q.name}
-                {q.paused && <span className="ml-2 text-xs text-slow">paused</span>}
+            <tr key={q.name}>
+              <td className="whitespace-nowrap">
+                <span className="font-semibold">{QUEUE_NAMES[q.name] ?? q.name}</span>
+                {q.paused && (
+                  <span className="desk-flag ml-2" data-tone="slow">
+                    paused
+                  </span>
+                )}
               </td>
-              <td className="num text-right">{formatCount(q.waiting)}</td>
-              <td className="num text-right">{formatCount(q.active)}</td>
-              <td className="num text-right">{formatCount(q.delayed)}</td>
-              <td className={`num text-right ${q.failed ? 'text-fail' : ''}`}>{formatCount(q.failed)}</td>
-              <td className="num text-right text-muted">{formatCount(q.completed)}</td>
-              <td className="pr-0!">
-                <div className="flex justify-end gap-1.5">
+              <td className={cn('num r', q.waiting > 0 && 'strong')}>{formatCount(q.waiting)}</td>
+              <td className={cn('num r', q.active > 0 && 'strong')}>{formatCount(q.active)}</td>
+              <td className="num r">{formatCount(q.delayed)}</td>
+              <td className={cn('num r', q.failed > 0 && 'desk-alarm')}>{formatCount(q.failed)}</td>
+              <td className="num r muted">{formatCount(q.completed)}</td>
+              <td>
+                <div className="flex justify-end gap-2">
                   {q.failed > 0 && (
                     <>
                       <Button size="sm" pending={pending(q.name, 'retry-failed')} onClick={() => act.mutate({ name: q.name, action: 'retry-failed' })}>
@@ -63,7 +68,7 @@ function Queues({ queues }: { queues: QueueCounts[] }) {
                       </Button>
                     </>
                   )}
-                  <Button size="sm" icon={q.paused ? <Play size={13} /> : <Pause size={13} />} pending={pending(q.name, 'pause') || pending(q.name, 'resume')} onClick={() => act.mutate({ name: q.name, action: q.paused ? 'resume' : 'pause' })}>
+                  <Button size="sm" icon={q.paused ? <Play size={14} aria-hidden /> : <Pause size={14} aria-hidden />} pending={pending(q.name, 'pause') || pending(q.name, 'resume')} onClick={() => act.mutate({ name: q.name, action: q.paused ? 'resume' : 'pause' })}>
                     {q.paused ? 'Resume' : 'Pause'}
                   </Button>
                 </div>
@@ -79,17 +84,15 @@ function Queues({ queues }: { queues: QueueCounts[] }) {
 function Verdicts({ data }: { data: AdminOverview['verdicts_24h'] }) {
   const total = data.reduce((n, v) => n + v.count, 0);
   const max = Math.max(1, ...data.map((v) => v.count));
-  if (total === 0) return <p className="text-sm text-muted">Nothing was judged in the last 24 hours.</p>;
+  if (total === 0) return <p className="muted">Nothing was judged in the last 24 hours.</p>;
   return (
-    <ul>
+    <ul className="desk-mix">
       {data.map((v) => (
-        <li key={v.status} title={VERDICT_META[v.status].label} className="grid h-7 grid-cols-[130px_1fr_44px_44px] items-center gap-3 text-xs">
-          <VerdictLabel status={v.status} className="truncate animate-none!" />
-          <span aria-hidden className="h-2 overflow-hidden">
-            <i className="block h-full origin-left rounded-r-sm bg-control" style={{ transform: `scaleX(${v.count / max})` }} />
-          </span>
-          <span className="num text-right">{formatCount(v.count)}</span>
-          <span className="num text-right text-faint">{formatPercent(v.count, total, 0)}</span>
+        <li key={v.status} title={VERDICT_META[v.status].label}>
+          <VerdictLabel status={v.status} className="truncate" />
+          <i aria-hidden style={{ transform: `scaleX(${v.count / max})` }} />
+          <span className="num r">{formatCount(v.count)}</span>
+          <span className="num r muted">{formatPercent(v.count, total, 0)}</span>
         </li>
       ))}
     </ul>
@@ -118,86 +121,106 @@ export function Overview() {
   if (error && !data) return <ErrorState error={error} onRetry={() => void refetch()} />;
   if (!data) {
     return (
-      <div className="pt-7" role="status" aria-label="Loading">
-        <Skeleton className="h-6 w-32" />
-        <Skeleton className="mt-6 h-14 w-full" />
-        <Skeleton className="mt-8 h-40 w-full" />
+      <div role="status" aria-label="Loading">
+        <Skeleton className="h-8 w-40" />
+        <Skeleton className="mt-7 h-24 w-full" />
+        <Skeleton className="mt-9 h-44 w-full" />
       </div>
     );
   }
-  const figures: [string, string, string?][] = [
-    ['Online now', formatCount(data.online)],
-    ['Live duels', formatCount(data.live_duels), `${formatCount(data.duels_24h)} today`],
-    ['Submissions, 24 h', formatCount(data.submissions_24h), `${formatPercent(data.accepted_24h, data.submissions_24h, 0)} accepted`],
-    ['Users', formatCount(data.users)],
-    ['Problems', formatCount(data.published_problems), `${data.problems - data.published_problems} drafts`],
-  ];
   const stuck = data.workers.length === 0;
+  const sum = (k: 'waiting' | 'failed') => data.queues.reduce((n, q) => n + q[k], 0);
+  const failed = sum('failed');
+  const paused = data.queues.filter((q) => q.paused).length;
+  const seats = data.workers.reduce((n, w) => n + w.concurrency, 0);
+  const busy = data.workers.reduce((n, w) => n + w.active, 0);
+  const now: { label: string; value: number; note?: string; tone?: 'fail' | 'slow' | undefined }[] = [
+    { label: 'Judges', value: data.workers.length, note: stuck ? 'none connected' : `${busy} of ${seats} slots busy`, tone: stuck ? 'fail' : undefined },
+    { label: 'Jobs waiting', value: sum('waiting'), note: paused ? `${plural(paused, 'queue')} paused` : 'all queues running', tone: paused ? 'slow' : undefined },
+    { label: 'Jobs failed', value: failed, note: failed ? 'retry or clear them below' : 'nothing to do', tone: failed ? 'fail' : undefined },
+    { label: 'Live duels', value: data.live_duels, note: `${formatCount(data.duels_24h)} in 24 h` },
+    { label: 'Online now', value: data.online },
+  ];
+  const day: [string, string][] = [
+    [formatCount(data.submissions_24h), `submissions in 24 h, ${formatPercent(data.accepted_24h, data.submissions_24h, 0)} accepted`],
+    [formatCount(data.users), 'users'],
+    [formatCount(data.published_problems), `problems, ${plural(data.problems - data.published_problems, 'draft')}`],
+  ];
   return (
     <>
       <PageHeader title="Overview" />
       {stuck && (
-        <p role="alert" className="mb-5 border-l-2 border-fail bg-fail-wash px-4 py-2.5 text-sm">
+        <p role="alert" className="desk-notice" data-tone="fail">
           No judge is running. Submissions wait in the queue until a worker connects.
         </p>
       )}
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:flex sm:flex-wrap sm:gap-x-10 border-y border-line py-4">
-        {figures.map(([label, value, note]) => (
-          <div key={label} className="min-w-24">
-            <dt className="text-xs text-faint">{label}</dt>
-            <dd className="font-mono text-lg font-semibold">
-              {value}
-              {note && <span className="ml-2 font-sans text-xs font-normal text-muted">{note}</span>}
+      <dl className="desk-now">
+        {now.map((f) => (
+          <div key={f.label} data-tone={f.tone}>
+            <dt>{f.label}</dt>
+            <dd>
+              {formatCount(f.value)}
+              {f.note && <span>{f.note}</span>}
             </dd>
           </div>
         ))}
       </dl>
-      <div className="mt-8 grid items-start gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <section>
-          <h2 className="mb-2 text-sm font-semibold">Submissions per hour</h2>
-          <HourlyChart data={data.hourly} />
-        </section>
-        <section>
-          <h2 className="mb-2 text-sm font-semibold">Verdicts, 24 h</h2>
-          <Verdicts data={data.verdicts_24h} />
-        </section>
-      </div>
-      <section className="mt-9">
-        <div className="mb-2 flex items-center justify-between">
-          <h2 className="text-sm font-semibold">Queues</h2>
-          <Button size="sm" variant="ghost" icon={<ArrowSquareOut size={14} />} pending={board.isPending} onClick={openBoard}>
+      <dl className="desk-day">
+        {day.map(([value, label]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd className="num strong">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <section className="desk-section">
+        <div className="desk-section-head">
+          <h2 className="h2">Queues</h2>
+          <Button size="sm" variant="ghost" icon={<ArrowSquareOut size={16} aria-hidden />} pending={board.isPending} onClick={openBoard}>
             Open the queue board
           </Button>
         </div>
         <Queues queues={data.queues} />
       </section>
-      <section className="mt-9">
-        <h2 className="mb-2 text-sm font-semibold">Judges</h2>
+      <div className="desk-pair">
+        <section className="desk-section">
+          <h2 className="h2">Submissions per hour</h2>
+          <HourlyChart data={data.hourly} />
+        </section>
+        <section className="desk-section">
+          <h2 className="h2">Verdicts, 24 h</h2>
+          <Verdicts data={data.verdicts_24h} />
+        </section>
+      </div>
+      <section className="desk-section">
+        <h2 className="h2">Judges</h2>
         {data.workers.length > 0 && (
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs text-faint">
-              <tr className="border-y border-line [&>th]:h-8 [&>th]:font-normal">
-                <th>Host</th>
-                <th className="text-right">Busy</th>
-                <th className="text-right">Up since</th>
-                <th className="text-right">Last seen</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.workers.map((w) => (
-                <tr key={w.id} className="border-b border-line [&>td]:h-9">
-                  <td className="num text-xs">{w.hostname}</td>
-                  <td className="num text-right text-xs">
-                    {w.active}/{w.concurrency}
-                  </td>
-                  <td className="text-right text-xs text-muted">{formatAgo(w.started_at)}</td>
-                  <td className="text-right text-xs text-muted">{formatAgo(w.last_seen)}</td>
+          <div className="desk-scroll">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Host</th>
+                  <th className="r">Busy</th>
+                  <th className="r wide">Up since</th>
+                  <th className="r">Last seen</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {data.workers.map((w) => (
+                  <tr key={w.id}>
+                    <td className="num">{w.hostname}</td>
+                    <td className="num r">
+                      {w.active}/{w.concurrency}
+                    </td>
+                    <td className="r muted wide">{formatAgo(w.started_at)}</td>
+                    <td className="r muted">{formatAgo(w.last_seen)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
-        <p className="mt-2 text-xs text-faint">{plural(data.workers.length, 'judge')} connected</p>
+        <p className="hint mt-2">{plural(data.workers.length, 'judge')} connected</p>
       </section>
     </>
   );

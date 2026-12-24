@@ -1,0 +1,162 @@
+/* The workspace: a problem, an editor and its results. Practice pages and duels share it. */
+.workspace { display: flex; flex-direction: column; height: calc(100dvh - var(--top)); min-height: 440px; }
+.bench { flex: 1; min-height: 0; background: var(--bench-bg, var(--line)); padding: var(--bench-pad, 0); }
+.pane { display: flex; flex-direction: column; height: 100%; min-width: 0; min-height: 0; background: var(--pane-bg, var(--bg)); border-radius: var(--pane-r, 0); overflow: hidden; }
+.pane-bar { flex: none; display: flex; align-items: center; gap: 6px; height: var(--bar); padding-inline: 8px; border-bottom: var(--bw) solid var(--line); font-size: 14px; background: var(--pane-bar, transparent); }
+.pane-bar .tabs { flex: 1; min-width: 0; }
+.pane-body { flex: 1; min-height: 0; position: relative; overflow: auto; container-type: inline-size; }
+.pane-body:focus { outline: none; }
+.pane-body:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.pane-slot { flex: 1; min-height: 0; }
+.spring { flex: 1; }
+.code-ground { flex: 1; min-height: 0; background: var(--code-bg, transparent); }
+.lang { flex: none; display: flex; align-items: center; gap: 6px; height: 30px; padding-inline: 8px; font-weight: 600; font-size: 14px; border-radius: var(--r1); color: var(--fg); transition: background var(--dur); }
+.lang:hover { background-color: var(--hover); }
+select.lang { appearance: none; padding-right: 26px; background-color: transparent; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%); background-size: 5px 5px; background-position: right 14px center, right 9px center; background-repeat: no-repeat; }
+select.lang option { background: var(--raised); color: var(--fg); }
+.limits { min-width: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar-actions { flex: none; display: flex; gap: 8px; margin-left: 6px; }
+.thumb-bar { flex: none; display: flex; gap: 10px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: var(--panel); border-top: var(--bw) solid var(--line); }
+.thumb-bar .btn { flex: 1; text-align: center; }
+.thumb-bar .btn .btn-face { height: 46px; font-size: 16px; }
+.thumb-bar .kbd { display: none; }
+.pane-tabs { flex: none; display: flex; height: 46px; border-bottom: var(--bw) solid var(--line); background: var(--panel); }
+.pane-tabs .tabs, .pane-tabs .tabs button { flex: 1; }
+
+/* The seam between panes is also the handle. Its grip shows itself when it can be used. */
+.seam { position: relative; flex: none; outline: none; z-index: 2; }
+.seam[data-panel-group-direction='horizontal'] { width: var(--pane-gap, 1px); }
+.seam[data-panel-group-direction='vertical'] { height: var(--pane-gap, 1px); }
+.seam::before { content: ''; position: absolute; inset: 0; background: var(--control); opacity: 0; transition: opacity var(--dur); }
+.seam::after { content: ''; position: absolute; top: 50%; left: 50%; translate: -50% -50%; background: var(--fg); border-radius: var(--r1); opacity: 0; transition: opacity var(--dur), scale var(--dur) var(--ease); }
+.seam[data-panel-group-direction='horizontal']::before { inset: 0 auto 0 50%; width: 1px; }
+.seam[data-panel-group-direction='horizontal']::after { width: 5px; height: 44px; scale: 1 0.6; }
+.seam[data-panel-group-direction='vertical']::before { inset: 50% 0 auto; height: 1px; }
+.seam[data-panel-group-direction='vertical']::after { width: 44px; height: 5px; scale: 0.6 1; }
+.seam:is(:focus-visible, [data-resize-handle-state='hover'], [data-resize-handle-state='drag'])::before { opacity: 1; }
+.seam:is(:focus-visible, [data-resize-handle-state='hover'], [data-resize-handle-state='drag'])::after { opacity: 1; scale: 1; }
+.seam:is(:focus-visible, [data-resize-handle-state='drag'])::before, .seam:is(:focus-visible, [data-resize-handle-state='drag'])::after { background: var(--focus); }
+
+/* ── The statement. Server Markdown inside it brings no margins of its own ── */
+.statement > .h1 { margin: 0; font: var(--h-weight) 28px / 1.12 var(--font-display); letter-spacing: var(--h-track); }
+.statement .prose.prose { padding: 0; max-width: none; }
+.statement > .facts { margin-bottom: 20px; }
+.statement .h3 { margin-bottom: 6px; }
+.statement .solved { display: flex; align-items: center; gap: 5px; color: var(--pass); font-weight: 600; }
+.samples { display: grid; gap: 14px; }
+.sample > div { position: relative; min-width: 0; }
+.sample figcaption { display: flex; align-items: center; justify-content: space-between; min-height: 24px; }
+.sample figcaption .icon-btn { margin: -4px -8px -4px 0; }
+.sample pre { overflow-x: auto; padding: 0; border: 0; border-radius: 0; background: none; }
+.sample-note { grid-column: 1 / -1; padding: 9px 14px; border-top: var(--bw) solid var(--line-strong); }
+.sample-note .prose.prose { font-size: 14px; color: var(--muted); }
+.statement > .hint { margin-top: 18px; }
+.statement details { color: var(--muted); font-size: 14px; }
+.statement summary { width: fit-content; min-height: 24px; }
+.statement summary:hover { color: var(--fg); }
+@container (width < 330px) {
+  .sample { grid-template-columns: 1fr; }
+  .sample > div + div { border-left: 0; border-top: var(--bw) solid var(--line-strong); }
+}
+.pane-body > .empty, .pane-body > .prose { padding-inline: clamp(16px, 2vw, 32px); }
+
+/* ── Results ── */
+.results { padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
+.results > .empty { padding-block: 8px; }
+.result-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.result-title { font: var(--h-weight, 600) 20px / 1.2 var(--font-display); letter-spacing: var(--h-track, -0.01em); }
+.result-title .verdict { font-weight: inherit; }
+.cases { display: flex; flex-wrap: wrap; gap: 4px; }
+.case { min-width: 32px; height: 28px; padding-inline: 4px; font-size: 12px; font-weight: 500; border: var(--bw) solid var(--line-strong); border-radius: var(--r1); color: var(--faint); transition: transform var(--dur) var(--ease), background var(--dur); }
+.case[data-tone='pass'] { background: var(--pass-wash); color: var(--pass); border-color: color-mix(in oklab, var(--pass) 45%, transparent); }
+.case[data-tone='fail'] { background: var(--fail); color: var(--on-fail); border-color: var(--fail); font-weight: 600; }
+.cases .case[data-tone='slow'] { background: var(--slow); color: var(--bg); border-color: var(--slow); font-weight: 600; }
+.case:not(:disabled):hover { transform: translateY(-2px); }
+.case[aria-pressed='true'] { outline: 2px solid var(--fg); outline-offset: 1px; }
+.case[data-next] { border-color: var(--fg); animation: blink 0.5s infinite; }
+.case:not([data-tone='idle']) { animation: fade 140ms ease-out; }
+.case-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.case-detail { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 28px; font-size: 14px; }
+.case-detail .h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-size: 15px; }
+.meter { width: 190px; font-size: 13px; }
+.meter > span { display: flex; justify-content: space-between; gap: 10px; }
+.meter > i { display: block; height: 4px; margin-top: 5px; background: var(--line); overflow: hidden; }
+.meter .num { white-space: nowrap; }
+.meter b { display: block; height: 100%; background: var(--fg); transform-origin: left; }
+.meter[data-near] b { background: var(--slow); }
+
+/* With room to spare, the input stands beside what came of it, so a failing sample needs no scrolling. */
+.case-io { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+@container (width >= 640px) {
+  .case-io { grid-template-columns: minmax(150px, 2fr) minmax(0, 5fr); }
+  .case-io > :nth-child(n + 3) { grid-column: 1 / -1; }
+}
+
+/* Program text: inputs, outputs, compiler messages, and the two-sided comparison. */
+.slab { min-width: 0; border: var(--bw) solid var(--line-strong); border-radius: var(--r2); background: var(--sample-bg, var(--well)); overflow: hidden; }
+.slab-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; padding: 0 4px 0 14px; color: var(--muted); font-size: 13px; }
+.slab pre { max-height: 260px; overflow: auto; padding: 0 14px 12px; font: 13px / 1.55 var(--font-code); }
+.slab[data-tone='fail'] { box-shadow: inset 3px 0 0 var(--fail); }
+.slab .none { font-family: var(--font-ui); color: var(--faint); }
+.diff-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.diff-head > div { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; min-height: 32px; padding: 5px 14px; color: var(--muted); font-size: 13px; }
+.diff-grid > :last-child { border-left: 1px solid var(--line-strong); }
+.diff-body { position: relative; max-height: 420px; overflow-y: auto; padding-bottom: 8px; font: 13px / 21px var(--font-code); }
+.diff-line { display: flex; min-width: 0; min-height: 21px; }
+.diff-line[data-kind='missing'] { background: repeating-linear-gradient(135deg, transparent 0 5px, var(--line) 5px 6px); }
+.diff-line[data-kind='changed'] { background: color-mix(in oklab, var(--mark) 11%, transparent); }
+.diff-no { flex: none; width: 38px; padding-right: 10px; text-align: right; color: var(--muted); user-select: none; }
+.diff-text { flex: 1; min-width: 0; padding-right: 10px; white-space: pre-wrap; word-break: break-all; }
+.diff-text mark { color: var(--fg); background: color-mix(in oklab, var(--mark) 26%, transparent); box-shadow: inset 0 -2px 0 var(--mark); }
+.diff-skip { margin-block: 3px; padding: 2px 14px; background: var(--hover); color: var(--muted); font-family: var(--font-ui); }
+.diff-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+
+/* ── Stress ── */
+.stress-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.stress-tools label { display: flex; align-items: center; gap: 9px; color: var(--muted); }
+.stress-tools .input { width: 78px; height: 34px; }
+.programs .slab-head { padding-left: 4px; min-height: 38px; border-bottom: 1px solid var(--line); }
+.progress { flex: 1; max-width: 200px; height: 5px; background: var(--line); overflow: hidden; }
+.progress > i { display: block; height: 100%; background: var(--you); transform-origin: left; transition: transform 200ms linear; }
+
+/* ── Attempts, and one attempt opened ── */
+.attempts tbody tr { position: relative; }
+.attempts td button { text-align: left; }
+.attempts td button::after { content: ''; position: absolute; inset: 0; }
+.attempts :is(td, th):first-child { padding-left: 16px; }
+.attempts .extra { display: none; }
+@container (width >= 480px) {
+  .attempts .extra { display: table-cell; }
+}
+.attempt-split { display: grid; margin: -18px -20px -20px; }
+.attempt-split > * { height: 46dvh; }
+.attempt-split > :last-child { height: auto; border-top: 1px solid var(--line); }
+@media (width >= 1000px) {
+  .attempt-split { grid-template-columns: 1fr 1fr; }
+  .attempt-split > *, .attempt-split > :last-child { height: 62dvh; overflow-y: auto; border-top: 0; }
+  .attempt-split > :last-child { border-left: 1px solid var(--line); }
+}
+
+@media (width < 860px) {
+  .bench { display: flex; flex-direction: column; padding: 0; }
+  .bench .pane { border-radius: 0; }
+}
+@media (width < 420px) {
+  .pane-bar { padding-inline: 4px; }
+  .pane-bar .tabs button { padding-inline: 9px; }
+  .pane-bar .tabs button::after { inset-inline: 9px; }
+  .meter { flex: 1 1 150px; width: auto; }
+  .case-detail { column-gap: 18px; }
+  .case-detail .h3 { width: 100%; }
+}
+
+/* ── Where one theme's material needs a word of its own ── */
+[data-theme='treatise'] .slab { background: var(--raised); border-color: var(--control); }
+[data-theme='overprint'] .slab { background: var(--raised); }
+[data-theme='overprint'] .sample-note { box-shadow: 0 -3px 0 var(--bg); }
+[data-theme='undertone'] .slab { background: var(--well); }
+[data-theme='enamel'] .workspace > .pane-tabs:first-child { margin-top: 0; border-top: 0; }
+@media (width >= 860px) {
+  /* Without borders the seam has to be seen as space, not as a line. */
+  [data-theme='overprint'] .seam { width: auto; min-width: 1px; min-height: 1px; }
+}

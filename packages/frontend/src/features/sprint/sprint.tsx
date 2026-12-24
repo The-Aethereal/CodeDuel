@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from 'react';
 import { mountSprint } from './view';
-import './sprint.css';
 
 export function Sprint() {
   const root = useRef<HTMLDivElement>(null);

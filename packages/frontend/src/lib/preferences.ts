@@ -5,8 +5,8 @@ import { LANGUAGE_IDS, type LanguageId } from '@codeduel/shared';
 import { readLocal, writeLocal } from './storage';
 import { createStore } from './external-store';
 import { THEME_KEY } from './theme-script';
+import { DEFAULT_THEME, parseThemeChoice, resolveTheme, THEMES, type ThemeChoice, type ThemeId } from './themes';
 
-export type ThemeChoice = 'dark' | 'light' | 'system';
 export interface Preferences {
   language: LanguageId;
   fontSize: number;
@@ -51,27 +51,30 @@ export const usePreferences = () => useSyncExternalStore(prefs.subscribe, prefs.
 
 // ── Theme ───────────────────────────────────────────────────────────────────────────────────────
 
-const readChoice = (): ThemeChoice => {
-  const v = readLocal(THEME_KEY);
-  return v === 'light' || v === 'system' ? v : 'dark';
-};
+const LIGHT = '(prefers-color-scheme: light)';
+const readChoice = (): ThemeChoice => parseThemeChoice(readLocal(THEME_KEY));
 const choice = createStore<ThemeChoice>(readChoice());
-const resolve = (c: ThemeChoice): 'dark' | 'light' =>
-  c === 'system' ? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : c;
+const resolved = (): ThemeId => resolveTheme(choice.get(), window.matchMedia(LIGHT).matches);
 
 function applyTheme() {
-  document.documentElement.dataset.theme = resolve(choice.get());
+  const root = document.documentElement;
+  const next = resolved();
+  if (root.dataset.theme === next) return;
+  root.dataset.swapping = '';
+  root.dataset.theme = next;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEMES[next].chrome);
+  requestAnimationFrame(() => requestAnimationFrame(() => delete root.dataset.swapping));
 }
 export function setTheme(next: ThemeChoice): void {
   writeLocal(THEME_KEY, next);
   choice.set(next);
   applyTheme();
 }
-export const toggleTheme = () => setTheme(resolve(choice.get()) === 'dark' ? 'light' : 'dark');
 
-export function useTheme(): { choice: ThemeChoice; resolved: 'dark' | 'light' } {
+/** The saved choice, and the theme it stands for right now. */
+export function useTheme(): { choice: ThemeChoice; theme: ThemeId } {
   const subscribe = useCallback((cb: () => void) => {
-    const media = window.matchMedia('(prefers-color-scheme: light)');
+    const media = window.matchMedia(LIGHT);
     const onMedia = () => {
       applyTheme();
       cb();
@@ -90,11 +93,8 @@ export function useTheme(): { choice: ThemeChoice; resolved: 'dark' | 'light' } 
       window.removeEventListener('storage', onStorage);
     };
   }, []);
-  const c = useSyncExternalStore(subscribe, choice.get, () => 'dark' as const);
-  const resolved = useSyncExternalStore(
-    subscribe,
-    () => resolve(choice.get()),
-    () => 'dark' as const,
-  );
-  return { choice: c, resolved };
+  return {
+    choice: useSyncExternalStore(subscribe, choice.get, () => DEFAULT_THEME),
+    theme: useSyncExternalStore(subscribe, resolved, () => DEFAULT_THEME),
+  };
 }

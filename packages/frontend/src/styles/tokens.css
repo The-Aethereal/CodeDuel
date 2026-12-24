@@ -1,0 +1,41 @@
+/*
+ * The contract between themes and components. A theme must set every colour and font role named in
+ * lib/themes.test.ts; shape, rhythm and motion have these defaults. Zero specificity, and set on every
+ * element that carries a theme, so a preview card never inherits half of the page's own theme.
+ */
+:where([data-theme]) {
+  --page: 1360px;
+  --gutter: clamp(16px, 3.2vw, 48px);
+  --row: 40px;
+  --bar: 40px;
+  --top: 52px;
+  --bw: 1px;
+  --r1: 0px;
+  --r2: 0px;
+  --r3: 0px;
+  --text: 15px;
+  --dur: 160ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --font-label: var(--font-ui);
+  --font-logo: var(--font-display);
+  --font-score: var(--font-data);
+  --score-weight: 500;
+  --h-weight: 600;
+  --h-track: -0.02em;
+  --label-case: none;
+  --label-track: 0;
+  --label-weight: 500;
+  --label-size: 13px;
+  --display-size: clamp(44px, 7.4vw, 112px);
+  --display-weight: 600;
+  --display-track: -0.04em;
+  --display-lead: 0.94;
+  --cell-gap: 2px;
+  --sword-h: clamp(54px, 6.9vw, 104px);
+  --opp-wash: color-mix(in oklab, var(--opp) 16%, var(--bg));
+  --fail-wash: color-mix(in oklab, var(--fail) 14%, var(--bg));
+  --slow-wash: color-mix(in oklab, var(--slow) 14%, var(--bg));
+  --overlay: color-mix(in oklab, var(--bg) 40%, rgb(0 0 0 / 0.72));
+  --pop-edge: 1px solid var(--line-strong);
+  --pop-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.55);
+}

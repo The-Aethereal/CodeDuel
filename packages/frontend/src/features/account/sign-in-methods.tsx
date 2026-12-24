@@ -42,16 +42,16 @@ export function SignInMethods() {
   if (methods.data.providers.length === 0) return null;
   return (
     <div>
-      <h3 className="mb-2 text-sm font-medium">Connected accounts</h3>
-      <ul className="divide-y divide-line border-y border-line">
+      <h3 className="h3 mb-2">Connected accounts</h3>
+      <ul className="methods">
         {methods.data.providers.map(({ id, connected_as }) => {
           const Logo = PROVIDER_ICON[id];
           return (
-            <li key={id} className="flex min-h-12 items-center gap-3 py-2">
-              <Logo size={18} aria-hidden />
+            <li key={id}>
+              <Logo size={22} aria-hidden />
               <span className="min-w-0 flex-1">
-                <span className="block text-sm">{providerName(id)}</span>
-                <span className="block truncate text-xs text-muted">{connected_as ?? 'Not connected'}</span>
+                <span className="block font-medium">{providerName(id)}</span>
+                <span className="block truncate text-sm text-muted">{connected_as ?? 'Not connected'}</span>
               </span>
               {connected_as === null ? (
                 <Button size="sm" aria-label={`Connect ${providerName(id)}`} pending={connect.isPending && connect.variables.provider === id} onClick={() => connect.mutate({ provider: id, link: true })}>

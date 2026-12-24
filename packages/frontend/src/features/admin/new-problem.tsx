@@ -34,7 +34,7 @@ export function NewProblem() {
     <>
       <PageHeader title="New problem">It starts as a draft. Add tests and a checker on the next page, then publish.</PageHeader>
       <form
-        className="flex max-w-2xl flex-col gap-4"
+        className="desk-form max-w-3xl"
         onSubmit={(e) => {
           e.preventDefault();
           if (parsed.success) create.mutate(parsed.data);
@@ -55,10 +55,10 @@ export function NewProblem() {
           ]}
         />
         <Field label="Statement" hint="Markdown, with $math$ in LaTeX.">
-          {(a) => <Textarea {...a} rows={10} className="font-mono text-xs leading-5" value={description} onChange={(e) => setDescription(e.target.value)} />}
+          {(a) => <Textarea {...a} rows={10} className="mono-area" value={description} onChange={(e) => setDescription(e.target.value)} />}
         </Field>
         <InlineError error={create.error} />
-        <Button type="submit" variant="primary" className="self-start" disabled={!parsed.success} pending={create.isPending}>
+        <Button type="submit" variant="primary" className="justify-self-start" disabled={!parsed.success} pending={create.isPending}>
           Create the draft
         </Button>
       </form>

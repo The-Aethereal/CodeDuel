@@ -5,7 +5,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { EmptyState, InlineError } from '@/components/ui/states';
 import { VerdictLabel } from '@/components/verdict';
-import { formatMs, isTruncated } from '@/lib/format';
+import { formatMs, isTruncated, verdictTone } from '@/lib/format';
 import type { SubmissionProgress } from '@/lib/use-judge';
 import { CaseStrip, CaseView, TextBlock, type CaseCell } from './case-result';
 
@@ -31,8 +31,8 @@ export function RunPanel({ result, isActive, isUsed, error, checker, limits, exp
   onUseInput?: (input: string) => void;
 }) {
   const [picked, setPicked] = useState<{ run: string; index: number } | null>(null);
-  if (error) return <InlineError error={error} className="p-4" />;
-  if (!isUsed) return empty;
+  if (error) return <InlineError error={error} className="m-4" />;
+  if (!isUsed) return empty && <div className="results">{empty}</div>;
   const cases = result?.cases ?? [];
   const cells = new Map<number, CaseCell>(cases.map((c, i) => [i, { key: i, verdict: c.verdict, sample: true }]));
   const total = Math.max(expectedCases, cases.length);
@@ -50,21 +50,28 @@ export function RunPanel({ result, isActive, isUsed, error, checker, limits, exp
       : done
         ? judged
           ? passed === cases.length
-            ? `All ${cases.length} samples passed`
+            ? cases.length === 1
+              ? 'The sample passed'
+              : `All ${cases.length} samples passed`
             : `${passed} of ${cases.length} samples passed`
           : `Finished in ${formatMs(Math.max(0, ...cases.map((x) => x.exec_time_ms)))}`
         : result?.status === 'running'
           ? 'Running'
           : 'Waiting for a judge';
+  const tone = !done || !judged ? (result?.compile_error || result?.error ? 'fail' : undefined) : passed === cases.length ? 'pass' : verdictTone(cases[failing]?.verdict ?? 'wrong_answer');
   return (
-    <div className="flex flex-col gap-4 p-4">
+    <div className="results">
       <Live>{done ? summary : ''}</Live>
-      <div className="flex flex-wrap items-center gap-3">
-        <p className={`text-sm font-medium ${isActive ? 'animate-blink text-muted' : ''}`}>{summary}</p>
-        {!result?.compile_error && !result?.error && total > 1 && (
-          <CaseStrip cells={cells} total={total} selected={c ? index : null} running={isActive} onSelect={(i) => result && setPicked({ run: result.id, index: i })} />
-        )}
+      <div className="result-head">
+        <p className="result-title">
+          <span className="verdict" data-tone={isActive ? 'idle' : tone}>
+            {summary}
+          </span>
+        </p>
       </div>
+      {!result?.compile_error && !result?.error && total > 1 && (
+        <CaseStrip cells={cells} total={total} selected={c ? index : null} running={isActive} onSelect={(i) => result && setPicked({ run: result.id, index: i })} />
+      )}
       {result?.compile_error && <TextBlock title="Compiler output" text={result.compile_error.output} tone="fail" />}
       {c && (
         <CaseView
@@ -115,12 +122,20 @@ export function SubmissionPanel({ progress, isActive, isUsed, error, checker, li
       cells: new Map<number, CaseCell>(entries.map(([k, verdict]) => [k - min, { key: k, verdict, sample: samples.has(k) }])),
     };
   }, [progress?.tests, progress?.total, detail]);
-  if (error) return <InlineError error={error} className="p-4" />;
+  if (error) return <InlineError error={error} className="m-4" />;
   if (!isUsed || !progress) {
     return isUsed ? (
-      <p className="animate-blink p-4 text-sm text-muted">Sending your code</p>
+      <div className="results">
+        <p className="result-title">
+          <span className="verdict" data-tone="idle">
+            Sending your code
+          </span>
+        </p>
+      </div>
     ) : (
-      <EmptyState title="Nothing submitted yet">{emptyText}</EmptyState>
+      <div className="results">
+        <EmptyState title="Nothing submitted yet">{emptyText}</EmptyState>
+      </div>
     );
   }
   const final = isFinal(progress.status);
@@ -129,23 +144,23 @@ export function SubmissionPanel({ progress, isActive, isUsed, error, checker, li
   const shown = index === null ? undefined : detail?.results.find((r) => r.index - base === index);
   const total = Math.max(progress.total, cells.size);
   return (
-    <div className="flex flex-col gap-4 p-4">
+    <div className="results">
       <Live>{final ? `${VERDICT_META[progress.status].label}. ${progress.passed} of ${total} tests passed.` : ''}</Live>
-      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <p className="text-lg font-semibold">
+      <div className="result-head">
+        <p className="result-title">
           <VerdictLabel status={progress.status} />
         </p>
         {total > 0 && progress.status !== 'compile_error' && (
-          <p className="num text-sm text-muted">
-            {progress.passed} / {total} tests
+          <p className="num muted">
+            {progress.passed} of {total} tests
           </p>
         )}
-        {detail?.exec_time_ms != null && <p className="num text-sm text-muted">slowest {formatMs(detail.exec_time_ms)}</p>}
+        {detail?.exec_time_ms != null && <p className="num muted">slowest {formatMs(detail.exec_time_ms)}</p>}
       </div>
       {total > 0 && progress.status !== 'compile_error' && (
         <CaseStrip cells={cells} total={total} selected={index} running={isActive} onSelect={(i) => setPicked({ id: progress.id, index: i })} />
       )}
-      {detail?.judge_output && <TextBlock title={progress.status === 'compile_error' ? 'Compiler output' : 'Judge output'} text={detail.judge_output} tone="fail" />}
+      {detail?.judge_output && progress.status === 'compile_error' && <TextBlock title="Compiler output" text={detail.judge_output} tone="fail" />}
       {shown && (
         <CaseView
           checker={checker}
@@ -162,8 +177,9 @@ export function SubmissionPanel({ progress, isActive, isUsed, error, checker, li
           }}
         />
       )}
+      {detail?.judge_output && progress.status !== 'compile_error' && <TextBlock title="Judge output" text={detail.judge_output} tone="fail" />}
       {final && progress.status === 'accepted' && !shown && (
-        <p className="text-sm text-muted">Every test passed. Pick a cell to see its time and memory.</p>
+        <p className="muted">Every test passed. Pick a cell to see its time and memory.</p>
       )}
     </div>
   );

@@ -14,57 +14,61 @@ export const preloadEditor = () => void loader.init().catch(() => {});
 
 export type EditorInstance = Parameters<OnMount>[0];
 
-/** Syntax tints are quieter than the interface colours so verdicts stay the loudest thing on screen. */
-const SYNTAX = {
-  dark: { keyword: '88c0ca', string: 'cbb891', number: 'b9c79f', type: 'a8bdd3', comment: '74818a', delimiter: '9da9b0' },
-  light: { keyword: '0f5a68', string: '7a5417', number: '476321', type: '33536f', comment: '68757c', delimiter: '4c5960' },
-};
+const pen = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+/** Monaco takes six-digit hex only and shows anything else as red, while a theme may use any CSS colour. */
+function toHex(color: string): string {
+  if (/^#[0-9a-f]{6}$/i.test(color) || !pen) return color;
+  pen.clearRect(0, 0, 1, 1);
+  pen.fillStyle = color;
+  pen.fillRect(0, 0, 1, 1);
+  return `#${[...pen.getImageData(0, 0, 1, 1).data].map((n) => n.toString(16).padStart(2, '0')).join('')}`;
+}
 
 /** Built from the page's own tokens, so the editor can never drift from the rest of the theme. */
-function defineTheme(monaco: Monaco, mode: 'dark' | 'light') {
+function defineTheme(monaco: Monaco) {
   const css = getComputedStyle(document.documentElement);
-  const v = (name: string) => css.getPropertyValue(name).trim();
-  const s = SYNTAX[mode];
+  const raw = (name: string) => css.getPropertyValue(`--${name}`).trim();
+  const v = (name: string) => toHex(raw(name));
+  const ink = (token: string, name: string) => ({ token, foreground: v(name).slice(1) });
   monaco.editor.defineTheme('codeduel', {
-    base: mode === 'dark' ? 'vs-dark' : 'vs',
+    base: raw('scheme') === 'light' ? 'vs' : 'vs-dark',
     inherit: true,
     rules: [
-      { token: '', foreground: v('--fg').slice(1) },
-      { token: 'comment', foreground: s.comment },
-      { token: 'keyword', foreground: s.keyword },
-      { token: 'string', foreground: s.string },
-      { token: 'number', foreground: s.number },
-      { token: 'type', foreground: s.type },
-      { token: 'delimiter', foreground: s.delimiter },
-      { token: 'annotation', foreground: s.type },
+      ink('', 'fg'), ink('comment', 'c-com'), ink('keyword', 'c-key'), ink('string', 'c-str'), ink('number', 'c-num'),
+      ink('type', 'c-type'), ink('annotation', 'c-type'), ink('delimiter', 'muted'),
     ],
     colors: {
-      'editor.background': v('--bg'),
-      'editor.foreground': v('--fg'),
-      'editorLineNumber.foreground': v('--control'),
-      'editorLineNumber.activeForeground': v('--fg'),
-      'editorCursor.foreground': v('--you'),
-      'editor.lineHighlightBackground': v('--panel'),
+      // The pane behind the editor paints the ground, so a theme can light it on focus.
+      'editor.background': '#00000000',
+      'editorGutter.background': '#00000000',
+      'editor.foreground': v('fg'),
+      'editorLineNumber.foreground': v('faint'),
+      'editorLineNumber.activeForeground': v('fg'),
+      'editorCursor.foreground': v('you-ink'),
+      'editor.lineHighlightBackground': v('hover'),
       'editor.lineHighlightBorder': '#00000000',
-      'editor.selectionBackground': `${v('--you-mark')}44`,
-      'editor.inactiveSelectionBackground': `${v('--you-mark')}22`,
-      'editorIndentGuide.background1': v('--line'),
-      'editorIndentGuide.activeBackground1': v('--line-strong'),
-      'editorWidget.background': v('--raised'),
-      'editorWidget.border': v('--line-strong'),
-      'editorSuggestWidget.selectedBackground': v('--hover'),
+      'editor.selectionBackground': `${v('you')}40`,
+      'editor.inactiveSelectionBackground': `${v('you')}22`,
+      'editorIndentGuide.background1': v('line'),
+      'editorIndentGuide.activeBackground1': v('line-strong'),
+      'editorWidget.background': v('raised'),
+      'editorWidget.border': v('line-strong'),
+      'editorSuggestWidget.selectedBackground': v('hover'),
+      // Brackets keep the text colour: a rainbow would compete with the verdicts.
+      ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`editorBracketHighlight.foreground${n}`, v('fg')])),
+      'editorBracketHighlight.unexpectedBracket.foreground': v('fg'),
       'editorBracketMatch.background': '#00000000',
-      'editorBracketMatch.border': v('--control'),
-      'scrollbarSlider.background': `${v('--control')}44`,
-      'scrollbarSlider.hoverBackground': `${v('--control')}77`,
-      focusBorder: v('--you-mark'),
+      'editorBracketMatch.border': v('control'),
+      'scrollbarSlider.background': `${v('control')}55`,
+      'scrollbarSlider.hoverBackground': `${v('control')}88`,
+      focusBorder: v('focus'),
     },
   });
 }
 
 let configured = false;
 const beforeMount: BeforeMount = (monaco) => {
-  defineTheme(monaco, document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+  defineTheme(monaco);
   if (configured) return;
   configured = true;
   // The browser knows nothing of Node's globals, so semantic errors would all be false alarms.
@@ -76,7 +80,7 @@ const beforeMount: BeforeMount = (monaco) => {
 
 function EditorSkeleton() {
   return (
-    <div role="status" aria-label="Loading the editor" className="flex size-full flex-col gap-2.5 bg-bg px-4 py-4">
+    <div role="status" aria-label="Loading the editor" className="flex size-full flex-col gap-2.5 px-4 py-4">
       {[38, 24, 0, 46, 62, 55, 30, 18].map((w, i) => (
         <div key={i} className="skeleton h-3" style={{ width: `${w}%`, visibility: w ? 'visible' : 'hidden' }} />
       ))}
@@ -108,7 +112,7 @@ export function CodeEditor({
   className?: string;
 }) {
   const prefs = usePreferences();
-  const { resolved } = useTheme();
+  const { theme } = useTheme();
   const [monaco, setMonaco] = useState<Monaco | null>(null);
   const [failed, setFailed] = useState(false);
   const paste = useRef(onPasteChars);
@@ -117,9 +121,16 @@ export function CodeEditor({
   });
   useEffect(() => {
     if (!monaco) return;
-    defineTheme(monaco, resolved);
+    defineTheme(monaco);
     monaco.editor.setTheme('codeduel');
-  }, [monaco, resolved]);
+    // Column widths are cached per typeface, and the new one may still be on its way.
+    let live = true;
+    const family = getComputedStyle(document.documentElement).getPropertyValue('--font-code');
+    void document.fonts.load(`14px ${family}`).finally(() => live && monaco.editor.remeasureFonts());
+    return () => {
+      live = false;
+    };
+  }, [monaco, theme]);
   useEffect(() => {
     if (monaco) return;
     const t = setTimeout(() => setFailed(true), 20_000);
@@ -168,7 +179,7 @@ export function CodeEditor({
         options={{
           readOnly,
           ariaLabel: label,
-          fontFamily: 'var(--font-geist-mono), ui-monospace, monospace',
+          fontFamily: 'var(--font-code)',
           fontSize: compact ? Math.min(prefs.fontSize, 12) : prefs.fontSize,
           lineHeight: 1.55,
           tabSize: prefs.tabSize,

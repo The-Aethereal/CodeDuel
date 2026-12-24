@@ -4,14 +4,14 @@ import Link from 'next/link';
 import { Piste } from '@/components/piste';
 import { ButtonLink } from '@/components/ui/button';
 import { LiveNow } from '@/features/landing/live-now';
-import { PisteDemo } from '@/features/landing/piste-demo';
+import { Stage } from '@/features/landing/stage';
 import { getLiveDuels, getTopPlayers } from '@/lib/server-api';
 
 export const metadata: Metadata = { title: { absolute: 'CodeDuel: live 1v1 programming duels' } };
 
 const SITUATIONS = [
   { left: 13, right: 8, title: 'Race from your own end', text: 'You both solve the same problem. Your passed tests fill the strip from the left, your opponent\u2019s from the right.' },
-  { left: 18, right: 15, title: 'Cross in the middle', text: 'Cut cells have been passed by both of you. The strip shows your best attempt, so a worse one later never sets you back.' },
+  { left: 18, right: 15, title: 'Cross in the middle', text: 'Shared cells have been passed by both of you. The strip shows your best attempt, so a worse one later never sets you back.' },
   { left: 24, right: 15, title: 'Reach the far end', text: 'Only a full strip wins. If you both get there, the solution submitted first takes it, however long each took to judge. If the clock runs out first, the duel is a draw.' },
 ];
 
@@ -25,18 +25,16 @@ const JUDGING = [
 export default async function HomePage() {
   const [live, top] = await Promise.all([getLiveDuels(), getTopPlayers()]);
   return (
-    <>
-      <section className="page grid items-center gap-x-14 gap-y-10 pt-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:pt-16">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">
-            One problem.
-            <br />
-            Two people.
-            <br />
-            First solve wins.
-          </h1>
-          <p className="mt-5 max-w-[46ch] text-lg text-muted">CodeDuel pairs you with someone at your level and starts the clock. Write the solution before they do.</p>
-          <div className="mt-7 flex flex-wrap gap-3">
+    <div className="home">
+      <section className="hero">
+        <h1 className="display">
+          <span>One problem. </span>
+          <span>Two people. </span>
+          <span>First solve wins.</span>
+        </h1>
+        <div className="hero-side">
+          <p className="lede">CodeDuel pairs you with someone at your level and starts the clock. Write the solution before they do.</p>
+          <div className="actions">
             <ButtonLink href="/duels" variant="primary" size="lg">
               Find an opponent
             </ButtonLink>
@@ -44,24 +42,24 @@ export default async function HomePage() {
               Practise alone
             </ButtonLink>
           </div>
-          <p className="mt-4 text-sm text-muted">
-            <Link className="font-medium text-you hover:underline" href="/sprint">Play Bug Sprint →</Link>
-            <span className="ml-2">Five quick puzzles. No account needed.</span>
+          <p className="hero-aside">
+            <Link href="/sprint">Play Bug Sprint</Link> Five quick puzzles. No account needed.
           </p>
         </div>
-        <PisteDemo />
+        <Stage />
       </section>
 
-      <section className="page mt-24">
-        <h2 className="text-lg font-semibold tracking-tight">Reading the strip</h2>
-        <ol className="mt-4 border-t border-line">
-          {SITUATIONS.map((s) => (
-            <li key={s.title} className="grid items-center gap-x-12 gap-y-3 border-b border-line py-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-              <div>
-                <h3 className="font-medium">{s.title}</h3>
-                <p className="mt-0.5 max-w-[56ch] text-sm text-muted">{s.text}</p>
+      <section className="reading">
+        <h2 className="h2">Reading the strip</h2>
+        <ol>
+          {SITUATIONS.map((s, i) => (
+            // Each note stands under the part of the strip it is about: your end, the middle, the far end.
+            <li key={s.title} className="situation" data-at={i}>
+              <Piste size="lg" total={24} left={s.left} right={s.right} />
+              <div className="situation-note">
+                <h3 className="h3">{s.title}</h3>
+                <p>{s.text}</p>
               </div>
-              <Piste size="md" total={24} left={s.left} right={s.right} />
             </li>
           ))}
         </ol>
@@ -69,21 +67,21 @@ export default async function HomePage() {
 
       <LiveNow initial={live} top={top} />
 
-      <section className="page mt-24 grid items-start gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
+      <section className="judging">
         <div>
-          <h2 className="text-lg font-semibold tracking-tight">How your code is judged</h2>
-          <dl className="mt-4 divide-y divide-line border-y border-line">
+          <h2 className="h2">How your code is judged</h2>
+          <dl>
             {JUDGING.map(([term, text]) => (
-              <div key={term} className="grid gap-x-8 gap-y-1 py-4 sm:grid-cols-[130px_1fr]">
-                <dt className="text-sm font-medium">{term}</dt>
-                <dd className="max-w-[62ch] text-sm text-muted">{text}</dd>
+              <div key={term}>
+                <dt>{term}</dt>
+                <dd>{text}</dd>
               </div>
             ))}
           </dl>
         </div>
         <div>
-          <h2 className="text-lg font-semibold tracking-tight">Languages</h2>
-          <table className="mt-4 w-full border-y border-line text-sm">
+          <h2 className="h2">Languages</h2>
+          <table className="table">
             <thead className="sr-only">
               <tr>
                 <th>Language</th>
@@ -93,17 +91,17 @@ export default async function HomePage() {
             </thead>
             <tbody>
               {LANGUAGE_LIST.map((l) => (
-                <tr key={l.id} className="border-b border-line last:border-0 [&>td]:h-9">
-                  <td className="font-medium">{l.name}</td>
-                  <td className="num text-xs text-muted">{l.version}</td>
-                  <td className="num text-right text-xs text-muted">{l.timeFactor}x</td>
+                <tr key={l.id}>
+                  <td className="strong">{l.name}</td>
+                  <td className="num muted">{l.version}</td>
+                  <td className="num r">{l.timeFactor}x</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="mt-2 text-xs text-faint">Slower runtimes get a multiple of the time limit, so the language you know is a fair choice.</p>
+          <p className="hint">Slower runtimes get a multiple of the time limit, so the language you know is a fair choice.</p>
         </div>
       </section>
-    </>
+    </div>
   );
 }

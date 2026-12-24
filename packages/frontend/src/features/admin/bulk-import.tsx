@@ -9,7 +9,6 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Segmented } from '@/components/ui/field';
 import { InlineError } from '@/components/ui/states';
-import { cn } from '@/lib/cn';
 import { formatBytes, isTruncated, plural } from '@/lib/format';
 import { adminApi } from '@/lib/queries';
 import { runToEnd } from '@/lib/run-to-end';
@@ -113,7 +112,7 @@ export function BulkImport({ problem, draft, existing, onClose, onDone }: { prob
       }
     >
       {!cases ? (
-        <div className="flex flex-col gap-4">
+        <div className="grid gap-5">
           <label
             onDragOver={(e) => {
               e.preventDefault();
@@ -125,27 +124,28 @@ export function BulkImport({ problem, draft, existing, onClose, onDone }: { prob
               setOver(false);
               accept(e.dataTransfer.files);
             }}
-            className={cn('flex cursor-pointer flex-col items-start gap-1 rounded-md border border-dashed px-5 py-8 has-focus-visible:outline-2 has-focus-visible:outline-you-mark', over ? 'border-you-mark bg-you-wash' : 'border-control hover:bg-hover')}
+            data-over={over || undefined}
+            className="desk-drop"
           >
-            <span className="text-sm font-medium">{read.isPending ? 'Reading the files' : 'Choose files, or drop them here'}</span>
-            <span className="text-sm text-muted">One .zip, one .json, or any number of text files.</span>
+            <span className="h3">{read.isPending ? 'Reading the files' : 'Choose files, or drop them here'}</span>
+            <span className="muted">One .zip, one .json, or any number of text files.</span>
             <input type="file" multiple className="sr-only" onChange={(e) => accept(e.target.files)} />
           </label>
           <InlineError error={read.error} />
-          <dl className="grid grid-cols-[150px_1fr] gap-y-1 text-xs text-muted">
-            <dt className="num text-fg">1.in, 1.out</dt>
+          <dl className="desk-names">
+            <dt className="num">1.in, 1.out</dt>
             <dd>also .ans and .a</dd>
-            <dt className="num text-fg">input1.txt, output1.txt</dt>
+            <dt className="num">input1.txt, output1.txt</dt>
             <dd>or the same names in input/ and output/ folders</dd>
-            <dt className="num text-fg">01, 01.a</dt>
+            <dt className="num">01, 01.a</dt>
             <dd>a Polygon package&rsquo;s tests folder</dd>
-            <dt className="num text-fg">tests.json</dt>
+            <dt className="num">tests.json</dt>
             <dd className="num">[{'{ "input": "...", "output": "...", "sample": false }'}]</dd>
           </dl>
-          <p className="text-xs text-muted">Files with &ldquo;sample&rdquo; or &ldquo;example&rdquo; in the name are marked as samples. Nothing is saved until you confirm the preview.</p>
+          <p className="hint">Files with &ldquo;sample&rdquo; or &ldquo;example&rdquo; in the name are marked as samples. Nothing is saved until you confirm the preview.</p>
         </div>
       ) : (
-        <div className="flex flex-col gap-4">
+        <div className="grid gap-5">
           {existing > 0 && (
             <Segmented
               label={`The problem already has ${plural(existing, 'test')}`}
@@ -157,9 +157,9 @@ export function BulkImport({ problem, draft, existing, onClose, onDone }: { prob
               ]}
             />
           )}
-          {tooMany && <p className="text-sm text-fail">One import can hold {LIMITS.bulkCases} tests. Split the files into smaller sets.</p>}
+          {tooMany && <p className="error">One import can hold {LIMITS.bulkCases} tests. Split the files into smaller sets.</p>}
           {missing > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-l-2 border-slow bg-slow-wash px-3 py-2 text-sm">
+            <div className="desk-notice" data-tone="slow">
               <span>
                 {plural(missing, 'input')} {missing === 1 ? 'has' : 'have'} no output file.{' '}
                 {!hasReference && <span className="text-muted">Add a reference solution to generate them.</span>}
@@ -171,33 +171,33 @@ export function BulkImport({ problem, draft, existing, onClose, onDone }: { prob
           )}
           <InlineError error={generate.error ?? commit.error} />
           {orphans.length > 0 && (
-            <p className="flex items-start gap-1.5 text-xs text-slow">
-              <WarningCircle size={14} className="mt-px shrink-0" /> Skipped {plural(orphans.length, 'output')} without an input: {orphans.slice(0, 4).join(', ')}
+            <p className="flex items-start gap-2 text-sm text-slow">
+              <WarningCircle size={16} aria-hidden className="mt-0.5 shrink-0" /> Skipped {plural(orphans.length, 'output')} without an input: {orphans.slice(0, 4).join(', ')}
               {orphans.length > 4 && ` and ${orphans.length - 4} more`}
             </p>
           )}
-          <div className="max-h-[46dvh] relative overflow-auto border-y border-line">
-            <table className="w-full text-xs">
-              <thead className="sticky top-0 bg-raised text-left text-faint">
-                <tr className="[&>th]:h-8 [&>th]:border-b [&>th]:border-line [&>th]:pr-4 [&>th]:font-normal">
-                  <th className="w-10 text-right">No.</th>
+          <div className="desk-cases">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th className="r">No.</th>
                   <th>File</th>
-                  <th>Input</th>
+                  <th className="wide">Input</th>
                   <th>Expected</th>
-                  <th className="w-16">Sample</th>
+                  <th>Sample</th>
                 </tr>
               </thead>
               <tbody>
                 {cases.map((c, i) => (
-                  <tr key={i} className="border-b border-line last:border-0 [&>td]:h-8 [&>td]:pr-4">
-                    <td className="num text-right text-faint">{i + 1}</td>
-                    <td className="num max-w-40 truncate">{c.name}</td>
-                    <td className="num max-w-52 truncate text-muted" title={c.input.slice(0, 400)}>
-                      {c.input.slice(0, 50).trim().replace(/\n/g, ' ')} <span className="ml-2 font-sans text-faint">({formatBytes(c.input.length)})</span>
+                  <tr key={i}>
+                    <td className="num r muted">{i + 1}</td>
+                    <td className="num">{c.name}</td>
+                    <td className="num muted wide" title={c.input.slice(0, 400)}>
+                      {c.input.slice(0, 50).trim().replace(/\n/g, ' ')} <span className="ml-2">({formatBytes(c.input.length)})</span>
                     </td>
-                    <td className="num max-w-52 truncate text-muted">{c.output === null ? <span className="font-sans text-slow">missing</span> : c.output.slice(0, 50).replace(/\n/g, ' ')}</td>
+                    <td className="num muted">{c.output === null ? <span className="desk-flag font-sans" data-tone="slow">missing</span> : c.output.slice(0, 50).replace(/\n/g, ' ')}</td>
                     <td>
-                      <input type="checkbox" aria-label={`Test ${i + 1} is a sample`} checked={c.isSample} className="accent-you-mark" onChange={(e) => setCases(cases.with(i, { ...c, isSample: e.target.checked }))} />
+                      <input type="checkbox" aria-label={`Test ${i + 1} is a sample`} checked={c.isSample} onChange={(e) => setCases(cases.with(i, { ...c, isSample: e.target.checked }))} />
                     </td>
                   </tr>
                 ))}

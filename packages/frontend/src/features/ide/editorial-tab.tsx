@@ -21,12 +21,12 @@ export function EditorialTab({ problem }: { problem: ProblemDetail }) {
   if (error) return <ErrorState error={error} onRetry={() => void refetch()} />;
   if (!data) {
     return (
-      <div className="flex flex-col gap-3 p-5" role="status" aria-label="Loading the editorial">
+      <div className="flex flex-col gap-3.5 p-6" role="status" aria-label="Loading the editorial">
         {[92, 80, 86, 40, 90, 70].map((w, i) => (
           <div key={i} className={`skeleton h-3 ${i === 3 ? 'mb-3' : ''}`} style={{ width: `${w}%` }} />
         ))}
       </div>
     );
   }
-  return <Markdown className="px-5 pb-10 pt-4">{data.content}</Markdown>;
+  return <Markdown>{data.content}</Markdown>;
 }

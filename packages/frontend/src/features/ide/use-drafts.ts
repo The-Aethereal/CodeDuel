@@ -1,13 +1,17 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { LANGUAGES, type LanguageId } from '@codeduel/shared';
 import { loadDraft, saveDraft } from '@/lib/drafts';
+
+const never = () => () => {};
 
 /** One buffer per language, written to localStorage shortly after you stop typing. */
 export function useDrafts(scope: string, language: LanguageId) {
   const [buffers, setBuffers] = useState<Partial<Record<LanguageId, string>>>({});
   const code = buffers[language] ?? loadDraft(scope, language);
+  // The server cannot see drafts. Claiming "unchanged" there would leave the reset button disabled for good.
+  const hydrated = useSyncExternalStore(never, () => true, () => false);
   const dirty = useRef(new Map<LanguageId, string>());
 
   const flush = useCallback(() => {
@@ -39,5 +43,5 @@ export function useDrafts(scope: string, language: LanguageId) {
     setBuffers((b) => ({ ...b, [lang]: source }));
     dirty.current.set(lang, source);
   }, []);
-  return { code, setCode, restore, reset: () => setCode(LANGUAGES[language].template), isTemplate: code === LANGUAGES[language].template };
+  return { code, setCode, restore, reset: () => setCode(LANGUAGES[language].template), isTemplate: hydrated && code === LANGUAGES[language].template };
 }

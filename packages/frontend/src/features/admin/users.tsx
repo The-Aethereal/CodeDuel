@@ -18,10 +18,26 @@ import { useDebounced } from './use-search';
 
 type Change = { user: AdminUser; kind: 'ban' | 'unban' | 'promote' | 'demote' };
 const COPY = {
-  ban: { title: 'Suspend', body: 'They are signed out everywhere and cannot sign in, submit or duel. You can lift this later.', confirm: 'Suspend' },
-  unban: { title: 'Lift the suspension of', body: 'They can sign in and play again.', confirm: 'Lift suspension' },
-  promote: { title: 'Make an admin of', body: 'They get full access to problems, hidden tests, queues and users.', confirm: 'Make admin' },
-  demote: { title: 'Remove admin rights from', body: 'They keep their account and lose access to this area.', confirm: 'Remove rights' },
+  ban: {
+    title: 'Suspend',
+    body: 'They are signed out everywhere and cannot sign in, submit or duel. You can lift this later.',
+    confirm: 'Suspend',
+  },
+  unban: {
+    title: 'Lift the suspension of',
+    body: 'They can sign in and play again.',
+    confirm: 'Lift suspension',
+  },
+  promote: {
+    title: 'Make an admin of',
+    body: 'They get full access to problems, hidden tests, queues and users.',
+    confirm: 'Make admin',
+  },
+  demote: {
+    title: 'Remove admin rights from',
+    body: 'They keep their account and lose access to this area.',
+    confirm: 'Remove rights',
+  },
 };
 
 export function Users() {
@@ -34,7 +50,14 @@ export function Users() {
   const { data, error, refetch } = useAdminUsers({ search, page, limit: 50 });
   const save = useMutation({
     mutationFn: ({ user, kind }: Change) =>
-      adminApi.updateUser(user.id, kind === 'ban' ? { is_banned: true } : kind === 'unban' ? { is_banned: false } : { role: kind === 'promote' ? 'admin' : 'participant' }),
+      adminApi.updateUser(
+        user.id,
+        kind === 'ban'
+          ? { is_banned: true }
+          : kind === 'unban'
+            ? { is_banned: false }
+            : { role: kind === 'promote' ? 'admin' : 'participant' },
+      ),
     onSuccess: () => {
       setChange(null);
       void qc.invalidateQueries({ queryKey: [...keys.admin, 'users'] });
@@ -46,70 +69,92 @@ export function Users() {
       <PageHeader
         title="Users"
         actions={
-          <Input
-            type="search"
-            aria-label="Search users"
-            placeholder="Username or email"
-            className="w-60"
-            value={text}
-            onChange={(e) => {
-              setText(e.target.value);
-              setPage(1);
-            }}
-          />
+          <div className="desk-toolbar">
+            <Input
+              type="search"
+              aria-label="Search users"
+              placeholder="Username or email"
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                setPage(1);
+              }}
+            />
+          </div>
         }
       />
       {error && !data ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : !data ? (
-        <SkeletonRows className="border-y border-line" />
+        <SkeletonRows />
       ) : data.items.length === 0 ? (
         <EmptyState title="Nobody matches that" />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-sm">
-            <thead className="text-left text-xs text-faint">
-              <tr className="border-y border-line [&>th]:h-8 [&>th]:pr-4 [&>th]:font-normal">
-                <th>User</th>
-                <th>Email</th>
-                <th className="text-right">Rating</th>
-                <th className="text-right">Submissions</th>
-                <th>Joined</th>
-                <th>
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.items.map((u) => (
-                <tr key={u.id} className="border-b border-line [&>td]:h-10 [&>td]:pr-4">
-                  <td>
-                    <UserLink username={u.username} />
-                    {u.role === 'admin' && <span className="ml-2 text-xs text-you">admin</span>}
-                    {u.is_banned && <span className="ml-2 text-xs text-fail">suspended</span>}
-                  </td>
-                  <td className="max-w-60 truncate text-xs text-muted">{u.email}</td>
-                  <td className="num text-right">{formatRating(u.rating)}</td>
-                  <td className="num text-right text-muted">{formatCount(u.submissions)}</td>
-                  <td className="text-xs text-muted">{formatDate(u.created_at)}</td>
-                  <td className="pr-0!">
-                    {u.id !== me?.id && (
-                      <div className="flex justify-end gap-1.5">
-                        <Button size="sm" variant="ghost" onClick={() => setChange({ user: u, kind: u.role === 'admin' ? 'demote' : 'promote' })}>
-                          {u.role === 'admin' ? 'Remove admin' : 'Make admin'}
-                        </Button>
-                        <Button size="sm" variant={u.is_banned ? 'secondary' : 'danger'} onClick={() => setChange({ user: u, kind: u.is_banned ? 'unban' : 'ban' })}>
-                          {u.is_banned ? 'Lift suspension' : 'Suspend'}
-                        </Button>
-                      </div>
-                    )}
-                  </td>
+        <>
+          <div className="desk-scroll">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>User</th>
+                  <th className="wide">Email</th>
+                  <th className="r">Rating</th>
+                  <th className="r mid">Submissions</th>
+                  <th className="mid">Joined</th>
+                  <th>
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {data.items.map((u) => (
+                  <tr key={u.id}>
+                    <td className="desk-who">
+                      <UserLink username={u.username} />
+                      {u.role === 'admin' && <span className="desk-flag ml-2">admin</span>}
+                      {u.is_banned && (
+                        <span className="desk-flag ml-2" data-tone="fail">
+                          suspended
+                        </span>
+                      )}
+                      <span className="desk-sub hidden truncate max-[719px]:block">{u.email}</span>
+                    </td>
+                    <td className="muted wide max-w-60 truncate">{u.email}</td>
+                    <td className="num r strong">{formatRating(u.rating)}</td>
+                    <td className="num r muted mid">{formatCount(u.submissions)}</td>
+                    <td className="muted mid whitespace-nowrap">{formatDate(u.created_at)}</td>
+                    <td>
+                      {u.id !== me?.id && (
+                        <div className="desk-acts">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() =>
+                              setChange({
+                                user: u,
+                                kind: u.role === 'admin' ? 'demote' : 'promote',
+                              })
+                            }
+                          >
+                            {u.role === 'admin' ? 'Remove admin' : 'Make admin'}
+                          </Button>
+                          <Button
+                            size="sm"
+                            onClick={() =>
+                              setChange({ user: u, kind: u.is_banned ? 'unban' : 'ban' })
+                            }
+                          >
+                            {u.is_banned ? 'Lift suspension' : 'Suspend'}
+                          </Button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <Pagination page={page} limit={data.limit} total={data.total} onPage={setPage} />
-        </div>
+        </>
       )}
       <ConfirmDialog
         open={change !== null}

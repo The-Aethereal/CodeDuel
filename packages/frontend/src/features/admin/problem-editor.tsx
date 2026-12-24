@@ -40,7 +40,7 @@ const CHECKERS: Record<CheckerType, string> = {
 export function ProblemEditor({ id }: { id: string }) {
   const { data, error, refetch } = useAdminProblem(id);
   if (error && !data) return <ErrorState error={error} onRetry={() => void refetch()} />;
-  if (!data) return <SkeletonRows className="mt-20 border-y border-line" />;
+  if (!data) return <SkeletonRows />;
   return <Editor problem={data} />;
 }
 
@@ -90,17 +90,17 @@ function Editor({ problem }: { problem: AdminProblem }) {
   });
 
   return (
-    <div className="pb-10">
-      <div className="sticky top-[44px] z-20 -mx-4 bg-bg px-4 pt-5 sm:-mx-6 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="truncate text-xl font-semibold tracking-tight">{draft.title || 'Untitled'}</h1>
-            <p className="text-xs text-muted">
+    <>
+      <div className="editor-head" data-dirty={dirty || undefined}>
+        <div className="editor-line">
+          <div className="editor-title">
+            <h1 className="h1">{draft.title || 'Untitled'}</h1>
+            <p className="desk-sub">
               {saved.is_published ? 'Published' : 'Draft'}, {plural(problem.test_case_count, 'test')}
-              {dirty && <span className="text-slow">, unsaved changes</span>}
+              {dirty && <span className="text-slow font-semibold">, unsaved changes</span>}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="editor-actions">
             {saved.is_published && (
               <ButtonLink variant="ghost" href={`/problems/${saved.slug}`}>
                 View
@@ -118,13 +118,12 @@ function Editor({ problem }: { problem: AdminProblem }) {
           </div>
         </div>
         <InlineError error={save.error} className="mt-2" />
-        {!parsed.success && <p className="mt-2 text-xs text-fail">{`${String(parsed.error.issues[0]?.path[0] ?? '').replace(/_/g, ' ')}: ${parsed.error.issues[0]?.message}`}</p>}
+        {!parsed.success && <p className="error">{`${String(parsed.error.issues[0]?.path[0] ?? '').replace(/_/g, ' ')}: ${parsed.error.issues[0]?.message}`}</p>}
         <TabList
           label="Problem sections"
           idBase={base}
           value={tab}
           onChange={setTab}
-          className="mt-2 border-b border-line"
           tabs={[
             { id: 'statement', label: 'Statement' },
             { id: 'tests', label: 'Tests' },
@@ -134,12 +133,12 @@ function Editor({ problem }: { problem: AdminProblem }) {
           ]}
         />
       </div>
-      <TabPanel idBase={base} id={tab} className="pt-5">
+      <TabPanel idBase={base} id={tab} className="editor-panel">
         {tab === 'statement' && (
           <>
             <StatementTab problem={problem} draft={draft} set={set} issue={issue} />
-            <div className="mt-12 flex items-center justify-between gap-4 border-t border-line pt-4">
-              <p className="text-sm text-muted">Deleting a problem also deletes its tests and every submission to it.</p>
+            <div className="editor-danger">
+              <p>Deleting a problem also deletes its tests and every submission to it.</p>
               <Button variant="danger" onClick={() => setDialog('delete')}>
                 Delete problem
               </Button>
@@ -148,7 +147,7 @@ function Editor({ problem }: { problem: AdminProblem }) {
         )}
         {tab === 'tests' && <TestsTab problem={problem} draft={draft} />}
         {tab === 'checker' && (
-          <div className="flex max-w-4xl flex-col gap-5">
+          <div className="desk-form max-w-4xl">
             <Field label="How an answer is judged" className="max-w-md">
               {(a) => (
                 <Select {...a} value={draft.checker_type} onChange={(e) => set({ checker_type: e.target.value as CheckerType, ...(e.target.value === 'custom' && !draft.checker_language ? { checker_language: 'python' } : {}) })}>
@@ -178,19 +177,19 @@ function Editor({ problem }: { problem: AdminProblem }) {
         )}
         {tab === 'reference' && <ReferenceTab problem={problem} draft={draft} set={set} />}
         {tab === 'editorial' && (
-          <div className="grid gap-6 lg:grid-cols-2">
-            <div className="h-[60dvh] overflow-hidden rounded-md border border-line">
+          <div className="editor-split">
+            <div className="desk-code h-[60dvh]!">
               <CodeEditor className="h-full" compact label="Editorial source" language="markdown" value={draft.editorial ?? ''} onChange={(editorial) => set({ editorial: editorial || null })} />
             </div>
-            <div className="max-h-[60dvh] relative overflow-y-auto">
-              {draft.editorial ? <Markdown>{draft.editorial}</Markdown> : <p className="text-sm text-muted">The preview appears here as you write. Players confirm before they see an editorial, and it stays locked during a duel on this problem.</p>}
+            <div className="relative max-h-[60dvh] overflow-y-auto">
+              {draft.editorial ? <Markdown>{draft.editorial}</Markdown> : <p className="muted">The preview appears here as you write. Players confirm before they see an editorial, and it stays locked during a duel on this problem.</p>}
             </div>
           </div>
         )}
       </TabPanel>
       <ConfirmDialog open={dialog === 'delete'} onClose={() => setDialog(null)} onConfirm={() => remove.mutate()} pending={remove.isPending} danger title={`Delete ${problem.title}?`} body={`This removes ${plural(problem.test_case_count, 'test')} and ${plural(problem.submissions, 'submission')}. It cannot be undone. Unpublishing hides the problem and keeps everything.`} confirm="Delete for good" />
       <ConfirmDialog open={dialog === 'rejudge'} onClose={() => setDialog(null)} onConfirm={() => rejudge.mutate()} pending={rejudge.isPending} title="Rejudge every practice submission?" body="Verdicts and solve counts may change. Submissions made during duels keep their verdicts, because those results are already rated." confirm="Rejudge" />
-    </div>
+    </>
   );
 }
 
@@ -215,15 +214,15 @@ function StatementTab({ problem, draft, set, issue }: { problem: AdminProblem; d
     samples: (tests.data ?? []).filter((t) => t.is_sample).map((t) => ({ id: t.id, input: t.input_data, output: t.expected_output, explanation: t.explanation })),
     has_editorial: !!draft.editorial,
   };
-  const area = 'font-mono text-xs leading-5';
+  const area = 'mono-area';
   return (
-    <div className="grid items-start gap-x-10 gap-y-8 lg:grid-cols-2">
-      <div className="flex min-w-0 flex-col gap-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+    <div className="editor-split">
+      <div className="desk-form min-w-0">
+        <div className="desk-half">
           <Field label="Title" error={issue('title')}>{(a) => <Input {...a} value={draft.title} onChange={(e) => set({ title: e.target.value })} />}</Field>
           <Field label="Address" error={issue('slug')}>{(a) => <Input {...a} className="num" value={draft.slug} onChange={(e) => set({ slug: e.target.value })} />}</Field>
         </div>
-        <div className="flex flex-wrap gap-4">
+        <div className="desk-row">
           <Segmented
             label="Difficulty"
             value={draft.difficulty}
@@ -241,29 +240,29 @@ function StatementTab({ problem, draft, set, issue }: { problem: AdminProblem; d
         <Field label="Input format">{(a) => <Textarea {...a} rows={3} className={area} value={draft.input_format ?? ''} onChange={(e) => set({ input_format: e.target.value || null })} />}</Field>
         <Field label="Output format">{(a) => <Textarea {...a} rows={3} className={area} value={draft.output_format ?? ''} onChange={(e) => set({ output_format: e.target.value || null })} />}</Field>
         <Field label="Constraints">{(a) => <Textarea {...a} rows={3} className={area} value={draft.constraints ?? ''} onChange={(e) => set({ constraints: e.target.value || null })} />}</Field>
-        <fieldset>
-          <legend className="mb-1.5 text-xs font-medium text-muted">Tags</legend>
-          <div className="flex flex-wrap gap-1.5">
+        <fieldset className="field">
+          <legend className="label">Tags</legend>
+          <div className="desk-tags">
             {tags.data?.map((t) => {
               const on = draft.tag_ids.includes(t.id);
               return (
-                <button key={t.id} type="button" aria-pressed={on} onClick={() => set({ tag_ids: on ? draft.tag_ids.filter((x) => x !== t.id) : [...draft.tag_ids, t.id] })} className={`h-6 rounded-md border px-2 text-xs ${on ? 'border-you-mark bg-you-wash text-you' : 'border-line-strong text-muted hover:text-fg'}`}>
+                <button key={t.id} type="button" aria-pressed={on} onClick={() => set({ tag_ids: on ? draft.tag_ids.filter((x) => x !== t.id) : [...draft.tag_ids, t.id] })} className="desk-tag">
                   {t.name}
                 </button>
               );
             })}
           </div>
-          <div className="mt-2 flex max-w-xs gap-2">
-            <Input aria-label="New tag" placeholder="New tag" className="h-7 text-xs" value={newTag} onChange={(e) => setNewTag(e.target.value)} />
-            <Button size="sm" disabled={newTag.trim().length < 2} pending={addTag.isPending} onClick={() => addTag.mutate()}>
+          <div className="mt-3 flex max-w-xs gap-2">
+            <Input aria-label="New tag" placeholder="New tag" value={newTag} onChange={(e) => setNewTag(e.target.value)} />
+            <Button disabled={newTag.trim().length < 2} pending={addTag.isPending} onClick={() => addTag.mutate()}>
               Add
             </Button>
           </div>
         </fieldset>
         <Switch label="Published" hint="Listed for everyone and used in duels. Needs at least one test." checked={draft.is_published} onChange={(is_published) => set({ is_published })} />
       </div>
-      <div className="@container min-w-0 rounded-md border border-line lg:sticky lg:top-44 lg:max-h-[calc(100dvh-200px)] lg:overflow-y-auto">
-        <p className="border-b border-line bg-panel px-4 py-1.5 text-xs text-faint">Preview</p>
+      <div className="@container editor-preview">
+        <p className="label">Preview</p>
         <Statement problem={preview} showStats={false} headingLevel="h2" />
       </div>
     </div>

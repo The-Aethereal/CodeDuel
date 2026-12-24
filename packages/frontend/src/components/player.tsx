@@ -8,7 +8,7 @@ export function TierMark({ rating, className }: { rating: number; className?: st
   const index = TIERS.findIndex((t) => t.id === tierFor(rating).id);
   const master = index >= 4;
   return (
-    <svg viewBox="0 0 12 12" aria-hidden className={cn('size-3 shrink-0', className)} fill="none" stroke="currentColor" strokeWidth="1.3">
+    <svg viewBox="0 0 12 12" aria-hidden className={cn('tier', className)}>
       {index === 0 && <circle cx="6" cy="6" r="2.4" />}
       {!master && index >= 1 && <path d="m2 5.2 4-3 4 3" />}
       {!master && index >= 2 && <path d="m2 8 4-3 4 3" />}
@@ -19,13 +19,13 @@ export function TierMark({ rating, className }: { rating: number; className?: st
   );
 }
 
-export function Rating({ rating, rd, showTier = false, className }: { rating: number; rd?: number; showTier?: boolean; className?: string }) {
+export function Rating({ rating, rd, showTier = false, className }: { rating: number; rd?: number | undefined; showTier?: boolean; className?: string }) {
   const tier = tierFor(rating);
   const provisional = rd !== undefined && rd > PROVISIONAL_RD;
   return (
-    <span className={cn('inline-flex items-center gap-1 text-muted', className)} title={provisional ? `${tier.name}, provisional rating` : tier.name}>
+    <span className={cn('rating', className)} title={provisional ? `${tier.name}, provisional rating` : tier.name}>
       <TierMark rating={rating} />
-      {showTier && <span className="text-xs">{tier.name}</span>}
+      {showTier && <span>{tier.name}</span>}
       <span className="num">
         {formatRating(rating)}
         {provisional && <span aria-label="provisional">?</span>}
@@ -35,7 +35,7 @@ export function Rating({ rating, rd, showTier = false, className }: { rating: nu
 }
 
 export const UserLink = ({ username, className }: { username: string; className?: string }) => (
-  <Link href={`/u/${encodeURIComponent(username)}`} className={cn('truncate font-medium hover:underline', className)}>
+  <Link href={`/u/${encodeURIComponent(username)}`} className={cn('name name-link', className)}>
     {username}
   </Link>
 );

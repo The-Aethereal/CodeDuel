@@ -4,6 +4,20 @@ Versions follow [Semantic Versioning](https://semver.org).
 
 ## Unreleased
 
+A new interface for the whole site, in six themes.
+
+- Choose between Apparatus, Enamel, Treatise, Overprint, Grandstand and Undertone, or match your system. Press
+  `t` anywhere. A saved dark or light setting becomes Apparatus or Enamel
+- The duel clock and both scores lead the duel room, with the strip edge to edge below them
+- One timeline on the recap page is both the chart and the replay control
+- The arena shows the rating range you would be matched in before you queue
+- On phones, a bar at the bottom for the main sections, and Run and Submit within reach of the thumb
+- Fixed: "Reset to the template" could stay disabled after a reload, and clearing the problem filters could
+  bring an old search back
+- Bug Sprint is played on the duel’s own scoreboard, and the bugs you miss count for the other side
+
+Also new:
+
 - Play Bug Sprint solo or challenge a friend on the same five snippets without an account.
 - Share a replay at a specific millisecond, tap the timeline or jump to a verdict from the event list.
 - Preserve both players’ opening and closing frames while limiting replay source data to 8 MiB.

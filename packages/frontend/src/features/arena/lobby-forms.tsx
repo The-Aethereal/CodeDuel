@@ -24,7 +24,7 @@ export function JoinForm() {
     >
       <Field label="Room code or invite link" error={error}>
         {(a) => (
-          <div className="flex gap-2">
+          <div className="join">
             <Input
               {...a}
               value={value}
@@ -36,7 +36,7 @@ export function JoinForm() {
               autoComplete="off"
               autoCapitalize="characters"
               spellCheck={false}
-              className="num uppercase placeholder:normal-case"
+              className="num"
             />
             <Button type="submit" disabled={value.trim() === ''}>
               Open
@@ -53,37 +53,50 @@ const DURATIONS = ['15', '30', '45', '60'] as const;
 export function CreateForm({ disabled }: { disabled: boolean }) {
   const router = useRouter();
   const create = useCreateDuel();
-  const [form, setForm] = useState<Required<CreateDuelInput>>({ difficulty: 'medium', duration_mins: 30, rated: false, allow_spectators: true });
+  const [form, setForm] = useState<Required<CreateDuelInput>>({
+    difficulty: 'medium',
+    duration_mins: 30,
+    rated: false,
+    allow_spectators: true,
+  });
   const set = (patch: Partial<CreateDuelInput>) => setForm((f) => ({ ...f, ...patch }));
   return (
     <form
-      className="flex flex-col gap-4"
+      className="lobby"
       onSubmit={(e) => {
         e.preventDefault();
         create.mutate(form, { onSuccess: (v) => router.push(`/duels/${v.code}`) });
       }}
     >
-      <div className="flex flex-wrap gap-x-5 gap-y-3">
-        <Segmented
-          label="Difficulty"
-          value={form.difficulty}
-          onChange={(difficulty) => set({ difficulty })}
-          options={[
-            { value: 'easy', label: 'Easy' },
-            { value: 'medium', label: 'Medium' },
-            { value: 'hard', label: 'Hard' },
-          ]}
-        />
-        <Segmented
-          label="Minutes"
-          value={String(form.duration_mins) as (typeof DURATIONS)[number]}
-          onChange={(v) => set({ duration_mins: Number(v) })}
-          options={DURATIONS.map((d) => ({ value: d, label: d }))}
-        />
-      </div>
-      <Switch label="Rated" hint="Counts for the ladder, up to three times a day against the same person." checked={form.rated} onChange={(rated) => set({ rated })} />
-      <Switch label="Let others watch" hint="Spectators see progress, never code." checked={form.allow_spectators} onChange={(allow_spectators) => set({ allow_spectators })} />
-      <Button type="submit" className="self-start" pending={create.isPending} disabled={disabled}>
+      <Segmented
+        label="Difficulty"
+        value={form.difficulty}
+        onChange={(difficulty) => set({ difficulty })}
+        options={[
+          { value: 'easy', label: 'Easy' },
+          { value: 'medium', label: 'Medium' },
+          { value: 'hard', label: 'Hard' },
+        ]}
+      />
+      <Segmented
+        label="Minutes"
+        value={String(form.duration_mins) as (typeof DURATIONS)[number]}
+        onChange={(v) => set({ duration_mins: Number(v) })}
+        options={DURATIONS.map((d) => ({ value: d, label: d }))}
+      />
+      <Switch
+        label="Rated"
+        hint="Counts for the ladder, up to three times a day against the same person."
+        checked={form.rated}
+        onChange={(rated) => set({ rated })}
+      />
+      <Switch
+        label="Let others watch"
+        hint="Spectators see progress, never code."
+        checked={form.allow_spectators}
+        onChange={(allow_spectators) => set({ allow_spectators })}
+      />
+      <Button type="submit" pending={create.isPending} disabled={disabled}>
         Open a lobby
       </Button>
       <InlineError error={create.error} />

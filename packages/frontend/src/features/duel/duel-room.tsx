@@ -13,19 +13,18 @@ import { Workspace } from '../ide/workspace';
 import { Countdown } from './countdown';
 import { DuelHeader } from './duel-header';
 import { Lobby } from './lobby';
-import { ResultSummary } from './result';
+import { OutcomeStrip, ResultSummary } from './result';
 import { Spectate } from './spectate';
 import { useDuel } from './use-duel';
 import { useTelemetry } from './use-telemetry';
 
 function RoomSkeleton() {
   return (
-    <div className="page max-w-3xl! pt-8" role="status" aria-label="Loading the duel">
-      <Skeleton className="h-4 w-20" />
-      <Skeleton className="mt-2 h-10 w-52" />
-      <Skeleton className="mt-6 h-px w-full" />
-      <Skeleton className="mt-6 h-6 w-64" />
-      <Skeleton className="mt-6 h-6 w-56" />
+    <div className="page room" role="status" aria-label="Loading the duel">
+      <Skeleton className="h-5 w-24" />
+      <Skeleton className="mt-4 h-24 w-full max-w-xl" />
+      <Skeleton className="mt-14 h-28 w-full" />
+      <Skeleton className="mt-8 h-6 w-64" />
     </div>
   );
 }
@@ -57,7 +56,7 @@ export function DuelRoom({ code }: { code: string }) {
     const missing = duel.error instanceof ApiError && (duel.error.status === 404 || duel.error.status === 400);
     const forbidden = duel.error instanceof ApiError && duel.error.status === 403;
     return (
-      <div className="page pt-6">
+      <div className="page">
         {missing || forbidden ? (
           <EmptyState
             title={missing ? `There is no duel with the code ${code}` : 'This duel is private'}
@@ -80,7 +79,7 @@ export function DuelRoom({ code }: { code: string }) {
       return <Countdown view={view} meId={userId} onDue={poll} />;
     case 'cancelled':
       return (
-        <div className="page pt-6">
+        <div className="page">
           <EmptyState title="This lobby was closed" action={<ButtonLink href="/duels">Go to the arena</ButtonLink>}>
             Everyone left, or it was idle for two hours.
           </EmptyState>
@@ -92,7 +91,7 @@ export function DuelRoom({ code }: { code: string }) {
   }
 
   if (isPlayer && sawLive) {
-    const header = <DuelHeader view={view} meId={userId} connection={duel.connection} onView={apply} />;
+    const header = <DuelHeader view={view} meId={userId} connection={duel.connection} onView={apply} outcome={view.phase === 'finished' && dismissed && <OutcomeStrip view={view} meId={userId} onView={apply} />} />;
     return (
       <>
         {overdue && <Poll every={2_000} run={poll} />}
@@ -121,8 +120,8 @@ export function DuelRoom({ code }: { code: string }) {
   }
   if (view.phase === 'finished') {
     return (
-      <div className="page max-w-xl! pt-10">
-        <h1 className="mb-4 text-xs text-muted">
+      <div className="page verdict-page">
+        <h1 className="label">
           Duel {view.code}
           {view.problem && `, ${view.problem.title}`}
         </h1>

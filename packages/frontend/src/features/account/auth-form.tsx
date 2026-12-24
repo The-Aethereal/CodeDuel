@@ -12,6 +12,7 @@ import { ApiError } from '@/lib/api';
 import { safeNext } from '@/lib/format';
 import { useAuthMutation } from '@/lib/queries';
 import { useSession } from '@/lib/use-session';
+import { useAuthProgress } from './auth-scene';
 
 type Values = Record<string, string>;
 const FIELDS = {
@@ -39,6 +40,7 @@ export function AuthForm({ kind }: { kind: 'login' | 'signup' }) {
   const parsed = kind === 'login' ? loginSchema.safeParse(all) : signupSchema.safeParse(all);
   const local = new Map(parsed.success ? [] : parsed.error.issues.map((i) => [String(i.path[0]), i.message]));
   const remote = auth.error instanceof ApiError ? new Map(auth.error.details.map((d) => [d.path, d.message])) : new Map<string, string>();
+  useAuthProgress(auth.isError ? 0 : fields.filter((f) => all[f.name] && !local.has(f.name)).length / fields.length);
   const errorFor = (name: string) => (touched[name] ? local.get(name) : undefined) ?? remote.get(name);
 
   useEffect(() => {
@@ -50,7 +52,7 @@ export function AuthForm({ kind }: { kind: 'login' | 'signup' }) {
   return (
     <form
       noValidate
-      className="flex flex-col gap-4"
+      className="auth-fields"
       onSubmit={(e) => {
         e.preventDefault();
         setTouched(Object.fromEntries(fields.map((f) => [f.name, true])));
@@ -76,11 +78,11 @@ export function AuthForm({ kind }: { kind: 'login' | 'signup' }) {
                   if (auth.isError) auth.reset();
                 }}
                 onBlur={() => values[f.name] && setTouched((t) => ({ ...t, [f.name]: true }))}
-                className="h-9"
+                className={f.name === 'password' ? 'pr-11' : undefined}
               />
               {f.name === 'password' && (
-                <IconButton size="sm" label={reveal ? 'Hide the password' : 'Show the password'} onClick={() => setReveal(!reveal)} className="absolute right-1.5 top-1.5">
-                  {reveal ? <EyeSlash size={15} /> : <Eye size={15} />}
+                <IconButton size="sm" label={reveal ? 'Hide the password' : 'Show the password'} onClick={() => setReveal(!reveal)} className="auth-reveal">
+                  {reveal ? <EyeSlash size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
                 </IconButton>
               )}
             </div>
@@ -91,9 +93,9 @@ export function AuthForm({ kind }: { kind: 'login' | 'signup' }) {
       <Button type="submit" variant="primary" size="lg" pending={auth.isPending || status === 'authenticated'}>
         {kind === 'login' ? 'Sign in' : 'Create account'}
       </Button>
-      <p className="text-sm text-muted">
+      <p className="auth-other">
         {kind === 'login' ? 'New here?' : 'Already have an account?'}{' '}
-        <Link className="text-you underline underline-offset-2" href={`/${other}${next ? `?next=${encodeURIComponent(next)}` : ''}`}>
+        <Link href={`/${other}${next ? `?next=${encodeURIComponent(next)}` : ''}`}>
           {kind === 'login' ? 'Create an account' : 'Sign in'}
         </Link>
       </p>

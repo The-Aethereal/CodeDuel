@@ -1,0 +1,54 @@
+/* ── Sign in, create account, return from a provider ── */
+.auth { display: grid; grid-template-columns: minmax(0, 400px) minmax(0, 1fr); gap: 40px clamp(48px, 8vw, 140px); align-items: center; min-height: min(620px, calc(100dvh - 260px)); }
+.auth-form { display: grid; gap: 22px; align-content: center; }
+.auth .auth-title { font-size: clamp(34px, 3.6vw, 50px); line-height: 1.02; }
+.auth-lede { margin-top: 10px; color: var(--muted); }
+.auth-fields { display: grid; gap: 18px; }
+.auth-fields .input { height: 46px; font-size: 16px; }
+.auth-fields > .btn { margin-top: 4px; }
+.auth-form .btn[data-size='lg'] { display: block; width: 100%; }
+.auth-reveal { position: absolute; right: 8px; top: 8px; }
+.auth-other { font-size: 14px; color: var(--muted); }
+.auth-other a { color: var(--you-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.auth-alert { padding: 12px 14px; background: var(--fail-wash); border-left: 4px solid var(--fail); border-radius: var(--r1); font-size: 14px; }
+.auth-providers { display: grid; gap: 22px; }
+.auth-or { display: flex; align-items: center; gap: 14px; font-size: 14px; color: var(--muted); }
+.auth-or::before, .auth-or::after { content: ''; flex: 1; height: 1px; background: var(--line-strong); }
+
+.auth-scene { --pad: 0px; min-width: 0; }
+/* Short enough that the hilts stand inside the picture while both are on guard. */
+.auth .auth-scene .lane { --sword-h: clamp(30px, 3.9vw, 62px); height: calc(var(--sword-h) * 1.6); margin-top: 0; }
+.auth .auth-scene .engagement { padding-top: 0; }
+.auth-scene .display-2 { font-size: clamp(34px, 5.4vw, 84px); max-width: 8ch; }
+.auth-scene .engagement { margin-top: clamp(16px, 3vw, 44px); }
+
+/* ── Settings ── */
+.settings { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 0 clamp(32px, 5vw, 88px); align-items: start; }
+.settings-nav { position: sticky; top: calc(var(--top) + 24px); display: grid; }
+.settings-nav a { display: flex; align-items: center; min-height: 36px; color: var(--muted); font-weight: 500; transition: color var(--dur); }
+.settings-nav a:hover { color: var(--fg); text-decoration: underline; text-underline-offset: 4px; }
+.settings-main { display: grid; gap: 56px; min-width: 0; }
+.settings-section { scroll-margin-top: calc(var(--top) + 24px); min-width: 0; }
+.settings-section > .h2 { font-size: 24px; margin-bottom: 0; scroll-margin-top: calc(var(--top) + 24px); }
+.settings-note { margin-top: 4px; color: var(--muted); }
+.settings-body { margin-top: 20px; max-width: 560px; }
+.settings-section[data-wide] .settings-body { max-width: none; }
+.settings-section + .settings-section { padding-top: 32px; border-top: var(--bw) solid var(--line); }
+.settings-form { display: grid; gap: 14px; justify-items: start; }
+.settings-facts { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px 16px; }
+.settings-facts dt { color: var(--muted); }
+.settings-facts dd { font-weight: 500; overflow-wrap: anywhere; }
+.methods li { display: flex; align-items: center; gap: 14px; min-height: 60px; padding-block: 9px; border-top: 1px solid var(--line-strong); }
+.methods li:last-child { border-bottom: 1px solid var(--line-strong); }
+
+@media (width < 1000px) {
+  .settings { grid-template-columns: minmax(0, 1fr); }
+  .settings-nav { display: none; }
+}
+@media (width < 860px) {
+  .auth { grid-template-columns: minmax(0, 1fr); gap: 26px; min-height: 0; }
+  .auth-form { width: 100%; max-width: 440px; margin-inline: auto; }
+  .auth-scene { order: -1; }
+  .auth-scene .display-2 { display: none; }
+  .auth-scene .engagement { margin-top: 0; }
+}

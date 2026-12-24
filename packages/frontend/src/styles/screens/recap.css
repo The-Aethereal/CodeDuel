@@ -1,0 +1,110 @@
+.recap-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 20px 32px; }
+.recap-head p { margin-top: 12px; font-size: 18px; color: var(--muted); }
+.recap-facts { align-items: center; margin-top: 18px; padding-top: 14px; border-top: var(--bw) solid var(--line); }
+.recap-facts a { font-weight: 600; color: var(--fg); text-decoration: underline; text-decoration-color: var(--control); text-underline-offset: 3px; }
+.replay { margin-top: 28px; }
+.replay-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-bottom: 14px; }
+.replay-time { white-space: nowrap; font-size: 15px; color: var(--muted); }
+.replay-score { white-space: nowrap; margin-left: auto; font-size: 34px; line-height: 1; font-family: var(--font-score, var(--font-data)); font-weight: var(--score-weight, 500); }
+.recap-grid { margin-top: 44px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 40px clamp(28px, 4vw, 64px); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 14px; margin-bottom: 10px; }
+.legend [data-side]::before { content: ''; display: inline-block; width: 18px; height: 3px; margin-right: 8px; vertical-align: 4px; background: var(--you); }
+.legend [data-side='opp']::before { background: repeating-linear-gradient(90deg, var(--opp) 0 5px, transparent 5px 8px); }
+.timeline { user-select: none; }
+.timeline[data-live] { cursor: ew-resize; touch-action: pan-y; }
+.timeline svg { overflow: visible; }
+.ch-grid { stroke: var(--line-strong); stroke-width: 1; }
+.ch-text { font: 500 12px var(--font-data); fill: var(--muted); }
+.ch-line { fill: none; stroke-width: 2.5; }
+.ch-you { stroke: var(--you); }
+.ch-opp { stroke: var(--opp); stroke-dasharray: 6 4; }
+.ch-area { fill: var(--you-wash); }
+.ch-key-you { fill: var(--you); }
+.ch-key-opp { fill: var(--opp); }
+.ch-mark { fill: var(--control); opacity: 0.4; transition: opacity 120ms; }
+.ch-mark[data-past] { opacity: 1; }
+.ch-mark[data-tone='pass'] { fill: var(--pass); }
+.ch-mark[data-tone='fail'] { fill: var(--fail); }
+.ch-mark[data-tone='slow'] { fill: var(--slow); }
+.ch-head path { stroke: var(--fg); stroke-width: 1.5; }
+.ch-head { pointer-events: none; }
+.ch-cursor { stroke: var(--control); stroke-dasharray: 2 3; }
+.ch-offline { stroke: var(--control); stroke-width: 6; stroke-dasharray: 2 2; }
+.ch-head .ch-handle { fill: var(--fg); }
+.compare td, .compare th { padding-inline: 0 12px; }
+.compare .num { font-size: 14px; }
+.compare .verdict { font-family: var(--font-ui); }
+.compare th.you, .compare th.opp { color: var(--you-ink); text-transform: none; letter-spacing: 0; font: 600 14px var(--font-ui); }
+.compare th.opp { color: var(--opp-ink); }
+.solutions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sol-gap, 1px); background: var(--sol-bg, var(--line)); border: var(--sol-border, var(--bw) solid var(--line)); border-radius: var(--r3); overflow: hidden; }
+.solutions .pane { height: clamp(320px, 52dvh, 600px); }
+.solutions .pane-bar { padding-inline: 14px; gap: 10px; }
+.solutions [data-side='you'] .name { color: var(--you-ink); }
+.solutions [data-side='opp'] .name { color: var(--opp-ink); }
+
+/* Names break between words, never inside one, and long ones set the whole line smaller. */
+.recap-head > div:first-child { min-width: 0; max-width: 100%; }
+.recap-head .display-2 > span { display: inline-block; max-width: 100%; }
+.recap-head .display-2[data-long] { font-size: clamp(26px, 3.9vw, 56px); }
+.recap .table { width: 100%; }
+.compare { table-layout: fixed; }
+.compare-word { font-family: var(--font-ui); font-size: 14px; font-stretch: 100%; }
+.recap-facts a, .compare-name .name { padding-block: 4px; }
+.compare-name .name { white-space: normal; overflow-wrap: anywhere; line-height: 1.2; }
+.compare th:first-child { width: 112px; }
+.compare-name { display: flex; align-items: center; gap: 7px; }
+.compare-won { display: block; font: 400 13px / 1.3 var(--font-ui); color: var(--muted); }
+
+/* ── The deck stays in view, so the score and the strip can be read while the editors below type ── */
+/* A little wider than the content, so a focus ring on the chart slides under it whole. */
+.replay-deck { margin-inline: -6px; padding: 12px 6px; background: var(--bg); }
+.replay-keys { display: flex; align-items: center; gap: 6px; }
+.replay-toggle { min-width: 104px; }
+.replay-toggle .btn-face { width: 100%; }
+.replay-time { min-width: 15ch; }
+.replay-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.replay-score .digits { font-family: inherit; }
+.code-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; margin-top: 52px; margin-bottom: 14px; }
+.code-head .h2 { margin: 0; font-variant-numeric: tabular-nums; }
+.pane-note { color: var(--muted); }
+.code-tabs { height: 42px; border-bottom: var(--bw) solid var(--line); }
+.recap-missing .h3 { font: var(--h-weight) clamp(24px, 3vw, 34px) / 1.15 var(--font-display); letter-spacing: var(--h-track); }
+.code-locked { border-block: var(--bw) solid var(--line); }
+@media (height >= 640px) {
+  .replay-deck[data-live] { position: sticky; top: var(--top); z-index: 5; }
+}
+
+@media (width < 860px) {
+  .solutions { grid-template-columns: minmax(0, 1fr); }
+}
+@media (width < 1000px) {
+  .recap-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (width < 720px) {
+  .recap-head .actions { width: 100%; }
+  .recap-head .actions .btn { flex: 1; }
+  .recap-head .actions .btn-face { width: 100%; }
+  .replay { margin-top: 18px; }
+  .replay-bar { gap: 8px 12px; margin-bottom: 10px; }
+  .replay-toggle { min-width: 96px; }
+  .replay-time { min-width: 0; font-size: 13px; }
+  /* Two fixed rows, so nothing moves while the numbers change: keys and score, then time and speed. */
+  .replay-deck[data-live] .replay-bar { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .replay-deck[data-live] :is(.replay-keys, .replay-score) { grid-area: 1 / 1 / 2 / -1; }
+  .replay-deck[data-live] .replay-keys { justify-self: start; }
+  .replay-deck[data-live] .replay-score { justify-self: end; }
+  .replay-deck[data-live] .replay-time { min-width: 13ch; }
+  .replay-speed .seg { display: grid; height: 34px; }
+  .replay-score { font-size: 26px; }
+  .code-head .seg { width: 100%; }
+  .code-head .field { width: 100%; }
+}
+
+/* In Enamel the chart is a lit window, so its reading glass is dark as well. */
+[data-theme='enamel'] .timeline .chart-tip { background: #1c2426; }
+.compare td:first-child { white-space: nowrap; padding-right: 14px; }
+
+.replay { scroll-margin-top: calc(var(--top) + 12px); }
+.timeline-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.timeline-head .h2 { margin: 0; }
+.jump { min-height: 24px; color: var(--you-ink); text-decoration: underline; text-underline-offset: 3px; }

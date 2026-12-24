@@ -1,0 +1,256 @@
+[data-theme='overprint'] {
+  --scheme: light;
+  --bg: #f7f5ef;
+  --panel: #eef0f8;
+  --raised: #ffffff;
+  --well: #ebe8de;
+  --hover: #e2e6f9;
+  --line: #c9cbe0;
+  --line-strong: #8f97cf;
+  --control: #5b66b5;
+  --fg: #141a4d;
+  --muted: #474e86;
+  --faint: #5a618f;
+  --you: #ff5440;
+  --you-ink: #c22413;
+  --you-wash: #ffdcd4;
+  --on-you: #141a4d;
+  --opp: #2f49e0;
+  --opp-ink: #2338bd;
+  --pass: #00694a;
+  --pass-wash: #d6ece2;
+  --fail: #a80f3c;
+  --on-fail: #ffffff;
+  --slow: #7d5300;
+  --cell: #e2e0d8;
+  --focus: #ff5440;
+  --font-display: 'Bricolage Grotesque', sans-serif;
+  --font-ui: 'Schibsted Grotesk', sans-serif;
+  --font-label: var(--font-ui);
+  --font-data: 'Spline Sans Mono', monospace;
+  --font-code: 'Spline Sans Mono', monospace;
+  --c-com: #5a618f;
+  --c-key: #c22413;
+  --c-type: #2338bd;
+  --c-str: #00694a;
+  --c-num: #7d5300;
+  --c-fn: #141a4d;
+}
+
+/*
+ * Two inks on pale stock. Coral is you, blue is the opponent. Where both have passed a test the inks
+ * print over each other and make the third colour. Text is a dark mix of the blue.
+ */
+[data-theme='overprint'] {
+  --opp-wash: #dfe3fa;
+  --r1: 2px;
+  --r2: 3px;
+  --bw: 0px;
+  --tally: clamp(64px, 7.6vw, 124px);
+  --top: 56px;
+  --bar: 44px;
+  --cell-gap: 3px;
+  --display-size: clamp(56px, 8.7vw, 148px);
+  --display-weight: 800;
+  --display-track: -0.022em;
+  --display-lead: 0.85;
+  --h-weight: 800;
+  --h-track: -0.012em;
+  --font-score: 'Bricolage Grotesque', sans-serif;
+  --score-weight: 800;
+  --label-weight: 600;
+  --code-bg: #fffefb;
+  --bench-bg: var(--bg);
+  --pane-gap: 0px;
+  --seg-on: var(--fg);
+  --sword-h: clamp(54px, 7vw, 108px);
+  --focus: #2338bd;
+  --caret: #2f49e0;
+  --halftone: radial-gradient(circle, var(--you) 2.6px, transparent 2.9px) 0 0 / 9px 9px, radial-gradient(circle, var(--you) 2.6px, transparent 2.9px) 4.5px 4.5px / 9px 9px;
+  --dots-blue: radial-gradient(circle, var(--opp) 1.5px, transparent 1.8px) 0 0 / 5px 5px;
+  --dots-coral: radial-gradient(circle, var(--you) 1.5px, transparent 1.8px) 0 0 / 5px 5px;
+}
+[data-theme='overprint'] :is(.display, .display-2, .h1, .h2, .mode-name, .result-title, .outcome-title, .tally-num, .score, .clock, .queue-clock, .replay-score, .logo) { font-stretch: 75%; }
+[data-theme='overprint'] .h1 { font-size: 34px; line-height: 1; }
+[data-theme='overprint'] .page-head .h1 { font-size: clamp(64px, 8.4vw, 128px); line-height: 0.8; letter-spacing: -0.022em; }
+[data-theme='overprint'] .display-2 { font-size: clamp(46px, 7.2vw, 108px); line-height: 0.88; }
+[data-theme='overprint'] .h2 { font-size: 28px; line-height: 1; }
+[data-theme='overprint'] .logo { font-size: 21px; font-weight: 800; }
+[data-theme='overprint'] .logo svg { stroke-width: 3; }
+[data-theme='overprint'] .logo svg path { mix-blend-mode: multiply; }
+
+/* ── The strip: whole cells of ink, printed one over the other ── */
+[data-theme='overprint'] .cell { isolation: isolate; }
+[data-theme='overprint'] .cell[data-l], [data-theme='overprint'] .cell[data-r] { background: #fff; }
+[data-theme='overprint'] .cell::before, [data-theme='overprint'] .cell::after { mix-blend-mode: multiply; clip-path: none !important; }
+[data-theme='overprint'] .cell::before { transform: translateX(-101%); }
+[data-theme='overprint'] .cell::after { transform: translateX(101%); }
+[data-theme='overprint'] .cell[data-l]::before, [data-theme='overprint'] .cell[data-r]::after { transform: none; }
+[data-theme='overprint'] .cell[data-next] { box-shadow: none; background: var(--dots-coral), #fff; }
+
+/* ── Buttons: the second plate slips out of register, and a press lines it up again ── */
+[data-theme='overprint'] .btn::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--opp); transition: transform 180ms var(--ease); }
+[data-theme='overprint'] .btn:not([data-variant='primary'])::before { background: var(--you); }
+[data-theme='overprint'] .btn-face { transition-duration: 180ms; }
+[data-theme='overprint'] .btn[data-variant='secondary'] .btn-face { background: var(--opp-wash); }
+@media (hover: hover) {
+  [data-theme='overprint'] .btn:not(:disabled):hover::before { transform: translate(-3px, 3px); }
+  [data-theme='overprint'] .btn:not(:disabled):hover .btn-face { transform: translate(1px, -1px); }
+}
+[data-theme='overprint'] .btn:not(:disabled):active::before, [data-theme='overprint'] .btn:not(:disabled):active .btn-face { transform: none; transition-duration: 40ms; }
+[data-theme='overprint'] .btn[data-size='lg'] { font-size: 17px; font-weight: 700; }
+
+/* ── Shell ── */
+[data-theme='overprint'] .topbar nav a { font-weight: 600; }
+[data-theme='overprint'] .topbar nav a[aria-current]::after { inset: auto 12px 0; height: 6px; }
+[data-theme='overprint'] .topbar nav a:not([aria-current])::after { content: ''; position: absolute; inset: auto 12px 0; height: 6px; background: var(--dots-blue); transform: scaleX(0); transform-origin: left; transition: transform 200ms var(--ease); }
+[data-theme='overprint'] .topbar nav a:hover::after { transform: none; }
+[data-theme='overprint'] .search { background: var(--opp-wash); }
+[data-theme='overprint'] .input { border: 0; box-shadow: inset 0 -3px var(--fg); background-color: #fff; }
+[data-theme='overprint'] .input[aria-invalid] { box-shadow: inset 0 -3px var(--fail); }
+[data-theme='overprint'] .seg { background: var(--opp-wash); padding: 0; }
+[data-theme='overprint'] .seg-thumb { inset: 0 auto 0 0; width: calc(100% / var(--n)); border-radius: var(--r2); }
+
+/* Off, two plates apart. On, they meet. */
+[data-theme='overprint'] .switch { position: relative; border: 0; padding: 0; width: 54px; height: 26px; border-radius: 13px; background: none; isolation: isolate; }
+[data-theme='overprint'] .switch::before, [data-theme='overprint'] .switch i { content: ''; position: absolute; top: 0; width: 26px; height: 26px; border-radius: 50%; }
+[data-theme='overprint'] .switch::before { right: 0; background: var(--opp-wash); box-shadow: inset 0 0 0 3px var(--opp); transition: background var(--dur); }
+[data-theme='overprint'] .switch i { left: 0; background: var(--control); mix-blend-mode: multiply; }
+[data-theme='overprint'] .switch[aria-checked='true']::before { background: var(--opp); }
+[data-theme='overprint'] .switch[aria-checked='true'] i { background: var(--you); transform: translateX(18px); }
+
+/* ── Home ── */
+[data-theme='overprint'] .hero { position: relative; isolation: isolate; padding-top: clamp(24px, 2.4vw, 44px); }
+[data-theme='overprint'] .lede { color: var(--fg); font-weight: 500; }
+[data-theme='overprint'] .stage { margin-top: clamp(16px, 1.6vw, 28px); }
+[data-theme='overprint'] .disc { --size: clamp(230px, 32vw, 520px); display: block; position: absolute; z-index: -1; width: var(--size); height: var(--size); top: calc(var(--tally) + var(--sword-h) * 1.3 + 16px - var(--size)); margin-left: calc(var(--size) / -2); border-radius: 50%; mix-blend-mode: multiply; transition: left 700ms var(--ease); }
+[data-theme='overprint'] .disc-you { left: calc(30% + 26% * var(--l)); color: var(--you); }
+[data-theme='overprint'] .disc-opp { --size: clamp(170px, 22vw, 350px); left: calc(70% - 26% * var(--r)); color: var(--opp); }
+/* The edge breaks up into dots, each ink on its own screen angle. */
+[data-theme='overprint'] .disc { background: radial-gradient(circle closest-side, currentColor 71%, transparent 71.4%); }
+[data-theme='overprint'] .disc::before, [data-theme='overprint'] .disc::after { content: ''; position: absolute; border-radius: 50%; }
+[data-theme='overprint'] .disc::before { inset: 0; mask: radial-gradient(circle closest-side, transparent 85%, #000 85.5%); background: radial-gradient(circle, currentColor 1.9px, transparent 2.2px) 0 0 / 8px 8px; }
+[data-theme='overprint'] .disc::after { inset: 0; mask: radial-gradient(circle closest-side, transparent 70%, #000 70.5% 85%, transparent 85.5%); background: radial-gradient(circle, currentColor 3.3px, transparent 3.6px) 0 0 / 8px 8px; }
+[data-theme='overprint'] .disc-you::before, [data-theme='overprint'] .disc-you::after { rotate: 15deg; }
+[data-theme='overprint'] .disc-opp::before, [data-theme='overprint'] .disc-opp::after { rotate: 60deg; }
+
+[data-theme='overprint'] .hero .piste-cells { background: var(--bg); }
+[data-theme='overprint'] .epee-track { mix-blend-mode: multiply; }
+[data-theme='overprint'] .epee :is(.ep-grip > path:first-child, .ep-pommel, .ep-blade, .ep-guard, .ep-tip) { fill: var(--ink); stroke: var(--ink); stroke-width: 6; stroke-linejoin: round; }
+[data-theme='overprint'] .epee .ep-wrap { stroke: #fff; stroke-width: 4; }
+[data-theme='overprint'] .epee .ep-rim { stroke: #fff; stroke-width: 5; }
+
+[data-theme='overprint'] .tally-num { font-size: var(--tally); letter-spacing: -0.01em; }
+[data-theme='overprint'] .tally { gap: 14px; }
+[data-theme='overprint'] .stage-foot p { color: var(--fg); }
+[data-theme='overprint'] .piste-scale { color: var(--muted); }
+[data-theme='overprint'] .reading .piste[data-size='lg'] { --h: 44px; }
+
+/* One thick rule opens each block. Rows are told apart by tint, never by hairlines. */
+[data-theme='overprint'] :is(.now, .judging, .recap-grid) > div, [data-theme='overprint'] .friends > section, [data-theme='overprint'] .arena-grid > section, [data-theme='overprint'] .reading { position: relative; }
+[data-theme='overprint'] :is(.now > div, .judging > div, .recap-grid > div, .friends > section, .arena-grid > section, .reading) > .h2 { border-top: 5px solid var(--fg); padding-top: 14px; }
+[data-theme='overprint'] :is(.live li, .rank-list li, .judging dl > div, .table tbody tr):nth-child(odd) { background: var(--panel); }
+[data-theme='overprint'] :is(.rank-list li, .judging dl > div) { padding-inline: 12px; }
+[data-theme='overprint'] :is(.rank-list li, .table tbody tr, .live li):hover { background: var(--hover); }
+[data-theme='overprint'] .live a { padding-inline: 12px; }
+[data-theme='overprint'] .live a:hover { background: none; }
+[data-theme='overprint'] .compare td, [data-theme='overprint'] .compare th { padding-inline: 12px; }
+[data-theme='overprint'] .table tbody tr[data-me] { background: var(--you-wash); }
+
+/* ── Arena ── */
+[data-theme='overprint'] .queue { padding: clamp(18px, 2.4vw, 32px); }
+[data-theme='overprint'] .queue .btn[data-variant='secondary'] .btn-face { background: #fff; }
+[data-theme='overprint'] .modes { gap: 0; }
+[data-theme='overprint'] .mode { background: #fff; border-radius: 0; padding: 20px; }
+[data-theme='overprint'] .mode-name { font-size: 34px; line-height: 0.95; margin-bottom: 4px; }
+[data-theme='overprint'] .mode:hover { background: var(--dots-coral), #fff; background-size: 12px 12px; }
+[data-theme='overprint'] .mode[data-on], [data-theme='overprint'] .mode[data-on]:hover { background: var(--you); }
+[data-theme='overprint'] .mode[data-on] :is(.mode-text, .mode-wait) { color: var(--fg); }
+[data-theme='overprint'] .scope-field { height: 96px; background: #fff; isolation: isolate; }
+[data-theme='overprint'] .scope-window { background: var(--you); border: 0; }
+[data-theme='overprint'] .scope-tier { background: var(--line); }
+[data-theme='overprint'] .scope i.scope-player { width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; top: calc(50% - 9px) !important; bottom: auto !important; background: none; box-shadow: inset 0 0 0 3px var(--opp); mix-blend-mode: multiply; }
+[data-theme='overprint'] .scope i.scope-player[data-in] { background: var(--opp); top: calc(50% - 9px) !important; }
+[data-theme='overprint'] .scope-me { width: 5px; margin-left: -2px; }
+
+/* ── Duel: each half of the header is a flat tint of its player's ink ── */
+[data-theme='overprint'] .bout { background: linear-gradient(90deg, var(--you-wash) 50%, var(--opp-wash) 50%); }
+[data-theme='overprint'] .app[data-screen='duel'] .topbar { background: var(--bg); }
+[data-theme='overprint'] .fencer .name { font-size: 19px; font-weight: 700; }
+[data-theme='overprint'] .fencer-meta, [data-theme='overprint'] .fencer-rating, [data-theme='overprint'] .score-of { color: var(--fg); }
+[data-theme='overprint'] .score { font-size: 54px; }
+[data-theme='overprint'] .score-of { letter-spacing: 0; }
+[data-theme='overprint'] .clock { font-size: 66px; }
+[data-theme='overprint'] .bout .cell { background: #fff; }
+[data-theme='overprint'] .pane-code { background: var(--code-bg); }
+[data-theme='overprint'] .pane-results { background: var(--panel); }
+[data-theme='overprint'] .tabs button { font-weight: 600; }
+[data-theme='overprint'] .tabs button::after { height: 4px; }
+[data-theme='overprint'] .sample { background: var(--panel); }
+[data-theme='overprint'] .sample > div + div { box-shadow: -3px 0 0 var(--bg); }
+[data-theme='overprint'] .sample > p { box-shadow: 0 -3px 0 var(--bg); }
+[data-theme='overprint'] .case { background: #fff; color: var(--muted); }
+[data-theme='overprint'] .case[data-tone='pass'] { background: var(--pass-wash); color: var(--pass); }
+[data-theme='overprint'] .case[data-tone='fail'] { background: var(--fail); color: var(--on-fail); }
+[data-theme='overprint'] .meter > i { height: 6px; background: #fff; }
+[data-theme='overprint'] .code-line[data-active] { background: #eef0fc; }
+[data-theme='overprint'] .outcome { background: linear-gradient(90deg, var(--you) 62%, transparent 62%), var(--halftone), var(--you-wash); }
+[data-theme='overprint'] .outcome-title { font-size: 40px; }
+[data-theme='overprint'] .outcome .btn[data-variant='secondary'] .btn-face { background: #fff !important; }
+
+/* ── Recap ── */
+[data-theme='overprint'] .recap-facts { border-top: 5px solid var(--fg); }
+[data-theme='overprint'] .replay-score { font-size: 56px; }
+[data-theme='overprint'] .replay .piste[data-size='lg'] { --h: 48px; }
+[data-theme='overprint'] .ch-line { stroke-width: 5; mix-blend-mode: multiply; }
+[data-theme='overprint'] .ch-opp { stroke-dasharray: 10 5; }
+[data-theme='overprint'] .ch-area { fill: var(--you); opacity: 0.22; }
+[data-theme='overprint'] .ch-grid { stroke: var(--line); stroke-width: 2; }
+[data-theme='overprint'] .solutions { background: none; --sol-gap: 16px; border-radius: 0; }
+[data-theme='overprint'] .solutions .pane { background: var(--code-bg); }
+[data-theme='overprint'] .solutions .pane-bar { background: var(--you-wash); }
+[data-theme='overprint'] .solutions [data-side='opp'] .pane-bar { background: var(--opp-wash); }
+[data-theme='overprint'] .solutions .pane-bar .muted { color: var(--fg); }
+
+[data-theme='overprint'] :is(.dock, .thumb-bar, .pane-tabs) { background: var(--bg); }
+[data-theme='overprint'] .dock { box-shadow: 0 -4px var(--fg); }
+@media (width < 1180px) {
+  [data-theme='overprint'] .clock { font-size: 56px; }
+}
+@media (width < 1000px) {
+  [data-theme='overprint'] { --display-size: clamp(64px, 13vw, 128px); }
+  [data-theme='overprint'] .tally-of { display: none; }
+  [data-theme='overprint'] .disc-you { --size: 27vw; }
+  [data-theme='overprint'] .disc-opp { --size: 20vw; }
+}
+@media (width < 860px) {
+  [data-theme='overprint'] .outcome { background: var(--you); }
+  [data-theme='overprint'] .bench .pane { background: var(--bg); }
+  [data-theme='overprint'] .bench .pane-code { background: var(--code-bg); }
+}
+@media (width < 720px) {
+  [data-theme='overprint'] { --display-size: clamp(50px, 16vw, 104px); --sword-h: 40px; --tally: 64px; }
+  [data-theme='overprint'] .tally-name { font-size: 15px; }
+  [data-theme='overprint'] .disc-you { --size: 150px; }
+  [data-theme='overprint'] .disc-opp { --size: 118px; }
+  [data-theme='overprint'] .disc { top: calc(var(--tally) + 136px - var(--size)); }
+  [data-theme='overprint'] .disc::before, [data-theme='overprint'] .disc::after { background-size: 6px 6px; }
+  [data-theme='overprint'] .lane { height: 128px; }
+  [data-theme='overprint'] .epee { bottom: 22px; }
+  [data-theme='overprint'] .btn[data-size='lg'] { font-size: 16px; }
+  [data-theme='overprint'] .btn[data-size='lg'] .btn-face { padding-inline: 18px; }
+  [data-theme='overprint'] .replay-score { font-size: 32px; }
+  [data-theme='overprint'] .replay-bar { gap: 10px; }
+  [data-theme='overprint'] .replay .piste[data-size='lg'] { --h: 36px; }
+  [data-theme='overprint'] .score { font-size: 42px; }
+  [data-theme='overprint'] .clock { font-size: 48px; }
+  [data-theme='overprint'] .reading .piste[data-size='lg'] { --h: 32px; }
+}
+
+/* Quiet actions carry one ink only. A dangerous one is printed in the colour of a wrong answer. */
+[data-theme='overprint'] .btn[data-variant='ghost']::before { content: none; }
+[data-theme='overprint'] .btn[data-variant='ghost'] .btn-face { background: none; color: var(--muted); }
+[data-theme='overprint'] .btn[data-variant='ghost']:not(:disabled):hover .btn-face { background: var(--opp-wash); color: var(--fg); transform: none; }
+[data-theme='overprint'] .btn[data-variant='danger']::before { background: var(--fail); }
+[data-theme='overprint'] .btn[data-variant='danger'] .btn-face { background: #f9e3ea; color: var(--fail); }
+[data-theme='overprint'] .btn[data-variant='danger']:not(:disabled):hover .btn-face { background: #f9e3ea; color: var(--fail); }
