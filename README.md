@@ -98,7 +98,7 @@ built the way they are.
 | `npm run lint`, `npm run typecheck`, `npm test` | Static checks and unit tests; no services needed |
 | `npm run test:integration` | API tests against real PostgreSQL and Redis (`infra:up` first) |
 | `npm run test:sandbox` | Runs hostile and ordinary programs in real sandboxes (`judge:images` first) |
-| `npm run e2e` | Plays a ranked duel against the running stack and judges every reference solution |
+| `npm run e2e` | Plays a ranked duel against the running stack and judges a random sample of the reference solutions |
 | `npm run db:migrate` | Creates a migration after a schema change |
 
 The API documents itself at <http://localhost:4000/api/docs>. All settings are described in
