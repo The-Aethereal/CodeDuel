@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { SeedProblem } from '../kit';
 import { basics1 } from './basics-1';
 import { basics2 } from './basics-2';
@@ -31,7 +32,8 @@ import { sorted4 } from './sorted-4';
 import { sorted5 } from './sorted-5';
 
 const BATCHES: LibraryProblem[][] = [openers, basics1, basics2, basics3, basics4, basics5, graphs1, graphs2, graphs3, graphs4, graphs5, sorted1, sorted2, sorted3, sorted4, sorted5, mixed1, mixed2, mixed3, dp1, dp2, dp3, dp4, dp5, math1, math2, math3, math4, math5];
-/** One from each batch in turn, so neighbours in "newest first" differ in topic and level. Append new batches; order sets the dates. */
-const all = Array.from({ length: Math.max(...BATCHES.map((b) => b.length)) }, (_, i) => BATCHES.flatMap((b) => b[i] ?? [])).flat();
+/** Mixed by a hash of the slug: "newest first" then shows all levels and topics side by side, and adding a batch does not reorder the rest. */
+const place = (slug: string) => createHash('sha256').update(slug).digest('hex');
+const all = BATCHES.flat().sort((a, b) => (place(a.slug) < place(b.slug) ? -1 : 1));
 export const libraryProblems = all;
 export const library: SeedProblem[] = all.map(toSeed);

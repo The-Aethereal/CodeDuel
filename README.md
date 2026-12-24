@@ -24,7 +24,7 @@ npm install
 npm run setup          # writes .env with generated secrets
 npm run infra:up       # PostgreSQL on 5433, Redis on 6380
 npm run db:deploy      # applies the migrations
-npm run db:seed        # 16 problems, an administrator and demo players
+npm run db:seed        # 301 problems, an administrator and demo players
 npm run judge:images   # builds the sandbox images; the first time takes several minutes
 npm run dev            # API, judge and web app
 ```
@@ -49,6 +49,9 @@ window.
 - At most three rated duels a day between the same two players, so ratings cannot be traded
 
 **Solving**
+- 301 original problems (119 easy, 122 medium, 60 hard), each with an editorial. `npm run problems:verify -w
+  @codeduel/database` checks that two independent solutions agree on every test
+- Sign in with Google, GitHub, Discord or GitLab, or with a password
 - Monaco editor with split panes, saved drafts and keyboard shortcuts; press `?` to see them all
 - Run the samples or your own input, and see a diff when a sample fails
 - Stress testing: give it a generator and a brute force, and it looks for an input that breaks your solution
