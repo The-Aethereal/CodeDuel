@@ -1,11 +1,18 @@
 # CodeDuel
 
+[![CI](https://github.com/The-Aethereal/CodeDuel/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/The-Aethereal/CodeDuel/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/The-Aethereal/CodeDuel)](https://github.com/The-Aethereal/CodeDuel/releases/latest)
+[![Demo](https://img.shields.io/website?url=https%3A%2F%2F13-207-73-242.sslip.io%2Fhealth%2Flive&label=demo&up_message=online&down_message=offline)](https://13-207-73-242.sslip.io)
+
 Two players, one problem, first accepted solution wins. CodeDuel is a competitive programming site built
 around live 1v1 duels, with ranked matchmaking, a sandboxed judge for seven languages, and a replay of how
 each player wrote their solution.
 
 **[Quick start](#quick-start)** · **[Features](#features)** · **[Development](#development)** ·
-**[Deployment](deploy/README.md)** · **[Architecture](ARCHITECTURE.md)**
+**[Deployment](deploy/README.md)** · **[Architecture](ARCHITECTURE.md)** · **[Changelog](CHANGELOG.md)**
+
+The [demo site](https://13-207-73-242.sslip.io) runs only while it is being shown to someone; the badge above says
+whether it is up right now.
 
 ![A live duel: the problem on the left, the editor on the right, and both players' passed tests in a strip along the top](docs/images/duel.jpg)
 
@@ -118,3 +125,8 @@ SITE_ADDRESS=duel.example.com ./deploy/deploy.sh --seed
 
 [deploy/README.md](deploy/README.md) covers updates, backups, rollback, monitoring, upgrading from version 1
 and hardening the judge.
+
+## Contributing
+
+[CONTRIBUTING.md](CONTRIBUTING.md) covers the workflow and how to add a problem. Report security problems
+privately, as described in [SECURITY.md](SECURITY.md).

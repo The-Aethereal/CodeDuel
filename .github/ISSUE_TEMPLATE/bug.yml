@@ -1,0 +1,12 @@
+name: Bug
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    attributes: { label: What happened, description: And what you expected instead. Screenshots help. }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: Steps to reproduce, placeholder: "1. Queue for a ranked duel\n2. ..." }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Where, description: 'Version or commit, browser, and whether it is the demo site or your own copy.' }

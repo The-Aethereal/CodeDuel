@@ -1,0 +1,12 @@
+name: Problem report
+description: A statement is unclear, a test is wrong, or a slow solution passes
+labels: [bug]
+body:
+  - type: input
+    attributes: { label: Problem, description: Its title or address. }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: What is wrong with it }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: Code that shows it, description: Optional., render: text }
