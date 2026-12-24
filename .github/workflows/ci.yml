@@ -72,9 +72,15 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - name: Deploy the production stack on this runner
-        run: ./deploy/deploy.sh --seed
+        shell: bash # with pipefail, unlike the default
+        run: ./deploy/deploy.sh --seed 2>&1 | tee deploy.log
         env: { SITE_ADDRESS: ':80', SITE_URL: 'http://localhost', SEED_ADMIN_EMAIL: 'admin@example.com' }
       - name: Play a ranked duel against it
         run: node --env-file=deploy/.env scripts/e2e.mjs http://localhost
+      - name: Show the end of a failed deployment on the run's page
+        if: failure()
+        run: |
+          text=$(tail -n 40 deploy.log | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::error title=deploy.sh::$text"
       - if: failure()
         run: docker compose -f deploy/docker-compose.yml --env-file deploy/.env logs --tail 200
