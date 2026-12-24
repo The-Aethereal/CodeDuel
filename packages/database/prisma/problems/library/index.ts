@@ -5,6 +5,11 @@ import { basics3 } from './basics-3';
 import { basics4 } from './basics-4';
 import { basics5 } from './basics-5';
 import { toSeed, type LibraryProblem } from './define';
+import { dp1 } from './dp-1';
+import { dp2 } from './dp-2';
+import { dp3 } from './dp-3';
+import { dp4 } from './dp-4';
+import { dp5 } from './dp-5';
 import { graphs1 } from './graphs-1';
 import { graphs2 } from './graphs-2';
 import { graphs3 } from './graphs-3';
@@ -20,7 +25,7 @@ import { sorted3 } from './sorted-3';
 import { sorted4 } from './sorted-4';
 import { sorted5 } from './sorted-5';
 
-const BATCHES: LibraryProblem[][] = [openers, basics1, basics2, basics3, basics4, basics5, graphs1, graphs2, graphs3, graphs4, graphs5, sorted1, sorted2, sorted3, sorted4, sorted5, mixed1, mixed2, mixed3];
+const BATCHES: LibraryProblem[][] = [openers, basics1, basics2, basics3, basics4, basics5, graphs1, graphs2, graphs3, graphs4, graphs5, sorted1, sorted2, sorted3, sorted4, sorted5, mixed1, mixed2, mixed3, dp1, dp2, dp3, dp4, dp5];
 /** One from each batch in turn, so neighbours in "newest first" differ in topic and level. Append new batches; order sets the dates. */
 const all = Array.from({ length: Math.max(...BATCHES.map((b) => b.length)) }, (_, i) => BATCHES.flatMap((b) => b[i] ?? [])).flat();
 export const libraryProblems = all;
