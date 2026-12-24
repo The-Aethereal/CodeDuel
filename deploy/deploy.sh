@@ -36,6 +36,10 @@ fi
 
 set -a; source .env; set +a
 
+# The site reports this at /health/ready, so anyone can tell which release is running.
+if (( pull )); then export APP_VERSION=${IMAGE_TAG:-latest}
+else export APP_VERSION=$(git describe --tags --always 2>/dev/null || echo unknown); fi
+
 dc() { docker compose --env-file .env "${profiles[@]}" "$@"; }
 
 if (( pull )); then

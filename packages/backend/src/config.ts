@@ -12,6 +12,8 @@ const schema = z.object({
     .transform((s) => s.split(',').map((o) => o.trim().replace(/\/$/, '')).filter(Boolean)),
   JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
   METRICS_TOKEN: z.string().optional(),
+  /** The release or commit that is running; deploy.sh sets it. Shown by /health. */
+  APP_VERSION: z.string().optional(),
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   /** Where browsers reach this API, if not under the first WEB_ORIGIN. Providers send people back there. */
   PUBLIC_API_URL: z.string().optional(),

@@ -17,7 +17,11 @@ export function opsRoutes(ctx: Ctx): Router {
     const probe = (p: Promise<unknown>, what: string) => timeout(p, 2_000, what).then(() => 'ok', () => 'down');
     const [database, redis] = await Promise.all([probe(prisma.$queryRaw`SELECT 1`, 'database'), probe(ctx.redis.ping(), 'redis')]);
     const ready = !ctx.closing && database === 'ok' && redis === 'ok';
-    res.status(ready ? 200 : 503).json({ status: ctx.closing ? 'stopping' : ready ? 'ok' : 'degraded', checks: { database, redis } });
+    res.status(ready ? 200 : 503).json({
+      status: ctx.closing ? 'stopping' : ready ? 'ok' : 'degraded',
+      checks: { database, redis },
+      version: ctx.config.APP_VERSION,
+    });
   });
   router.get('/metrics', async (req, res) => {
     const token = ctx.config.METRICS_TOKEN;
