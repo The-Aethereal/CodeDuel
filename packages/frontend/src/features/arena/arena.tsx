@@ -74,6 +74,11 @@ export function Arena() {
       <section aria-label="Find an opponent">
         <QueuePanel blocked={blocked} />
       </section>
+      <section className="warm-up">
+        <h2 className="h2">Bug Sprint</h2>
+        <p>Warm up with five debugging puzzles. A match takes priority if you are in the queue.</p>
+        <ButtonLink href="/sprint">Play a sprint</ButtonLink>
+      </section>
       <div className="arena-grid">
         <div className="arena-main">
           <section>

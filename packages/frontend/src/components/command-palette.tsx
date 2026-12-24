@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Bug,
   ChartBar,
   Code,
   Command as CommandIcon,
@@ -183,6 +184,14 @@ function PaletteBody({
             onSelect={go('/duels')}
           >
             Arena
+          </Item>
+          <Item
+            value="bug sprint debug counterexample practice warm up"
+            shortcut="goSprint"
+            icon={<Bug size={18} aria-hidden />}
+            onSelect={go('/sprint')}
+          >
+            Bug Sprint
           </Item>
           <Item
             value="leaderboard ladder season"

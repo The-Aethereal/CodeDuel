@@ -143,3 +143,7 @@ td.ladder-spread > .num { display: inline-block; width: 5ch; margin-left: 12px; 
   .table.ladder tr[data-top='2'] td { height: 52px; }
   .table.ladder tr[data-top='3'] td { height: 46px; }
 }
+
+.warm-up { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-top: 28px; padding-block: 18px; border-block: var(--bw) solid var(--line); }
+.warm-up .h2 { margin: 0; }
+.warm-up p { flex: 1 1 320px; color: var(--muted); }

@@ -33,7 +33,7 @@ function onKeyDown(e: KeyboardEvent) {
       if (typing && !/\b(mod|alt)\+/.test(keys)) return false;
       // Let Space and Enter keep pressing whatever button or link has focus.
       if ((keys === 'enter' || keys === 'space') && target?.closest('a, button, summary, [role=tab], [role=menuitem]')) return false;
-      if ((keys === 'left' || keys === 'right') && target?.closest('[role=tab], [role=separator], input')) return false;
+      if ((keys === 'left' || keys === 'right') && target?.closest('[role=tab], [role=separator], [role=slider], input')) return false;
       return true;
     });
   const result = matchShortcut(active, pending, e, isMac());

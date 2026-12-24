@@ -75,3 +75,6 @@
   .home .hero-side .btn { flex: 1 1 auto; font-size: 15px; }
   .home .hero-side .btn .btn-face { padding-inline: 12px; }
 }
+
+.hero-aside { margin-top: 16px; font-size: 14px; color: var(--muted); }
+.hero-aside a { margin-right: 6px; font-weight: 600; color: var(--you-ink); text-decoration: underline; text-underline-offset: 4px; }

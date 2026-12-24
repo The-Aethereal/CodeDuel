@@ -1,0 +1,113 @@
+/* Bug Sprint borrows the stage, the scoreboard, the strip and the big keys. This is only what they lack.
+   scripts/build-sprint.mjs puts the same files into the offline page, so keep it plain CSS. */
+.sprint { scroll-margin-top: var(--top); }
+.sprint h1:focus, .sprint h2:focus { outline: none; }
+
+/* ── The bug: whatever you have not caught still belongs to the other side ── */
+.bug { position: absolute; bottom: 0; left: calc(var(--at) * 100%); width: calc(var(--sword-h) * 1.24); transform: translateX(-50%); }
+.bug svg { width: 100%; height: auto; overflow: visible; animation: bug-idle 2.4s steps(2, jump-none) infinite; }
+.bug-body { fill: var(--opp); }
+.bug-limb { fill: var(--opp-ink); }
+.bug-shade { fill: color-mix(in oklab, var(--opp) 45%, var(--bg)); }
+.bug-eye { fill: var(--fg); }
+.bug-spot { fill: var(--opp-ink); }
+.bug[data-caught] svg { animation: none; transform: scaleY(-1); opacity: 0.55; }
+@keyframes bug-idle { from { transform: none; } to { transform: translateY(-5%); } }
+.sprint .lane { height: calc(var(--sword-h) * 1.42); }
+
+/* ── Start ── */
+.sprint .display span { display: inline; }
+.sprint-info { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px clamp(32px, 6vw, 96px); align-items: start; }
+.sprint-info p:not(.error, .hint) { color: var(--muted); max-width: 52ch; }
+.sprint-info > .hint { grid-column: 1 / -1; padding-top: 16px; border-top: var(--bw) solid var(--line); }
+.sprint-info form { margin-top: 18px; max-width: 460px; }
+.sprint .join .input { text-transform: none; }
+.sprint-rules { display: flex; flex-wrap: wrap; gap: 10px 36px; margin-top: 20px; }
+.sprint-rules dd { font-size: 20px; font-weight: 600; }
+
+/* ── A round ── */
+.clock[data-untimed] { font-size: 26px !important; min-width: 0; }
+.clock[data-result] { font-size: 34px !important; }
+.clock[data-result='miss'] { color: var(--fail); }
+.sprint-meter { height: 4px; background: var(--line-strong); }
+.sprint-meter div { height: 100%; background: var(--fg); transform-origin: left; }
+.sprint-body, .sprint-exit { width: 100%; max-width: calc(var(--page) + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
+.sprint-body { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 32px clamp(28px, 4.4vw, 72px); align-items: start; padding-top: clamp(22px, 3vw, 44px); }
+.sprint-body .h1 { margin-top: 6px; }
+.sprint-body .h2 { margin-bottom: 4px; }
+.sprint-task { margin-top: 8px; font-size: 17px; color: var(--muted); }
+.sprint-exit { padding-block: 28px 72px; }
+.sprint-code { margin-top: 20px; border: 1px solid var(--line-strong); border-radius: var(--pane-r, var(--r2)); background: var(--code-bg, var(--pane-bg, var(--panel))); }
+.sprint-code .pane-bar { padding-inline: 14px; }
+.sprint-code pre { overflow-x: auto; padding: 14px 16px 16px 6px; font: 400 15px / 1.75 var(--font-code); }
+.sprint-code code { font: inherit; white-space: pre; }
+.sprint-ln { display: inline-block; width: 34px; padding-right: 14px; text-align: right; color: var(--faint); user-select: none; }
+.t-key { color: var(--c-key); }
+.t-num { color: var(--c-num); }
+.t-fn { color: var(--c-type); }
+.sprint-choices { display: grid; gap: 10px; margin-top: 16px; }
+.mode.sprint-choice { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 60px; margin-bottom: 0; padding: 12px 18px; text-align: left; font-size: 17px; }
+.sprint-choice kbd { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--line-strong); border-radius: var(--r1); font: 600 14px / 1 var(--font-data); opacity: 1; color: var(--muted); }
+.sprint-choice code { min-width: 0; font: 500 17px / 1.4 var(--font-code); overflow-wrap: anywhere; }
+.sprint-choice small { margin-left: auto; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.sprint-choice:disabled { cursor: default; }
+.sprint-choice.sprint-choice.sprint-choice:disabled { transform: none; }
+.sprint-choice.sprint-choice.sprint-choice:disabled:not([data-state]) { opacity: 0.55; }
+.sprint-choice.sprint-choice.sprint-choice[data-state='breaks'] { background: var(--pass-wash); color: var(--pass); box-shadow: inset 0 0 0 2px var(--pass); }
+.sprint-choice.sprint-choice.sprint-choice[data-state='works'] { background: var(--fail-wash); color: var(--fail); box-shadow: inset 0 0 0 2px var(--fail); }
+.sprint-choice[data-state] kbd { color: inherit; border-color: currentColor; }
+.sprint-rival { min-height: 22px; margin-top: 12px; font-size: 14px; color: var(--opp-ink); }
+.sprint-rival:empty { display: none; }
+.sprint-feedback { margin-top: 16px; }
+.sprint-feedback .outcome { border-radius: var(--r2); }
+.sprint-fix { display: grid; gap: 4px; padding-top: 14px; }
+.sprint-fix code { font: 500 0.95em var(--font-code); }
+
+/* ── Results ── */
+.sprint-result { padding-top: clamp(28px, 4vw, 60px); }
+.sprint-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px 32px; }
+.sprint-head .lede { margin-top: 12px; }
+.sprint-lower { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 48px clamp(32px, 6vw, 96px); align-items: start; }
+.sprint-lower > :only-child { grid-column: 1 / -1; }
+.sprint-lower .join { margin-top: 14px; }
+.sprint-lower .hint { margin-top: 10px; min-height: 19px; }
+.sprint-round { border-top: 1px solid var(--line-strong); }
+.sprint-round:last-child { border-bottom: 1px solid var(--line-strong); }
+.sprint-round summary { display: flex; align-items: center; gap: 14px; min-height: 52px; cursor: pointer; list-style: none; }
+.sprint-round summary::-webkit-details-marker { display: none; }
+.sprint-round summary::after { content: '+'; width: 20px; font: 500 20px / 1 var(--font-data); text-align: center; color: var(--muted); }
+.sprint-round[open] summary::after { content: '\2212'; }
+.sprint-round summary:hover .name { text-decoration: underline; text-underline-offset: 4px; }
+.sprint-round summary .verdict { width: 16px; font-size: 18px; text-align: center; }
+.sprint-round summary .num { margin-left: auto; color: var(--muted); }
+.sprint-round[open] { padding-bottom: 22px; }
+.sprint-round > p { margin-top: 8px; }
+
+/* ── Where a theme's own rule was written for twenty-four cells, or for a lamp in the corner ── */
+[data-theme='apparatus'] .sprint .engagement::before { background: repeating-linear-gradient(90deg, var(--grid) 0 1px, transparent 1px calc((100% + var(--cell-gap)) / 20)), repeating-linear-gradient(0deg, transparent 0 27px, var(--grid) 27px 28px); }
+[data-theme='enamel'] .sprint-choice small { margin-right: 30px; }
+[data-theme='enamel'] .sprint-choice[data-state='breaks']::after { background: var(--pass); }
+[data-theme='enamel'] .sprint-choice[data-state='works']::after { background: var(--fail); }
+
+@media (width < 860px) {
+  .sprint-info, .sprint-body, .sprint-lower { grid-template-columns: minmax(0, 1fr); }
+  .sprint-body { gap: 22px; padding-top: 18px; }
+  .sprint-code { margin-top: 14px; }
+  .sprint-code pre { font-size: 14px; padding-block: 10px; }
+  .mode.sprint-choice { min-height: 52px; padding: 8px 14px; }
+}
+
+/* The bar at the bottom of a phone must not cover what just happened. */
+.sprint-feedback { scroll-margin-block: 90px 24px; }
+@media (width < 720px) { .sprint-feedback { scroll-margin-bottom: 84px; } }
+/* Two inks only, and the bug stands in front of both. */
+[data-theme='overprint'] .bug { z-index: 1; }
+[data-theme='overprint'] :is(.bug-body, .bug-limb) { fill: var(--fg); }
+[data-theme='overprint'] .bug-shade { fill: var(--opp); }
+[data-theme='overprint'] .bug-eye { fill: #fff; }
+[data-theme='overprint'] .bug-spot { fill: var(--you); }
+[data-theme='enamel'] .mode.sprint-choice::after { top: calc(50% - 3px); margin: 0; }
+/* Treatise leaves room above the blades for its plate, which has no part in this scene. */
+[data-theme='treatise'] .sprint .stage .lane { height: calc(var(--sword-h) * 1.42); }
+[data-theme='treatise'] .sprint-result .stage { margin-top: 36px; }
+@media (width < 380px) { .sprint.sprint .hero-side .actions { flex-wrap: wrap; } }

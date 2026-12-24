@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
 import { recapHeadline } from '@/features/duel/recap-text';
 import { RecapView } from '@/features/duel/recap-view';
+import { parseMoment } from '@/lib/replay';
 import { getRecap } from '@/lib/server-api';
 
-type Props = { params: Promise<{ code: string }> };
+type Props = { params: Promise<{ code: string }>; searchParams: Promise<{ t?: string | string[] }> };
 const codeOf = async (params: Props['params']) => decodeURIComponent((await params).code).toUpperCase();
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -15,7 +16,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title, description, openGraph: { title, description, type: 'article' } };
 }
 
-export default async function RecapPage({ params }: Props) {
+export default async function RecapPage({ params, searchParams }: Props) {
   const code = await codeOf(params);
-  return <RecapView code={code} initial={await getRecap(code)} />;
+  return <RecapView moment={parseMoment((await searchParams).t)} code={code} initial={await getRecap(code)} />;
 }

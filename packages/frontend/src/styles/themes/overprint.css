@@ -196,7 +196,7 @@
 [data-theme='overprint'] .code-line[data-active] { background: #eef0fc; }
 [data-theme='overprint'] .outcome { background: linear-gradient(90deg, var(--you) 62%, transparent 62%), var(--halftone), var(--you-wash); }
 [data-theme='overprint'] .outcome-title { font-size: 40px; }
-[data-theme='overprint'] .outcome .btn-face { background: #fff !important; }
+[data-theme='overprint'] .outcome .btn[data-variant='secondary'] .btn-face { background: #fff !important; }
 
 /* ── Recap ── */
 [data-theme='overprint'] .recap-facts { border-top: 5px solid var(--fg); }

@@ -8,6 +8,7 @@
 @import '../styles/screens/duel.css' layer(components);
 @import '../styles/screens/ide.css' layer(components);
 @import '../styles/screens/recap.css' layer(components);
+@import '../styles/screens/sprint.css' layer(components);
 @import '../styles/screens/problems.css' layer(components);
 @import '../styles/screens/profile.css' layer(components);
 @import '../styles/screens/account.css' layer(components);

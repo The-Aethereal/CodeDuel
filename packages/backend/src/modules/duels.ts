@@ -12,8 +12,9 @@ import { notFound } from '../http/errors';
 import { leaveQueue } from '../jobs/matchmaker';
 import { syncDuel } from '../realtime/presence';
 import { assertCanView, OPEN_STATUSES } from './duelAccess';
+import { selectFrameIds, type FrameSize } from './replayFrames';
 
-/** A replay larger than this is thinned out evenly; nobody can tell at playback speed. */
+/** Maximum total UTF-8 source bytes fetched for one replay. */
 const REPLAY_MAX_BYTES = 8 * 1024 * 1024;
 
 async function liveDuels(ctx: Ctx): Promise<LiveDuel[]> {
@@ -101,11 +102,10 @@ async function replay(code: string): Promise<DuelReplay> {
   const { room, elapsed_ms } = await finishedRoom(code, {
     participants: { orderBy: { seat: 'asc' }, include: { user: { select: { id: true, username: true } } } },
   } satisfies Prisma.DuelRoomInclude);
-  const sizes = await prisma.$queryRaw<{ id: bigint; bytes: number }[]>`
-    SELECT id, octet_length(source) AS bytes FROM duel_snapshots WHERE room_id = ${room.id}::uuid ORDER BY user_id, at_ms, id`;
-  const stride = Math.max(1, Math.ceil(sizes.reduce((n, s) => n + s.bytes, 0) / REPLAY_MAX_BYTES));
+  const sizes = await prisma.$queryRaw<FrameSize[]>`
+    SELECT id, user_id, octet_length(source) AS bytes FROM duel_snapshots WHERE room_id = ${room.id}::uuid ORDER BY user_id, at_ms, id`;
   const frames = await prisma.duelSnapshot.findMany({
-    where: { id: { in: sizes.filter((_, i) => i % stride === 0).map((s) => s.id) } }, orderBy: [{ at_ms: 'asc' }, { id: 'asc' }],
+    where: { id: { in: selectFrameIds(sizes, REPLAY_MAX_BYTES) } }, orderBy: [{ at_ms: 'asc' }, { id: 'asc' }],
   });
   return {
     duration_ms: elapsed_ms,

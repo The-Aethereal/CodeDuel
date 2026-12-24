@@ -103,3 +103,8 @@
 /* In Enamel the chart is a lit window, so its reading glass is dark as well. */
 [data-theme='enamel'] .timeline .chart-tip { background: #1c2426; }
 .compare td:first-child { white-space: nowrap; padding-right: 14px; }
+
+.replay { scroll-margin-top: calc(var(--top) + 12px); }
+.timeline-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.timeline-head .h2 { margin: 0; }
+.jump { min-height: 24px; color: var(--you-ink); text-decoration: underline; text-underline-offset: 3px; }

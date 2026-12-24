@@ -35,9 +35,8 @@ async function api(method, path, { token, body, expect = [200, 201, 202, 204] } 
       continue;
     }
     const text = await res.text();
-    const json = text ? JSON.parse(text) : null;
     assert(expect.includes(res.status), `${method} ${path} -> ${res.status} ${text.slice(0, 300)}`);
-    return json;
+    return text ? JSON.parse(text) : null;
   }
 }
 
@@ -112,6 +111,8 @@ references.catch(() => {}); // reported by the await at the end
 // ── A ranked duel through matchmaking ───────────────────────────────────────────────────────────
 const [a, b] = await Promise.all([player('ada'), player('bix')]);
 const watcher = connect();
+// Match events are transient. Queue only after both sockets can receive them.
+await until('player and spectator sockets', () => [a, b, watcher].every((p) => p.socket.connected), 20_000);
 await Promise.all([a, b].map((p) => api('POST', '/api/matchmaking', { token: p.token, body: { mode: 'ranked' } })));
 const beat = setInterval(() => [a, b].forEach((p) => p.socket.emit('match:heartbeat')), 5000);
 const { code } = await until('a match', () => a.seen('match:found'));
@@ -119,8 +120,10 @@ clearInterval(beat);
 assert.equal((await until('the other match event', () => b.seen('match:found'))).code, code);
 step(`matched in duel ${code}`);
 
-const [ja] = await Promise.all([a, b, watcher].map((p) => p.socket.timeout(10_000).emitWithAck('duel:join', code)));
-assert(ja.ok, ja.error);
+const [ja, jb, jw] = await Promise.all([a, b, watcher].map((p) => p.socket.timeout(10_000).emitWithAck('duel:join', code)));
+for (const ack of [ja, jb, jw]) assert(ack.ok, ack.error);
+assert.equal(jb.data.role, 'player');
+assert.equal(jw.data.role, 'spectator');
 assert.equal(ja.data.role, 'player');
 if (ja.data.view.phase === 'countdown') assert.equal(ja.data.view.problem, null, 'problem leaked during the countdown');
 const live = await until('the duel to go live', async () => {

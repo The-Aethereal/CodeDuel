@@ -14,6 +14,15 @@ A new interface for the whole site, in six themes.
 - On phones, a bar at the bottom for the main sections, and Run and Submit within reach of the thumb
 - Fixed: "Reset to the template" could stay disabled after a reload, and clearing the problem filters could
   bring an old search back
+- Bug Sprint is played on the duel’s own scoreboard, and the bugs you miss count for the other side
+
+Also new:
+
+- Play Bug Sprint solo or challenge a friend on the same five snippets without an account.
+- Share a replay at a specific millisecond, tap the timeline or jump to a verdict from the event list.
+- Preserve both players’ opening and closing frames while limiting replay source data to 8 MiB.
+- Recheck queue entries and heartbeats together before expiry or pairing to protect recent rejoins.
+- Run the CI proxy on loopback ports 18080 and 18443 and wait for readiness before starting the duel test.
 
 ## 2.0.0 (2026-12-24)
 

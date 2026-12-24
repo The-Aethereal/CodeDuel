@@ -213,7 +213,7 @@
 [data-theme='undertone'] .fencer .name { font-size: 19px; }
 [data-theme='undertone'] .outcome { margin: 8px 8px 0; border-radius: 14px; padding: 16px 20px; }
 [data-theme='undertone'] .outcome-title { font-size: 34px; font-weight: 400; }
-[data-theme='undertone'] .outcome .btn-face { background: var(--bg); }
+[data-theme='undertone'] .outcome .btn[data-variant='secondary'] .btn-face { background: var(--bg); }
 [data-theme='undertone'] .pane { transition: background 320ms var(--ease); }
 [data-theme='undertone'] .bench .pane-code { --pane-bg: var(--lit); }
 [data-theme='undertone'] .pane:is(:hover, :focus-within) { --pane-bg: var(--lit); --hover: #3b2f2a; }

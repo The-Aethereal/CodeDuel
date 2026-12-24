@@ -11,7 +11,7 @@ import { CopyButton } from '@/components/ui/copy-button';
 import { Segmented } from '@/components/ui/field';
 import { TabList } from '@/components/ui/tabs';
 import { formatElapsed } from '@/lib/format';
-import { frameAt, scoreAt, scoreSteps } from '@/lib/replay';
+import { adjacentVerdict, frameAt, replayEnd, scoreAt, scoreSteps } from '@/lib/replay';
 import { useMedia } from '@/lib/use-media';
 import { useShortcut } from '@/lib/use-shortcut';
 import { TimelineChart } from './timeline-chart';
@@ -77,8 +77,10 @@ function CodePane({ player, side, showing, frames, at, score, tabbed }: { player
  * opens at the end, on the result. Without a replay the same view stands still: the chart can be read
  * and the code is what each player submitted.
  */
-export function Replay({ recap, replay, status, aside, locked }: {
+export function Replay({ recap, replay, moment, status, aside, locked }: {
   recap: DuelRecap;
+  /** Where a shared link points, in milliseconds. */
+  moment?: number | undefined;
   replay: DuelReplay | undefined;
   /** What to say in place of the controls while there is nothing to control. */
   status: ReactNode;
@@ -86,11 +88,15 @@ export function Replay({ recap, replay, status, aside, locked }: {
   /** Stands in for the code when the visitor may not read it, or it is still on its way. */
   locked: ReactNode;
 }) {
-  const end = Math.max(1000, recap.elapsed_ms, replay?.duration_ms ?? 0);
+  const end = useMemo(
+    () => Math.max(replayEnd(recap.elapsed_ms, recap.timeline), replay?.duration_ms ?? 0, ...(replay?.tracks.map((t) => t.frames.at(-1)?.at_ms ?? 0) ?? [])),
+    [recap, replay],
+  );
   const ready = !!replay;
   // Null is the end, wherever that turns out to be once the replay has loaded.
-  const [position, setPosition] = useState<number | null>(null);
-  const at = position === null ? end : Math.min(end, position);
+  const [position, setPosition] = useState<number | null>(moment ?? null);
+  // Until the replay is here nothing can move, so the page shows the result.
+  const at = position === null || !ready ? end : Math.min(end, position);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<Speed>('10');
   const [picked, setPicked] = useState<Showing | null>(null);
@@ -100,12 +106,21 @@ export function Replay({ recap, replay, status, aside, locked }: {
   const events = useMemo(() => recap.timeline.filter((e) => e.type === 'judged').map((e) => e.at_ms), [recap]);
   const total = Math.max(1, ...recap.players.map((p) => p.total_tests));
   const finished = at >= end;
+  const root = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (ready && moment !== undefined) root.current?.scrollIntoView({ block: 'start' });
+  }, [ready, moment]);
 
   useEffect(() => {
     if (!playing) return;
     let last = performance.now();
     let frame = requestAnimationFrame(function step(now) {
-      const delta = (now - last) * Number(speed);
+      // A background tab that wakes up must not fast-forward through the duel.
+      const delta = Math.max(0, Math.min(250, now - last)) * Number(speed);
+      if (delta < 50) {
+        frame = requestAnimationFrame(step);
+        return;
+      }
       last = now;
       setPosition((t) => Math.min(end, (t ?? end) + delta));
       frame = requestAnimationFrame(step);
@@ -116,6 +131,7 @@ export function Replay({ recap, replay, status, aside, locked }: {
 
   // Moving through time means watching the editors again, whatever was on show before.
   const seek = (ms: number) => {
+    setPlaying(false);
     setPicked(null);
     setPosition(Math.min(end, Math.max(0, ms)));
   };
@@ -124,7 +140,8 @@ export function Replay({ recap, replay, status, aside, locked }: {
     if (finished) setPosition(0);
     setPlaying(!playing);
   };
-  const jump = (dir: 1 | -1) => seek(dir > 0 ? (events.find((t) => t > at + 50) ?? end) : (events.findLast((t) => t < at - 1500) ?? 0));
+  const jump = (dir: 1 | -1) => seek(adjacentVerdict(events, at, dir, end));
+  const link = typeof window === 'undefined' ? '' : `${window.location.origin}/duels/${recap.code}/recap?t=${Math.floor(at)}`;
   const changeSpeed = (d: number) => setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, Math.max(0, SPEEDS.indexOf(speed) + d))]!);
   useShortcut('replayToggle', toggle, ready);
   useShortcut('replayBack', () => seek(at - 5000), ready);
@@ -143,19 +160,19 @@ export function Replay({ recap, replay, status, aside, locked }: {
   }));
   const [a, b] = sides;
   return (
-    <section aria-label="The duel" className="replay">
+    <section ref={root} id="replay" aria-label="The duel" className="replay">
       <div className="replay-deck" data-live={ready || undefined}>
         <div className="replay-bar">
           {ready ? (
             <>
               <div className="replay-keys">
-                <IconButton label="Previous submission" shortcut="replayPrevEvent" onClick={() => jump(-1)}>
+                <IconButton label="Previous verdict" shortcut="replayPrevEvent" onClick={() => jump(-1)}>
                   <SkipBack size={18} aria-hidden />
                 </IconButton>
                 <Button className="replay-toggle" icon={playing ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />} onClick={toggle}>
                   {playing ? 'Pause' : finished ? 'Replay' : 'Play'}
                 </Button>
-                <IconButton label="Next submission" shortcut="replayNextEvent" onClick={() => jump(1)}>
+                <IconButton label="Next verdict" shortcut="replayNextEvent" onClick={() => jump(1)}>
                   <SkipForward size={18} aria-hidden />
                 </IconButton>
               </div>
@@ -181,18 +198,20 @@ export function Replay({ recap, replay, status, aside, locked }: {
       </div>
       <div className="recap-grid">
         <div>
-          <h2 className="h2">How it went</h2>
+          <div className="timeline-head">
+            <h2 className="h2">How it went</h2>
+            {ready && (
+              <CopyButton text={link} label="Copy a link to this moment">
+                Copy timestamp
+              </CopyButton>
+            )}
+          </div>
           <TimelineChart
             recap={recap}
             end={end}
             at={at}
             onSeek={
-              ready
-                ? (ms) => {
-                    setPlaying(false);
-                    seek(ms);
-                  }
-                : undefined
+              ready ? seek : undefined
             }
           />
         </div>

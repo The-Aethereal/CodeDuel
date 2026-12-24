@@ -5,7 +5,7 @@ import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from
 import { ChartTip, LineKey, niceTicks, TableView } from '@/components/charts/parts';
 import { VerdictLabel } from '@/components/verdict';
 import { formatElapsed, verdictTone, type Tone } from '@/lib/format';
-import { offlineSpans, scoreAt, scoreSteps } from '@/lib/replay';
+import { chartTime, offlineSpans, scoreAt, scoreSteps } from '@/lib/replay';
 import { useWidth } from '@/lib/use-width';
 
 const PLOT = 210;
@@ -50,11 +50,11 @@ export function TimelineChart({ recap, end, at, onSeek }: { recap: DuelRecap; en
   const path = (d: (typeof data)[number]) => d.steps.map((s, i) => (i === 0 ? `M${x(0)} ${y(0)}` : `H${x(s.at)}V${y(s.passed)}`)).join('') + `H${x(end)}`;
   const describe = (ms: number) => data.map((d) => `${d.p.username} ${scoreAt(d.steps, ms).passed}`).join(', ');
 
-  const msAt = (e: PointerEvent<SVGSVGElement>) =>
-    Math.round(Math.min(1, Math.max(0, (e.clientX - e.currentTarget.getBoundingClientRect().left - M.left) / inner)) * end);
+  const msAt = (e: PointerEvent<SVGSVGElement>) => chartTime(e.clientX - e.currentTarget.getBoundingClientRect().left - M.left, inner, end);
   const onKeyDown = (e: KeyboardEvent) => {
-    // Left and right are the replay's own shortcuts and work from anywhere on the page.
-    const to = { ArrowUp: at + 5_000, ArrowDown: at - 5_000, PageUp: at + 60_000, PageDown: at - 60_000, Home: 0, End: end }[e.key];
+    // Finer than the page's own shortcuts, which move five seconds from anywhere.
+    const step = e.shiftKey ? 5_000 : 1_000;
+    const to = { ArrowRight: at + step, ArrowLeft: at - step, ArrowUp: at + 5_000, ArrowDown: at - 5_000, PageUp: at + 60_000, PageDown: at - 60_000, Home: 0, End: end }[e.key];
     if (to === undefined) return;
     e.preventDefault();
     onSeek?.(to);
@@ -176,7 +176,13 @@ export function TimelineChart({ recap, end, at, onSeek }: { recap: DuelRecap; en
         rows={recap.timeline
           .filter((e) => e.type === 'judged' && e.status)
           .map((e) => [
-            formatElapsed(e.at_ms),
+            onSeek ? (
+              <button key="time" type="button" className="jump" onClick={() => onSeek(e.at_ms)}>
+                {formatElapsed(e.at_ms)}
+              </button>
+            ) : (
+              formatElapsed(e.at_ms)
+            ),
             recap.players.find((p) => p.id === e.user_id)?.username ?? '',
             <VerdictLabel key="v" status={e.status!} />,
             `${e.passed_tests ?? 0}/${e.total_tests ?? total}`,

@@ -92,7 +92,7 @@ function Headline({ recap }: { recap: DuelRecap }) {
   );
 }
 
-export function RecapView({ code, initial }: { code: string; initial: DuelRecap | null }) {
+export function RecapView({ code, initial, moment }: { code: string; initial: DuelRecap | null; moment?: number | undefined }) {
   const session = useSession();
   const qc = useQueryClient();
   const signedIn = session.status === 'authenticated';
@@ -135,6 +135,8 @@ export function RecapView({ code, initial }: { code: string; initial: DuelRecap 
   }
   const h = recapHeadline(recap);
   const url = typeof window === 'undefined' ? '' : window.location.origin + `/duels/${recap.code}/recap`;
+  // Someone sent here to see one moment still lands on it after signing in.
+  const next = `/duels/${recap.code}/recap${moment === undefined ? '' : `?t=${moment}`}`;
   const signedOut = session.status === 'anonymous';
   // The recap a visitor's server rendered carries no code. A signed-in one arrives a moment later.
   const codeless = recap.players.every((p) => p.source_code === null) && recap.players.some((p) => p.best);
@@ -162,6 +164,8 @@ export function RecapView({ code, initial }: { code: string; initial: DuelRecap 
         <span>{formatDate(recap.ended_at)}</span>
       </p>
       <Replay
+        key={`${recap.code}:${moment}`}
+        moment={moment}
         recap={recap}
         replay={replay.data}
         aside={<Compare recap={recap} />}
@@ -185,7 +189,7 @@ export function RecapView({ code, initial }: { code: string; initial: DuelRecap 
         }
         locked={
           signedOut ? (
-            <EmptyState className="code-locked" title="Sign in to read the code" action={<ButtonLink href={`/login?next=/duels/${recap.code}/recap`}>Sign in</ButtonLink>}>
+            <EmptyState className="code-locked" title="Sign in to read the code" action={<ButtonLink href={`/login?next=${encodeURIComponent(next)}`}>Sign in</ButtonLink>}>
               Both solutions and the full replay are open to anyone with an account.
             </EmptyState>
           ) : codeless ? (
