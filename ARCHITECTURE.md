@@ -118,8 +118,11 @@ plus a quarter of the player's rating deviation and grows by 8 points a second. 
 reach, so someone who has just joined is not given a lopsided match because the other has waited long. Two
 players who just met are paired again only if nobody else is there.
 
-Clients send a heartbeat; after 30 seconds without one the player leaves the queue. Leaving, timing out and
-being matched all go through one atomic Redis script that removes the player, so only one of them can happen.
+After 30 seconds without a heartbeat a player can time out. The matchmaker scans for candidates, then
+rechecks the queue ticket and heartbeat inside Redis before removing either player. A fresh heartbeat
+cancels a stale timeout. Leaving and rejoining creates a new ticket, so an old pairing cannot consume it.
+If duel creation fails, the matchmaker restores an eligible player’s waiting time only if neither queue
+already holds a newer entry. A process crash between removal and creation can still require a fresh join.
 
 Ratings use Glicko-2, starting at 1200 with a deviation of 350. Elo with a fixed K moves a newcomer and a
 veteran by the same amount; Glicko-2 moves uncertain ratings quickly and settled ones slowly. The deviation
