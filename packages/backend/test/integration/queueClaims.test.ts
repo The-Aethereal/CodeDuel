@@ -62,3 +62,21 @@ it('a failed match cannot overwrite a newer mode or heartbeat', async () => {
   expect(await redis.hlen(queueKey('casual'))).toBe(1);
   expect(await redis.zscore(BEATS, 'a')).toBe(String(now + 300));
 });
+
+it('a leave during creation prevents only that player from being restored after a failure', async () => {
+  const a = await join('a');
+  const b = await join('b');
+  const pair = await claimScanned(redis, 'ranked', [a, b], now);
+  expect(pair?.size).toBe(2);
+  await removeWaiting(redis, 'a');
+  await enqueue(redis, 'ranked', a, now, 'restore');
+  await enqueue(redis, 'ranked', b, now, 'restore');
+  expect(await redis.hkeys(ranked)).toEqual(['b']);
+  expect(await redis.zscore(BEATS, 'a')).toBeNull();
+  const restored = JSON.parse((await redis.hget(ranked, 'b'))!);
+  expect(restored.joinedAt).toBe(b.joinedAt);
+  expect(restored).not.toEqual(b);
+  await removeWaiting(redis, 'b');
+  await enqueue(redis, 'ranked', b, now, 'restore');
+  expect(await redis.hlen(ranked)).toBe(0);
+});
