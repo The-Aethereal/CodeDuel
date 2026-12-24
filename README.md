@@ -130,3 +130,8 @@ and hardening the judge.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) covers the workflow and how to add a problem. Report security problems
 privately, as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE), problems included. The Geist fonts in `packages/frontend/src/assets/fonts` are by Vercel, under
+the [SIL Open Font License](https://github.com/vercel/geist-font/blob/main/LICENSE.txt).

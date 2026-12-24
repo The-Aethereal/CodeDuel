@@ -2,6 +2,7 @@
   "name": "codeduel",
   "version": "2.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Real-time 1v1 competitive programming: ranked duels, a sandboxed judge and code replay.",
   "engines": {
     "node": ">=22.12"
