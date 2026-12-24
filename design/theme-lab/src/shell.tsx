@@ -112,9 +112,12 @@ function Lab() {
       if (e.origin === location.origin && e.data?.type === 'lab-go') set({ screen: e.data.screen });
     };
     addEventListener('keydown', onKey);
+    const onHash = () => setS(read());
+    addEventListener('hashchange', onHash);
     addEventListener('message', onMessage);
     return () => {
       removeEventListener('keydown', onKey);
+      removeEventListener('hashchange', onHash);
       removeEventListener('message', onMessage);
     };
   }, [onKey, set]);
