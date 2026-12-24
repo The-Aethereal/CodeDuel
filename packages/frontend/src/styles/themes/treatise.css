@@ -70,7 +70,7 @@
 [data-theme='treatise'] :is(.hint, .tally-of, .mode-wait) .num, [data-theme='treatise'] .fencer-meta .verdict { font-style: normal; }
 [data-theme='treatise'] .table .compare th, [data-theme='treatise'] .compare th:is(.you, .opp) { font-style: normal; font-size: 16px; }
 [data-theme='treatise'] .table { font-size: 15.5px; }
-[data-theme='treatise'] .num { font-size: 0.86em; }
+[data-theme='treatise'] .num { font-size: max(12px, 0.86em); }
 [data-theme='treatise'] .h2 { font-size: 27px; }
 [data-theme='treatise'] .h1 { font-size: 36px; letter-spacing: -0.02em; }
 [data-theme='treatise'] .h3 { font-size: 18px; font-weight: 560; }
@@ -107,10 +107,10 @@
 [data-theme='treatise'] .btn[data-variant='primary'] .btn-face::before { border-color: rgb(252 247 236 / 0.5); }
 [data-theme='treatise'] .btn[data-variant='primary']:not(:disabled):hover .btn-face::before { border-color: var(--on-you); }
 [data-theme='treatise'] .btn:not(:disabled):active .btn-face { background: var(--fg); border-color: var(--fg); color: var(--bg); transition-duration: 0ms; --hatch-ink: transparent; }
-[data-theme='treatise'] .btn kbd { font-size: 11px; opacity: 0.85; }
+[data-theme='treatise'] .btn kbd { font-size: 12px; opacity: 0.85; }
 
 /* ── Controls ── */
-[data-theme='treatise'] :is(.seg, .input, .switch) { background: var(--raised); border-color: var(--control); }
+[data-theme='treatise'] :is(.seg, .input, .switch) { background-color: var(--raised); border-color: var(--control); }
 [data-theme='treatise'] .seg label { font-size: 16px; }
 [data-theme='treatise'] .input { font-size: 15px; height: 40px; }
 [data-theme='treatise'] .switch i { background: var(--fg); }
@@ -158,7 +158,7 @@
 [data-theme='treatise'] .situation-note h3::before { content: 'Fig. ' counter(fig) '. '; font-style: italic; color: var(--muted); }
 
 /* ── Arena ── */
-[data-theme='treatise'] .page-head { flex-direction: column; gap: 8px; }
+[data-theme='treatise'] .page-title { flex-direction: column; align-items: flex-start; gap: 8px; }
 [data-theme='treatise'] .page-head .h1 { font-size: clamp(44px, 5.4vw, 80px); font-weight: 330; letter-spacing: -0.03em; }
 [data-theme='treatise'] .page-head p { font-size: 20px; }
 [data-theme='treatise'] .queue { background: none; border: 0; border-block: var(--rule); padding-inline: 0; }
@@ -248,3 +248,12 @@
   [data-theme='treatise'] .replay-score { font-size: 32px; }
   [data-theme='treatise'] .replay-bar { gap: 10px; }
 }
+
+/* Quiet actions are words, underlined when pointed at. A dangerous one is hatched in its own ink. */
+[data-theme='treatise'] .btn[data-variant='ghost'] .btn-face { border-color: transparent; background: none; color: var(--muted); text-decoration: underline transparent; text-underline-offset: 4px; }
+[data-theme='treatise'] .btn[data-variant='ghost'] .btn-face::before, [data-theme='treatise'] .btn[data-variant='ghost'] .btn-face::after { content: none; }
+[data-theme='treatise'] .btn[data-variant='ghost']:not(:disabled):hover .btn-face { color: var(--fg); text-decoration-color: currentColor; }
+[data-theme='treatise'] .btn[data-variant='ghost']:not(:disabled):active .btn-face { background: var(--fg); color: var(--bg); }
+[data-theme='treatise'] .btn[data-variant='danger'] .btn-face { color: var(--fail); border-color: var(--fail); --hatch-ink: color-mix(in oklab, var(--fail) 28%, transparent); }
+[data-theme='treatise'] .btn[data-variant='danger']:not(:disabled):hover .btn-face { background: var(--raised); color: var(--fail); }
+[data-theme='treatise'] .btn[data-variant='danger']:not(:disabled):active .btn-face { background: var(--fail); color: var(--on-fail); }

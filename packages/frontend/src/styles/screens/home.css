@@ -24,7 +24,6 @@
 .now, .judging { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); gap: 48px clamp(32px, 5vw, 88px); align-items: start; }
 .rank-list li { display: flex; align-items: center; gap: 12px; height: var(--row); border-top: var(--bw) solid var(--line); }
 .rank-list li:last-child { border-bottom: var(--bw) solid var(--line); }
-.rank-list .name { flex: 1; }
 .rank { width: 2ch; text-align: right; color: var(--muted); }
 .judging dl > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 4px 24px; padding-block: 16px; border-top: var(--bw) solid var(--line); }
 .judging dl > div:last-child { border-bottom: var(--bw) solid var(--line); }
@@ -35,11 +34,44 @@
 @media (width < 1000px) {
   .hero { grid-template-columns: minmax(0, 1fr); row-gap: 24px; }
   .hero-side { max-width: 560px; }
-  .now, .judging, .arena-grid, .recap-grid, .queue { grid-template-columns: minmax(0, 1fr); }
+  .now, .judging { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (width < 720px) {
   .tally-of { display: none; }
   .situation-note, .situation[data-at] .situation-note { margin-left: 0; text-align: left; }
   .judging dl > div { grid-template-columns: 1fr; }
+}
+
+/* The whole height of a row opens the profile. */
+.rank-list .name { flex: 1; line-height: var(--row); }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.more-link { font-size: 14px; color: var(--muted); line-height: 24px; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 4px; transition: color var(--dur), text-decoration-color var(--dur); }
+.more-link:hover { color: var(--fg); text-decoration-color: currentColor; }
+.now[data-alone] { grid-template-columns: minmax(0, 1fr); }
+
+/* ── Blades apart: nothing to show, said with the product's own picture ── */
+/* Swords short enough to show their hilts even though they reach only a third of the way. */
+.apart { --pad: 0px; --apart-sword: clamp(23px, 5.8vw, 96px); --sword-h: var(--apart-sword); }
+.now .apart { --apart-sword: clamp(23px, 3.7vw, 58px); }
+.on-guard { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 32px; margin-top: 18px; }
+.on-guard p { flex: 1 1 280px; max-width: 54ch; color: var(--muted); }
+[data-theme='apparatus'] .apart .lane { background: none; }
+[data-theme='enamel'] .apart .lane { --sword-h: var(--apart-sword); height: calc(var(--sword-h) * 1.5); }
+[data-theme='enamel'] .apart { margin-top: 6px; }
+[data-theme='overprint'] .apart .lane { height: calc(var(--sword-h) * 1.3); }
+[data-theme='treatise'] .adrift .lede { margin-inline: 0; }
+.judging .table { width: 100%; }
+.adrift { padding-top: clamp(28px, 5vw, 72px); }
+.adrift .display-2 { margin-top: clamp(32px, 4.4vw, 60px); max-width: 17ch; text-wrap: balance; }
+.adrift .lede { margin-top: 16px; max-width: 56ch; }
+.adrift .actions { margin-top: 28px; }
+[data-theme='overprint'] .apart .epee { bottom: 0; }
+
+@media (width < 400px) {
+  [data-theme='apparatus'] .home .display { font-size: 11.6vw; }
+  /* Both ways in stay side by side on the narrowest phones. */
+  .home .hero-side .actions { flex-wrap: nowrap; gap: 10px; }
+  .home .hero-side .btn { flex: 1 1 auto; font-size: 15px; }
+  .home .hero-side .btn .btn-face { padding-inline: 12px; }
 }

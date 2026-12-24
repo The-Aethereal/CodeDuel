@@ -149,7 +149,7 @@
 [data-theme='enamel'] .switch i { width: 20px; border-radius: 3px; background: linear-gradient(90deg, transparent 6px, #9a9e93 6px 7px, transparent 7px 9px, #9a9e93 9px 10px, transparent 10px 12px, #9a9e93 12px 13px, transparent 13px), var(--raised); box-shadow: 0 0 0 1px #5d6259, inset 0 1px 0 #fff; }
 [data-theme='enamel'] .switch[aria-checked='true'] { background: var(--you); border-color: #a83e06; }
 [data-theme='enamel'] .switch[aria-checked='true'] i { background: linear-gradient(90deg, transparent 6px, #9a9e93 6px 7px, transparent 7px 9px, #9a9e93 9px 10px, transparent 10px 12px, #9a9e93 12px 13px, transparent 13px), var(--raised); }
-[data-theme='enamel'] .input { background: var(--raised); border-color: var(--control); }
+[data-theme='enamel'] .input { background-color: var(--raised); border-color: var(--control); }
 
 /* ── Home ── */
 [data-theme='enamel'] .hero { padding-top: clamp(24px, 3vw, 44px); }
@@ -238,3 +238,12 @@
   [data-theme='enamel'] .replay-bar { gap: 8px; }
   [data-theme='enamel'] .replay-score { font-size: 19px; }
 }
+
+/* Quiet actions are printed on the body, not built as keys. A dangerous one is a key with a red legend. */
+[data-theme='enamel'] .btn[data-variant='ghost'] { padding-bottom: 0; }
+[data-theme='enamel'] .btn[data-variant='ghost'] .btn-face { background: transparent; border-color: transparent; box-shadow: none; color: var(--muted); }
+[data-theme='enamel'] .btn[data-variant='ghost']:not(:disabled):hover .btn-face { background: var(--raised); color: var(--fg); box-shadow: inset 0 0 0 1px var(--line-strong); }
+[data-theme='enamel'] .btn[data-variant='ghost']:not(:disabled):active .btn-face { transform: none; background: var(--well); }
+[data-theme='enamel'] .btn[data-variant='danger'] .btn-face { color: var(--fail); }
+[data-theme='enamel'] .btn[data-variant='danger']:not(:disabled):hover .btn-face { background: #ffe9e4; border-color: var(--cap-edge); color: var(--fail); }
+[data-theme='enamel'] .skeleton { background: #c6c9c0; }

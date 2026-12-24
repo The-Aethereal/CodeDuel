@@ -14,7 +14,7 @@ import { adminApi, keys, useAdminTests } from '@/lib/queries';
 import { BulkImport } from './bulk-import';
 import type { Draft } from './problem-editor';
 
-const mono = 'font-mono text-xs leading-5';
+const mono = 'mono-area';
 const firstLine = (s: string) => {
   const line = s.split('\n').find((l) => l.trim()) ?? '';
   return line.length > 60 ? `${line.slice(0, 60)}...` : line || 'empty';
@@ -25,13 +25,13 @@ function TestForm({ initial, submit, pending, error, onCancel, label }: { initia
   const parsed = createTestCaseSchema.safeParse(v);
   return (
     <form
-      className="flex flex-col gap-3 bg-panel p-4"
+      className="test-form"
       onSubmit={(e) => {
         e.preventDefault();
         if (parsed.success) submit(v);
       }}
     >
-      <div className="grid gap-3 md:grid-cols-2">
+      <div className="desk-half">
         <Field label="Input">{(a) => <Textarea {...a} rows={8} spellCheck={false} className={mono} value={v.input_data} onChange={(e) => setV({ ...v, input_data: e.target.value })} />}</Field>
         <Field label="Expected output">{(a) => <Textarea {...a} rows={8} spellCheck={false} className={mono} value={v.expected_output} onChange={(e) => setV({ ...v, expected_output: e.target.value })} />}</Field>
       </div>
@@ -39,13 +39,13 @@ function TestForm({ initial, submit, pending, error, onCancel, label }: { initia
         <Switch label="Sample" hint="Shown in the statement and used by Run." checked={!!v.is_sample} onChange={(is_sample) => setV({ ...v, is_sample })} />
       </div>
       {v.is_sample && <Field label="Explanation">{(a) => <Textarea {...a} rows={2} value={v.explanation ?? ''} onChange={(e) => setV({ ...v, explanation: e.target.value || null })} />}</Field>}
-      {!parsed.success && <p className="text-xs text-fail">{parsed.error.issues[0]?.message}</p>}
+      {!parsed.success && <p className="error">{parsed.error.issues[0]?.message}</p>}
       <InlineError error={error} />
       <div className="flex gap-2">
-        <Button type="submit" variant="primary" size="sm" pending={pending} disabled={!parsed.success}>
+        <Button type="submit" variant="primary" pending={pending} disabled={!parsed.success}>
           {label}
         </Button>
-        <Button size="sm" variant="ghost" onClick={onCancel}>
+        <Button variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
       </div>
@@ -100,48 +100,48 @@ export function TestsTab({ problem, draft }: { problem: AdminProblem; draft: Dra
     reorder.mutate(list);
   };
   if (error && !data) return <ErrorState error={error} onRetry={() => void refetch()} />;
-  if (!data) return <SkeletonRows className="border-y border-line" />;
+  if (!data) return <SkeletonRows />;
   const samples = data.filter((t) => t.is_sample).length;
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
+        <p className="muted max-w-[68ch]">
           {plural(data.length, 'test')}, {plural(samples, 'sample')}. They run in this order, so put quick and revealing ones first.
         </p>
         <div className="flex gap-2">
-          <Button icon={<UploadSimple size={14} />} onClick={() => setImporting(true)}>
+          <Button icon={<UploadSimple size={16} aria-hidden />} onClick={() => setImporting(true)}>
             Import
           </Button>
-          <Button icon={<Plus size={14} />} onClick={() => setOpen('new')}>
+          <Button icon={<Plus size={16} aria-hidden />} onClick={() => setOpen('new')}>
             Add a test
           </Button>
         </div>
       </div>
-      <div className="border-y border-line">
+      <div>
         {data.length === 0 && open !== 'new' && <EmptyState title="No tests yet">Add them one by one, or import a zip of input and output files.</EmptyState>}
-        <ol className="divide-y divide-line">
+        <ol className={data.length > 0 ? 'test-list' : undefined}>
           {data.map((t, i) => {
             const expanded = open === t.id;
             return (
               <li key={t.id}>
-                <div className="flex h-9 items-center gap-1 pr-1 text-sm hover:bg-hover">
-                  <button type="button" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : t.id)} className="flex h-full min-w-0 flex-1 items-center gap-3 px-2 text-left">
-                    {expanded ? <CaretDown size={12} className="shrink-0 text-faint" /> : <CaretRight size={12} className="shrink-0 text-faint" />}
-                    <span className="num w-7 shrink-0 text-right text-xs text-faint">{i + 1}</span>
-                    <span className="num min-w-0 flex-1 truncate text-xs text-muted">{firstLine(t.input_data)}</span>
-                    {t.is_sample && <span className="shrink-0 text-xs text-you">sample</span>}
-                    <span className="num w-32 shrink-0 text-right text-xs text-faint">
+                <div className="test-row">
+                  <button type="button" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : t.id)} className="test-open">
+                    {expanded ? <CaretDown size={14} aria-hidden /> : <CaretRight size={14} aria-hidden />}
+                    <span className="num test-no">{i + 1}</span>
+                    <span className="num test-peek">{firstLine(t.input_data)}</span>
+                    {t.is_sample && <span className="desk-flag">sample</span>}
+                    <span className="num test-size">
                       {formatBytes(t.input_data.length)} / {formatBytes(t.expected_output.length)}
                     </span>
                   </button>
                   <IconButton size="sm" label={`Move test ${i + 1} up`} disabled={i === 0 || reorder.isPending} onClick={() => move(i, -1)}>
-                    <ArrowUp size={13} />
+                    <ArrowUp size={16} />
                   </IconButton>
                   <IconButton size="sm" label={`Move test ${i + 1} down`} disabled={i === data.length - 1 || reorder.isPending} onClick={() => move(i, 1)}>
-                    <ArrowDown size={13} />
+                    <ArrowDown size={16} />
                   </IconButton>
                   <IconButton size="sm" label={`Delete test ${i + 1}`} onClick={() => setRemoving(t)}>
-                    <Trash size={13} />
+                    <Trash size={16} />
                   </IconButton>
                 </div>
                 {expanded && <TestForm label="Save the test" initial={{ input_data: t.input_data, expected_output: t.expected_output, is_sample: t.is_sample, explanation: t.explanation }} pending={update.isPending} error={update.error} onCancel={() => setOpen(null)} submit={(v) => update.mutate({ id: t.id, v })} />}

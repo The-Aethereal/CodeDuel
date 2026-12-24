@@ -1,9 +1,11 @@
 'use client';
 
+import { ArrowRight } from '@phosphor-icons/react';
 import type { DuelView } from '@codeduel/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { Digits } from '@/components/digits';
 import { Piste } from '@/components/piste';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/states';
@@ -28,7 +30,7 @@ export function resultText(view: DuelView, meId: string | null): { title: string
   }
 }
 
-export function RematchButton({ view, meId, onView }: { view: DuelView; meId: string; onView: (v: DuelView) => void }) {
+export function RematchButton({ view, meId, onView, size = 'md' }: { view: DuelView; meId: string; onView: (v: DuelView) => void; size?: 'sm' | 'md' }) {
   const router = useRouter();
   const offered = view.rematch.offered_by.includes(meId);
   const theirs = view.rematch.offered_by.some((id) => id !== meId);
@@ -40,14 +42,48 @@ export function RematchButton({ view, meId, onView }: { view: DuelView; meId: st
     // Only pull people who agreed to a rematch; someone reading the recap should not be moved.
     if (next && next !== old && offered) router.push(`/duels/${next}`);
   }, [next, old, offered, router]);
-  if (next) return <ButtonLink href={`/duels/${next}`}>Go to the rematch</ButtonLink>;
+  if (next) return <ButtonLink size={size} href={`/duels/${next}`}>Go to the rematch</ButtonLink>;
   return (
     <>
-      <Button variant={theirs ? 'primary' : 'secondary'} disabled={offered} pending={m.isPending} onClick={() => m.mutate()}>
+      <Button size={size} variant={theirs ? 'primary' : 'secondary'} disabled={offered} pending={m.isPending} onClick={() => m.mutate()}>
         {offered ? 'Rematch offered' : theirs ? 'Accept the rematch' : 'Offer a rematch'}
       </Button>
       <InlineError error={m.error} />
     </>
+  );
+}
+
+/** How it ended for the person looking. A spectator sees a neutral result in the winner's colour. */
+function side(view: DuelView, meId: string | null): 'win' | 'loss' | 'draw' {
+  if (!view.winner_id) return 'draw';
+  const left = view.players.find((p) => p.id === meId) ?? view.players[0];
+  return view.winner_id === left?.id ? 'win' : 'loss';
+}
+const offeredByOther = (view: DuelView, meId: string | null) => view.rematch.offered_by.some((id) => id !== meId);
+
+/** What stays above the code once the result has been put away. */
+export function OutcomeStrip({ view, meId, onView }: { view: DuelView; meId: string; onView: (v: DuelView) => void }) {
+  const { title, reason } = resultText(view, meId);
+  const me = view.players.find((p) => p.id === meId);
+  return (
+    <div className="outcome" data-result={side(view, meId)}>
+      <p className="outcome-title">{title}</p>
+      <p className="outcome-text">
+        {reason}
+        {view.rated && me?.rating_change != null && (
+          <>
+            {' '}
+            Rating <span className="num strong">{formatRating(me.rating)}</span> <span className="num">({formatDelta(me.rating_change)})</span>.
+          </>
+        )}
+      </p>
+      <div className="outcome-act">
+        <RematchButton view={view} meId={meId} onView={onView} size="sm" />
+        <ButtonLink size="sm" href={`/duels/${view.code}/recap`}>
+          Recap and replay
+        </ButtonLink>
+      </div>
+    </div>
   );
 }
 
@@ -56,42 +92,51 @@ export function ResultSummary({ view, meId, onView }: { view: DuelView; meId: st
   const left = me ?? view.players[0];
   const right = view.players.find((p) => p.id !== left?.id);
   const { title, reason } = resultText(view, meId);
+  const total = Math.max(left?.total_tests ?? 0, right?.total_tests ?? 0);
+  const rated = view.rated && left?.rating_change != null && right?.rating_change != null;
   return (
-    <div className="flex flex-col gap-5">
+    <div className="result" data-result={side(view, meId)}>
       <div role="status">
-        <p className="text-2xl font-semibold tracking-tight">{title}</p>
-        <p className="mt-0.5 text-sm text-muted">{reason}</p>
+        <p className="result-word">{title}</p>
+        <p className="result-reason">{reason}</p>
       </div>
-      <div>
-        <div className="mb-1.5 flex justify-between text-sm">
-          <span className="font-medium text-you">{left?.username}</span>
-          <span className="font-medium text-opp">{right?.username}</span>
-        </div>
-        <Piste size="lg" total={Math.max(left?.total_tests ?? 0, right?.total_tests ?? 0)} left={left?.passed_tests ?? 0} right={right?.passed_tests ?? 0} leftName={left?.username ?? ''} rightName={right?.username ?? ''} />
-        <div className="mt-1 flex justify-between text-xs text-muted">
-          {[left, right].map((p) => p && (
-            <span key={p.id} className="num">
-              {p.passed_tests}/{p.total_tests || '\u2013'} in {p.attempts} {p.attempts === 1 ? 'attempt' : 'attempts'}
-            </span>
-          ))}
-        </div>
+      <div className="result-bout">
+        {([[left, 'you'], [right, 'opp']] as const).map(
+          ([p, s]) =>
+            p && (
+              <div key={p.id} className="result-side" data-side={s}>
+                <span className="name">{p.username}</span>
+                <span className="score" data-side={s}>
+                  <Digits value={String(p.passed_tests).padStart(2, '0')} />
+                  <span className="score-of">/{p.total_tests || '\u2013'}</span>
+                </span>
+                <span className="muted">
+                  in <span className="num">{p.attempts}</span> {p.attempts === 1 ? 'attempt' : 'attempts'}
+                </span>
+              </div>
+            ),
+        )}
+        <Piste size="lg" total={total} left={left?.passed_tests ?? 0} right={right?.passed_tests ?? 0} leftName={left?.username ?? ''} rightName={right?.username ?? ''} />
       </div>
-      {view.rated && left?.rating_change != null && right?.rating_change != null ? (
-        <div className="flex justify-between border-y border-line py-3">
+      {rated ? (
+        <div className="result-ratings">
           {[left, right].map((p, i) => (
-            <div key={p.id} className={i ? 'text-right' : ''}>
-              <p className="text-xs text-faint">{i ? right.username : me ? 'Your rating' : left.username}</p>
-              <p className="num text-lg">
-                {formatRating(p.rating)} <span className="text-sm text-muted">{formatDelta(p.rating_change!)}</span>
+            <div key={p.id} data-side={i ? 'opp' : 'you'}>
+              <p className="label">{i ? right.username : me ? 'Your rating' : left.username}</p>
+              <p>
+                <span className="num muted">{formatRating(p.rating - p.rating_change!)}</span>
+                <ArrowRight size={16} aria-label="to" />
+                <span className="result-rating num">{formatRating(p.rating)}</span>
+                <span className="num">{formatDelta(p.rating_change!)}</span>
               </p>
             </div>
           ))}
         </div>
       ) : (
-        <p className="border-y border-line py-2.5 text-xs text-muted">{view.rated ? 'No rating changed.' : 'A casual duel, so no rating changed.'}</p>
+        <p className="result-none">{view.rated ? 'No rating changed.' : 'A casual duel, so no rating changed.'}</p>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        <ButtonLink variant={view.rematch.offered_by.some((id) => id !== meId) ? 'secondary' : 'primary'} href={`/duels/${view.code}/recap`}>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <ButtonLink variant={offeredByOther(view, meId) ? 'secondary' : 'primary'} href={`/duels/${view.code}/recap`}>
           Recap and replay
         </ButtonLink>
         {me && meId && <RematchButton view={view} meId={meId} onView={onView} />}

@@ -84,7 +84,7 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .switch:hover { border-color: var(--fg); }
 .switch[aria-checked='true'] { background: var(--you); border-color: var(--you); }
 .switch[aria-checked='true'] i { transform: translateX(20px); background: var(--on-you); }
-.tabs { display: flex; align-self: stretch; overflow-x: auto; scrollbar-width: none; }
+.tabs { position: relative; display: flex; align-self: stretch; overflow-x: auto; scrollbar-width: none; }
 .tabs button { position: relative; padding-inline: 12px; font-size: 14px; font-weight: 500; color: var(--muted); white-space: nowrap; transition: color var(--dur), background var(--dur); }
 .tabs button:hover, .tabs button[aria-selected='true'] { color: var(--fg); }
 .tabs button::after { content: ''; position: absolute; inset: auto 12px 0; height: 2px; background: var(--fg); transform: scaleX(0); transition: transform calc(var(--dur) * 1.5) var(--ease); }
@@ -108,7 +108,7 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .piste-scale { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--cell-gap); margin-top: 8px; font: 500 11px / 1 var(--font-data); color: var(--faint); text-align: center; }
 
 /* ── Tables ── */
-.table { font-size: 14px; }
+.table { width: 100%; font-size: 14px; }
 .table th { font: var(--label-weight) var(--label-size) / 1.2 var(--font-label); letter-spacing: var(--label-track); text-transform: var(--label-case); color: var(--muted); text-align: left; }
 .table th.r { text-align: right; }
 .table th, .table td { height: var(--row); padding-inline: 10px; border-bottom: var(--bw) solid var(--line); }
@@ -156,7 +156,7 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .sample figcaption { color: var(--muted); font-size: 13px; }
 .sample pre { font: 14px / 1.5 var(--font-code); margin-top: 2px; }
 .sample > p { grid-column: 1 / -1; padding: 8px 14px; border-top: var(--bw) solid var(--line-strong); color: var(--muted); }
-.verdict { font-weight: 600; }
+.verdict { font-weight: 600; text-decoration: none; }
 .verdict[data-tone='pass'] { color: var(--pass); }
 .verdict[data-tone='fail'] { color: var(--fail); }
 .verdict[data-tone='slow'] { color: var(--slow); }
@@ -256,3 +256,6 @@ fieldset.field .label { margin-bottom: 7px; }
 .page-head { margin-bottom: clamp(20px, 2.4vw, 34px); }
 .home-link { display: flex; align-items: center; min-height: 32px; }
 .footer button { min-height: 24px; }
+/* Whatever a theme does to single-line fields, a text area keeps reading type and its own height. */
+[data-theme] textarea.input-area { height: auto; min-height: 88px; font-size: 15px; font-weight: 400; letter-spacing: 0; text-transform: none; line-height: 1.5; }
+[data-theme] textarea.input-area.font-mono { font: 400 14px / 1.55 var(--font-code); }

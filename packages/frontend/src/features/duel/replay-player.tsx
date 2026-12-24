@@ -1,14 +1,15 @@
 'use client';
 
 import { Pause, Play, SkipBack, SkipForward } from '@phosphor-icons/react';
-import { LANGUAGES, type DuelRecap, type DuelReplay } from '@codeduel/shared';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { LANGUAGES, type DuelRecap, type DuelRecapPlayer, type DuelReplay } from '@codeduel/shared';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CodeEditor, type EditorInstance } from '@/components/code-editor';
+import { Digits } from '@/components/digits';
 import { Piste } from '@/components/piste';
-import { IconButton } from '@/components/ui/button';
+import { Button, IconButton } from '@/components/ui/button';
+import { CopyButton } from '@/components/ui/copy-button';
 import { Segmented } from '@/components/ui/field';
 import { TabList } from '@/components/ui/tabs';
-import { cn } from '@/lib/cn';
 import { formatElapsed } from '@/lib/format';
 import { frameAt, scoreAt, scoreSteps } from '@/lib/replay';
 import { useMedia } from '@/lib/use-media';
@@ -17,40 +18,50 @@ import { TimelineChart } from './timeline-chart';
 
 const SPEEDS = ['1', '4', '10', '30'] as const;
 type Speed = (typeof SPEEDS)[number];
+type Showing = 'typed' | 'best';
+type Frames = DuelReplay['tracks'][number]['frames'];
+const NO_FRAMES: Frames = [];
 
-function Track({ frames, at, side, username, total, passed }: { frames: DuelReplay['tracks'][number]['frames']; at: number; side: 'you' | 'opp'; username: string; total: number; passed: number }) {
+/** One player's code: either what their editor held at this moment, or the best solution they submitted. */
+function CodePane({ player, side, showing, frames, at, score, tabbed }: { player: DuelRecapPlayer; side: 'you' | 'opp'; showing: Showing; frames: Frames; at: number; score: string; tabbed: boolean }) {
   const editor = useRef<EditorInstance | null>(null);
   const index = frameAt(frames, at);
-  const frame = frames[Math.max(0, index)];
-  const source = index < 0 ? '' : (frame?.source ?? '');
+  const best = showing === 'best';
+  const source = best ? (player.source_code ?? '') : index < 0 ? '' : frames[index]!.source;
+  const language = best ? player.best?.language : frames[Math.max(0, index)]?.language;
+  const missing = best ? !player.source_code || !player.best : frames.length === 0;
   const previous = useRef('');
   useEffect(() => {
     const before = previous.current.split('\n');
     const after = source.split('\n');
     previous.current = source;
+    if (best) return editor.current?.setScrollTop(0);
     const line = after.findIndex((l, i) => l !== before[i]);
     // Follow the typing, as if looking over the player's shoulder.
     if (line >= 0) editor.current?.revealLineInCenterIfOutsideViewport(line + 1);
-  }, [source]);
+  }, [source, best]);
   return (
-    <section aria-label={`${username}'s editor`} className="flex min-w-0 flex-col">
-      <header className="flex h-8 items-center gap-2 border-b border-line bg-panel px-3 text-xs">
-        <i aria-hidden className={cn('h-3 w-1', side === 'you' ? 'bg-you' : 'bg-opp')} />
-        <span className="truncate font-medium">{username}</span>
-        <span className="text-faint">{frame ? LANGUAGES[frame.language].name : ''}</span>
-        <span className="num ml-auto text-muted">
-          {passed}/{total}
-        </span>
+    <section
+      className="pane"
+      data-side={side}
+      {...(tabbed ? { role: 'tabpanel', id: `replay-panel-${player.id}`, 'aria-labelledby': `replay-tab-${player.id}` } : { 'aria-label': best ? `${player.username}'s best solution` : `${player.username}'s editor` })}
+    >
+      <header className="pane-bar">
+        <span className="name">{player.username}</span>
+        {language && <span className="pane-note">{LANGUAGES[language].name}</span>}
+        <span className="spring" />
+        <span className="num">{score}</span>
+        {source && <CopyButton text={source} label={`Copy ${player.username}'s code`} />}
       </header>
-      {frames.length === 0 ? (
-        <p className="p-4 text-sm text-muted">Nothing was recorded for {username}.</p>
+      {missing ? (
+        <p className="p-4 text-muted">{best ? `${player.username} did not submit anything.` : `Nothing was recorded for ${player.username}.`}</p>
       ) : (
         <CodeEditor
-          className="h-[46dvh] min-h-64"
+          className="flex-1"
           compact
           readOnly
-          label={`${username}'s code at ${formatElapsed(at)}`}
-          language={frame?.language ?? 'plaintext'}
+          label={best ? `${player.username}'s solution` : `${player.username}'s code at ${formatElapsed(at)}`}
+          language={language ?? 'plaintext'}
           value={source}
           onReady={(e) => {
             editor.current = e;
@@ -61,16 +72,34 @@ function Track({ frames, at, side, username, total, passed }: { frames: DuelRepl
   );
 }
 
-export function ReplayPlayer({ recap, replay }: { recap: DuelRecap; replay: DuelReplay }) {
-  const end = Math.max(1000, replay.duration_ms, recap.elapsed_ms);
-  const [at, setAt] = useState(0);
+/**
+ * The bout, start to finish. One playhead drives the score, the strip, the chart and both editors. It
+ * opens at the end, on the result. Without a replay the same view stands still: the chart can be read
+ * and the code is what each player submitted.
+ */
+export function Replay({ recap, replay, status, aside, locked }: {
+  recap: DuelRecap;
+  replay: DuelReplay | undefined;
+  /** What to say in place of the controls while there is nothing to control. */
+  status: ReactNode;
+  aside: ReactNode;
+  /** Stands in for the code when the visitor may not read it, or it is still on its way. */
+  locked: ReactNode;
+}) {
+  const end = Math.max(1000, recap.elapsed_ms, replay?.duration_ms ?? 0);
+  const ready = !!replay;
+  // Null is the end, wherever that turns out to be once the replay has loaded.
+  const [position, setPosition] = useState<number | null>(null);
+  const at = position === null ? end : Math.min(end, position);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<Speed>('10');
+  const [picked, setPicked] = useState<Showing | null>(null);
   const [mobile, setMobile] = useState(recap.players[0]?.id ?? '');
   const wide = useMedia('(min-width: 860px)', true);
   const steps = useMemo(() => recap.players.map((p) => scoreSteps(recap.timeline, p.id)), [recap]);
   const events = useMemo(() => recap.timeline.filter((e) => e.type === 'judged').map((e) => e.at_ms), [recap]);
   const total = Math.max(1, ...recap.players.map((p) => p.total_tests));
+  const finished = at >= end;
 
   useEffect(() => {
     if (!playing) return;
@@ -78,78 +107,130 @@ export function ReplayPlayer({ recap, replay }: { recap: DuelRecap; replay: Duel
     let frame = requestAnimationFrame(function step(now) {
       const delta = (now - last) * Number(speed);
       last = now;
-      setAt((t) => Math.min(end, t + delta));
+      setPosition((t) => Math.min(end, (t ?? end) + delta));
       frame = requestAnimationFrame(step);
     });
     return () => cancelAnimationFrame(frame);
   }, [playing, speed, end]);
-  const finished = at >= end;
   if (finished && playing) setPlaying(false);
 
-  const seek = (ms: number) => setAt(Math.min(end, Math.max(0, ms)));
+  // Moving through time means watching the editors again, whatever was on show before.
+  const seek = (ms: number) => {
+    setPicked(null);
+    setPosition(Math.min(end, Math.max(0, ms)));
+  };
   const toggle = () => {
-    if (finished) setAt(0);
+    setPicked(null);
+    if (finished) setPosition(0);
     setPlaying(!playing);
   };
   const jump = (dir: 1 | -1) => seek(dir > 0 ? (events.find((t) => t > at + 50) ?? end) : (events.findLast((t) => t < at - 1500) ?? 0));
   const changeSpeed = (d: number) => setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, Math.max(0, SPEEDS.indexOf(speed) + d))]!);
-  useShortcut('replayToggle', toggle);
-  useShortcut('replayBack', () => seek(at - 5000));
-  useShortcut('replayForward', () => seek(at + 5000));
-  useShortcut('replayPrevEvent', () => jump(-1));
-  useShortcut('replayNextEvent', () => jump(1));
-  useShortcut('replayFaster', () => changeSpeed(1));
-  useShortcut('replaySlower', () => changeSpeed(-1));
+  useShortcut('replayToggle', toggle, ready);
+  useShortcut('replayBack', () => seek(at - 5000), ready);
+  useShortcut('replayForward', () => seek(at + 5000), ready);
+  useShortcut('replayPrevEvent', () => jump(-1), ready);
+  useShortcut('replayNextEvent', () => jump(1), ready);
+  useShortcut('replayFaster', () => changeSpeed(1), ready);
+  useShortcut('replaySlower', () => changeSpeed(-1), ready);
 
-  const tracks = recap.players.map((p, i) => ({
+  const showing: Showing = !ready ? 'best' : (picked ?? (finished ? 'best' : 'typed'));
+  const sides = recap.players.map((p, i) => ({
     p,
     side: i === 0 ? ('you' as const) : ('opp' as const),
-    frames: replay.tracks.find((t) => t.user_id === p.id)?.frames ?? [],
-    passed: scoreAt(steps[i]!, at).passed,
+    frames: replay?.tracks.find((t) => t.user_id === p.id)?.frames ?? NO_FRAMES,
+    passed: finished ? p.best_passed : scoreAt(steps[i]!, at).passed,
   }));
-  const visible = wide ? tracks : tracks.filter((t) => t.p.id === mobile);
+  const [a, b] = sides;
   return (
-    <div>
-      <TimelineChart recap={recap} playhead={at} onSeek={seek} />
-      <div className="mt-4 overflow-hidden rounded-md border border-line">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-line bg-panel px-2 py-1.5">
-          <IconButton label="Previous submission" shortcut="replayPrevEvent" onClick={() => jump(-1)}>
-            <SkipBack size={16} />
-          </IconButton>
-          <IconButton label={playing ? 'Pause' : finished ? 'Play again' : 'Play'} shortcut="replayToggle" onClick={toggle} className="text-fg!">
-            {playing ? <Pause size={17} /> : <Play size={17} />}
-          </IconButton>
-          <IconButton label="Next submission" shortcut="replayNextEvent" onClick={() => jump(1)}>
-            <SkipForward size={16} />
-          </IconButton>
-          <span className="num w-[104px] text-xs">
-            {formatElapsed(at)} <span className="text-faint">/ {formatElapsed(end)}</span>
-          </span>
-          <input
-            type="range"
-            aria-label="Position in the duel"
-            aria-valuetext={formatElapsed(at)}
-            min={0}
-            max={end}
-            step={250}
-            value={at}
-            onChange={(e) => seek(e.target.valueAsNumber)}
-            className="order-last h-5 min-w-40 flex-1 basis-full accent-you sm:order-none sm:basis-0"
+    <section aria-label="The duel" className="replay">
+      <div className="replay-deck" data-live={ready || undefined}>
+        <div className="replay-bar">
+          {ready ? (
+            <>
+              <div className="replay-keys">
+                <IconButton label="Previous submission" shortcut="replayPrevEvent" onClick={() => jump(-1)}>
+                  <SkipBack size={18} aria-hidden />
+                </IconButton>
+                <Button className="replay-toggle" icon={playing ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />} onClick={toggle}>
+                  {playing ? 'Pause' : finished ? 'Replay' : 'Play'}
+                </Button>
+                <IconButton label="Next submission" shortcut="replayNextEvent" onClick={() => jump(1)}>
+                  <SkipForward size={18} aria-hidden />
+                </IconButton>
+              </div>
+              <p className="replay-time num">
+                <span className="strong">{formatElapsed(at)}</span> / {formatElapsed(end)}
+              </p>
+              <Segmented hideLabel label="Speed" className="replay-speed" value={speed} onChange={setSpeed} options={SPEEDS.map((s) => ({ value: s, label: `${s}x` }))} />
+            </>
+          ) : (
+            <div className="replay-status">{status}</div>
+          )}
+          <p className="replay-score num">
+            <span className="you">
+              <Digits value={String(a?.passed ?? 0)} />
+            </span>
+            <span className="muted"> to </span>
+            <span className="opp">
+              <Digits value={String(b?.passed ?? 0)} />
+            </span>
+          </p>
+        </div>
+        <Piste size="lg" total={total} left={a?.passed ?? 0} right={b?.passed ?? 0} leftName={a?.p.username ?? ''} rightName={b?.p.username ?? ''} />
+      </div>
+      <div className="recap-grid">
+        <div>
+          <h2 className="h2">How it went</h2>
+          <TimelineChart
+            recap={recap}
+            end={end}
+            at={at}
+            onSeek={
+              ready
+                ? (ms) => {
+                    setPlaying(false);
+                    seek(ms);
+                  }
+                : undefined
+            }
           />
-          <Segmented hideLabel label="Speed" value={speed} onChange={setSpeed} options={SPEEDS.map((s) => ({ value: s, label: `${s}x` }))} />
         </div>
-        <div className="border-b border-line px-3 py-2">
-          <Piste size="sm" total={total} left={tracks[0]?.passed ?? 0} right={tracks[1]?.passed ?? 0} leftName={tracks[0]?.p.username ?? ''} rightName={tracks[1]?.p.username ?? ''} />
-        </div>
-        {!wide && (
-          <TabList label="Player" idBase="replay" value={mobile} onChange={setMobile} className="border-b border-line px-1.5" tabs={recap.players.map((p) => ({ id: p.id, label: p.username }))} />
-        )}
-        <div className="grid divide-line md:grid-cols-2 md:divide-x">
-          {visible.map((t) => (
-            <Track key={t.p.id} frames={t.frames} at={at} side={t.side} username={t.p.username} total={total} passed={t.passed} />
-          ))}
+        <div>
+          <h2 className="h2">Side by side</h2>
+          {aside}
         </div>
       </div>
-    </div>
+      <div className="code-head">
+        <h2 className="h2">{showing === 'best' ? 'Best solutions' : `Both editors at ${formatElapsed(at)}`}</h2>
+        {ready && (
+          <Segmented
+            hideLabel
+            label="Code to show"
+            value={showing}
+            onChange={(v) => {
+              setPlaying(false);
+              setPicked(v);
+            }}
+            options={[
+              { value: 'typed', label: 'As typed' },
+              { value: 'best', label: 'Best solutions' },
+            ]}
+          />
+        )}
+      </div>
+      {locked ?? (
+        <>
+          {!wide && <TabList label="Player" idBase="replay" value={mobile} onChange={setMobile} className="code-tabs" tabs={recap.players.map((p) => ({ id: p.id, label: p.username }))} />}
+          <div className="solutions">
+            {sides
+              .filter((s) => wide || s.p.id === mobile)
+              .map((s) => (
+                <CodePane key={s.p.id} player={s.p} side={s.side} showing={showing} frames={s.frames} at={at} score={`${showing === 'best' ? s.p.best_passed : s.passed}/${total}`} tabbed={!wide} />
+              ))}
+          </div>
+        </>
+      )}
+    </section>
   );
 }

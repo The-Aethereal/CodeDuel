@@ -2,22 +2,18 @@
 
 import { useMemo, useState } from 'react';
 import { formatDate, plural } from '@/lib/format';
+import { useWidth } from '@/lib/use-width';
 
 const DAY = 86_400_000;
 const WEEKS = 53;
-const CELL = 11;
-const GAP = 2;
-/** One hue, light to dark, with a neutral zero. Steps are mixes so both themes keep the same order. */
-const LEVELS = [
-  'var(--hover)',
-  'color-mix(in oklab, var(--you) 30%, var(--bg))',
-  'color-mix(in oklab, var(--you) 52%, var(--bg))',
-  'color-mix(in oklab, var(--you) 76%, var(--bg))',
-  'var(--you)',
-];
+const GAP = 3;
+const HEAD = 20;
+/** One hue from the empty cell to the full accent, so every theme keeps the same order of steps. */
+const LEVELS = [0, 34, 56, 78, 100].map((n) => (n === 0 ? 'var(--cell)' : n === 100 ? 'var(--you)' : `color-mix(in oklab, var(--you) ${n}%, var(--cell))`));
 const level = (n: number) => (n === 0 ? 0 : n < 3 ? 1 : n < 6 ? 2 : n < 12 ? 3 : 4);
 
 export function Heatmap({ activity, today }: { activity: Record<string, number>; today: number }) {
+  const [ref, width] = useWidth();
   const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
   const { days, months, active } = useMemo(() => {
     const end = Math.floor(today / DAY) * DAY;
@@ -36,25 +32,26 @@ export function Heatmap({ activity, today }: { activity: Record<string, number>;
     }
     return { days: list, months: labels, active: list.filter((d) => d.n > 0).length };
   }, [activity, today]);
-  const w = WEEKS * (CELL + GAP);
+  // Fills the column where it can. On a phone the year scrolls, starting from today.
+  const step = Math.max(14, Math.min(20, (width + GAP) / WEEKS));
+  const cell = step - GAP;
   return (
     <div>
-      <div className="relative overflow-x-auto pb-1" dir="rtl">
-        <svg style={{ direction: 'ltr' }} width={w} height={7 * (CELL + GAP) + 16} role="img" aria-label={`Activity over the last year: submissions on ${plural(active, 'day')}`} onPointerLeave={() => setTip(null)}>
+      <div ref={ref} className="heatmap" dir="rtl">
+        <svg style={{ direction: 'ltr' }} width={WEEKS * step - GAP} height={HEAD + 7 * step - GAP} role="img" aria-label={`Activity over the last year: submissions on ${plural(active, 'day')}`} onPointerLeave={() => setTip(null)}>
           {months.map((m) => (
-            <text key={m.col} x={m.col * (CELL + GAP)} y={9} className="fill-faint text-[10px]">
+            <text key={m.col} x={m.col * step} y={11} className="ch-text">
               {m.name}
             </text>
           ))}
           {days.map((d) => (
             <rect
               key={d.date}
-              x={d.col * (CELL + GAP)}
-              y={16 + d.row * (CELL + GAP)}
-              width={CELL}
-              height={CELL}
-              rx={2}
-              style={{ fill: LEVELS[level(d.n)] }}
+              x={d.col * step}
+              y={HEAD + d.row * step}
+              width={cell}
+              height={cell}
+              style={{ fill: LEVELS[level(d.n)], rx: 'var(--cell-r, 0px)' }}
               onPointerEnter={(e) => {
                 const r = e.currentTarget.getBoundingClientRect();
                 setTip({ x: r.left + r.width / 2, y: r.top - 6, text: `${d.n === 0 ? 'No submissions' : plural(d.n, 'submission')}, ${formatDate(d.date)}` });
@@ -63,16 +60,16 @@ export function Heatmap({ activity, today }: { activity: Record<string, number>;
           ))}
         </svg>
       </div>
-      <div className="mt-1 flex items-center gap-1.5 text-2xs text-faint">
+      <div className="heatmap-key">
         <span>Less</span>
         {LEVELS.map((c) => (
-          <i key={c} className="size-[10px] rounded-[2px]" style={{ background: c }} />
+          <i key={c} aria-hidden style={{ background: c }} />
         ))}
         <span>More</span>
         <span className="ml-auto">{plural(active, 'active day')}</span>
       </div>
       {tip && (
-        <span className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-md border border-line-strong bg-raised px-2 py-1 text-xs shadow-pop" style={{ left: tip.x, top: tip.y }}>
+        <span className="tip" style={{ left: tip.x, top: tip.y, transform: 'translate(-50%, -100%)' }}>
           {tip.text}
         </span>
       )}

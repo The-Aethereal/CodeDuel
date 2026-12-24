@@ -5,7 +5,6 @@ import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { ButtonLink } from '@/components/ui/button';
 import { EmptyState, SkeletonRows } from '@/components/ui/states';
-import { cn } from '@/lib/cn';
 import { useSession } from '@/lib/use-session';
 
 const LINKS = [
@@ -19,10 +18,10 @@ const LINKS = [
 export function AdminGate({ children }: { children: ReactNode }) {
   const path = usePathname();
   const { status, user } = useSession();
-  if (status === 'loading') return <SkeletonRows className="page pt-16" />;
+  if (status === 'loading') return <SkeletonRows className="page" />;
   if (user?.role !== 'admin') {
     return (
-      <div className="page pt-6">
+      <div className="page">
         <EmptyState
           title={user ? 'Your account is not an admin' : 'Sign in as an admin'}
           action={user ? <ButtonLink href="/">Go home</ButtonLink> : <ButtonLink href={`/login?next=${encodeURIComponent(path)}`}>Sign in</ButtonLink>}
@@ -33,25 +32,15 @@ export function AdminGate({ children }: { children: ReactNode }) {
     );
   }
   return (
-    <>
-      <nav aria-label="Admin" className="border-b border-line">
-        <div className="page flex h-9 items-stretch gap-1 overflow-x-auto no-scrollbar">
-          {LINKS.map((l) => {
-            const current = l.href === '/admin' ? path === l.href : path.startsWith(l.href);
-            return (
-              <Link
-                key={l.href}
-                href={l.href}
-                aria-current={current ? 'page' : undefined}
-                className={cn('relative flex items-center px-2.5 text-xs first:-ml-2.5', current ? 'text-fg after:absolute after:inset-x-2.5 after:bottom-0 after:h-px after:bg-you' : 'text-muted hover:text-fg')}
-              >
-                {l.label}
-              </Link>
-            );
-          })}
-        </div>
+    <div className="page desk">
+      <nav aria-label="Admin" className="desk-nav">
+        {LINKS.map((l) => (
+          <Link key={l.href} href={l.href} aria-current={(l.href === '/admin' ? path === l.href : path.startsWith(l.href)) ? 'page' : undefined}>
+            {l.label}
+          </Link>
+        ))}
       </nav>
-      <div className="page flex-1">{children}</div>
-    </>
+      <div className="desk-main">{children}</div>
+    </div>
   );
 }

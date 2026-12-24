@@ -128,7 +128,7 @@
 [data-theme='grandstand'] .btn:not(:disabled):hover .btn-face { transform: rotateX(-16deg); box-shadow: 0 6px 0 var(--edge, #03110c), 0 12px 10px -4px rgb(2 14 9 / 0.55); }
 [data-theme='grandstand'] .btn:not(:disabled):active .btn-face { transform: translateY(3px); box-shadow: 0 0 0 var(--edge, #03110c); transition-duration: 40ms; }
 
-[data-theme='grandstand'] :is(.input, .seg, .search) { background: var(--well); }
+[data-theme='grandstand'] :is(.input, .seg, .search) { background-color: var(--well); }
 [data-theme='grandstand'] .input { font: 600 20px / 1 var(--font-data); letter-spacing: 0.05em; }
 [data-theme='grandstand'] .seg label { font: 600 18px / 1 var(--font-display); letter-spacing: 0.02em; }
 [data-theme='grandstand'] .switch-label { font-weight: 600; }
@@ -260,3 +260,9 @@
 /* Usernames keep the capitals their owners gave them. */
 [data-theme='grandstand'] .display-2 :is(.you, .opp) { text-transform: none; }
 [data-theme='grandstand'] .compare .verdict { font-size: 15px; letter-spacing: 0; }
+
+/* Quiet actions are painted straight on the board. A dangerous one is a plate with a warning legend. */
+[data-theme='grandstand'] .btn[data-variant='ghost'] .btn-face { box-shadow: none; }
+[data-theme='grandstand'] .btn[data-variant='ghost']:not(:disabled):hover .btn-face { transform: none; box-shadow: none; }
+[data-theme='grandstand'] .btn[data-variant='danger'] .btn-face { background: linear-gradient(#0a261b 50%, var(--plate) 50%); color: var(--fail); }
+[data-theme='grandstand'] .btn[data-variant='danger']:not(:disabled):hover .btn-face { background: var(--fail); color: var(--on-fail); }

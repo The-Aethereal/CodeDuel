@@ -1,8 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import type { CheckerType } from '@codeduel/shared';
-import { cn } from '@/lib/cn';
 import { diffOutputs, foldRows, showWhitespace, toleratesSpacing, type DiffRow } from '@/lib/diff';
 import { formatBytes, plural } from '@/lib/format';
 import { Button } from './ui/button';
@@ -23,25 +22,19 @@ function clip(segments: NonNullable<DiffRow['expected']>['segments'], max: numbe
   return { segments: out, cut: left < 0 };
 }
 
-function Side({ side, tone, visible }: { side: DiffRow['expected']; tone: string; visible: boolean }) {
-  if (!side) return <div className="bg-hover/40" aria-hidden />;
+function Side({ side, mark, visible }: { side: DiffRow['expected']; mark: string | null; visible: boolean }) {
+  if (!side) return <div className="diff-line" data-kind="missing" aria-hidden />;
   const line = clip(side.segments, MAX_LINE);
   return (
-    <div className="flex min-w-0">
-      <span aria-hidden className="w-9 shrink-0 select-none pr-2 text-right text-faint">
+    <div className="diff-line" data-kind={mark && side.segments.some((s) => s.changed) ? 'changed' : undefined} style={{ '--mark': mark ?? 'var(--control)' } as CSSProperties}>
+      <span aria-hidden className="diff-no">
         {side.no}
       </span>
-      <span className="min-w-0 flex-1 whitespace-pre-wrap break-all pr-2">
+      <span className="diff-text">
         {line.segments.map((s, i) =>
-          s.changed ? (
-            <mark key={i} className={cn('rounded-[2px] text-fg', tone)}>
-              {showWhitespace(s.text)}
-            </mark>
-          ) : (
-            <span key={i}>{visible ? showWhitespace(s.text) : s.text}</span>
-          ),
+          s.changed ? <mark key={i}>{showWhitespace(s.text)}</mark> : <span key={i}>{visible ? showWhitespace(s.text) : s.text}</span>,
         )}
-        {line.cut && <span className="text-faint"> (line cut at {MAX_LINE} characters)</span>}
+        {line.cut && <span className="muted"> (line cut at {MAX_LINE} characters)</span>}
       </span>
     </div>
   );
@@ -57,31 +50,31 @@ export function DiffView({ expected, actual, checker }: { expected: string; actu
   const differing = rows.filter((r) => r.kind !== 'same' && !(r.kind === 'space' && lenient)).length;
   const spacing = rows.filter((r) => r.kind === 'space').length;
   return (
-    <div className="overflow-hidden rounded-md border border-line">
-      <div className="grid grid-cols-2 divide-x divide-line border-b border-line bg-panel text-xs text-muted">
-        <div className="px-3 py-1.5">Expected</div>
-        <div className="flex justify-between gap-2 px-3 py-1.5">
+    <div className="slab">
+      <div className="diff-grid diff-head">
+        <div>Expected</div>
+        <div>
           <span>Your output</span>
-          <span className="text-faint">{differing === 0 ? 'no lines differ' : `${plural(differing, 'line')} ${differing === 1 ? 'differs' : 'differ'}`}</span>
+          <span>{differing === 0 ? 'no lines differ' : `${plural(differing, 'line')} ${differing === 1 ? 'differs' : 'differ'}`}</span>
         </div>
       </div>
-      <div className="max-h-[420px] relative overflow-y-auto py-1 font-mono text-xs leading-5">
-        {actual === '' && <p className="px-3 py-1 font-sans text-muted">Your program printed nothing.</p>}
+      <div className="diff-body">
+        {actual === '' && <p className="diff-skip">Your program printed nothing.</p>}
         {folded.slice(0, limit).map((r, i) =>
           r.kind === 'skip' ? (
-            <div key={i} className="my-0.5 border-y border-line bg-panel px-3 font-sans text-faint">
+            <div key={i} className="diff-skip">
               {plural(r.count, 'matching line')}
             </div>
           ) : (
-            <div key={i} className={cn('grid grid-cols-2 divide-x divide-line', r.kind === 'space' && lenient && 'opacity-80')}>
-              <Side side={r.expected} tone={r.kind === 'space' && lenient ? 'bg-hover' : 'bg-pass-wash outline outline-1 outline-pass/40'} visible={r.kind === 'space'} />
-              <Side side={r.actual} tone={r.kind === 'space' && lenient ? 'bg-hover' : 'bg-fail-wash outline outline-1 outline-fail/50'} visible={r.kind === 'space'} />
+            <div key={i} className="diff-grid">
+              <Side side={r.expected} mark={r.kind === 'space' && lenient ? null : 'var(--pass)'} visible={r.kind === 'space'} />
+              <Side side={r.actual} mark={r.kind === 'space' && lenient ? null : 'var(--fail)'} visible={r.kind === 'space'} />
             </div>
           ),
         )}
       </div>
       {(folded.length > limit || tooLong || spacing > 0) && (
-        <div className="flex flex-wrap items-center gap-3 border-t border-line bg-panel px-3 py-1.5 text-xs text-faint">
+        <div className="diff-foot">
           {folded.length > limit && (
             <Button size="sm" onClick={() => setLimit((l) => l + PAGE * 5)}>
               Show more lines

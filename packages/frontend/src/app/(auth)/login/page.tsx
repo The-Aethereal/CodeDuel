@@ -7,12 +7,10 @@ export const metadata: Metadata = { title: 'Sign in' };
 export default function LoginPage() {
   return (
     <>
-      <h1 className="mb-5 text-xl font-semibold tracking-tight">Sign in</h1>
-      <div className="flex flex-col gap-4">
-        <ProviderError />
-        <ProviderButtons />
-        <AuthForm kind="login" />
-      </div>
+      <h1 className="h1 auth-title">Sign in</h1>
+      <ProviderError />
+      <ProviderButtons />
+      <AuthForm kind="login" />
     </>
   );
 }

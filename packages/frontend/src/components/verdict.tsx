@@ -1,14 +1,6 @@
 import { VERDICT_META, type Difficulty, type SubmissionStatus } from '@codeduel/shared';
 import { cn } from '@/lib/cn';
-import { capitalize, verdictTone, type Tone } from '@/lib/format';
-
-export const TONE_TEXT: Record<Tone, string> = { pass: 'text-pass', fail: 'text-fail', slow: 'text-slow', idle: 'text-muted' };
-export const TONE_CELL: Record<Tone, string> = {
-  pass: 'bg-pass-wash text-pass border-pass/45',
-  fail: 'bg-fail-wash text-fail border-fail/50',
-  slow: 'bg-slow-wash text-slow border-slow/50',
-  idle: 'bg-transparent text-faint border-line-strong',
-};
+import { capitalize, verdictTone } from '@/lib/format';
 
 /** Always the word or its standard abbreviation as well as the colour. */
 export function VerdictLabel({ status, short = false, className }: { status: SubmissionStatus; short?: boolean; className?: string }) {

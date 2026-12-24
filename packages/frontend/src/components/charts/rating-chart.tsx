@@ -1,6 +1,5 @@
 'use client';
 
-import { cn } from '@/lib/cn';
 import { TIERS, tierFor, type Profile } from '@codeduel/shared';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
@@ -8,8 +7,8 @@ import { formatDate, formatDelta, formatRating } from '@/lib/format';
 import { useWidth } from '@/lib/use-width';
 import { ChartTip, TableView } from './parts';
 
-const H = 220;
-const M = { top: 12, right: 52, bottom: 22, left: 8 };
+const H = 280;
+const M = { top: 14, right: 60, bottom: 30, left: 10 };
 
 export function RatingChart({ history }: { history: Profile['rating_history'] }) {
   const [ref, width] = useWidth();
@@ -26,6 +25,7 @@ export function RatingChart({ history }: { history: Profile['rating_history'] })
     return { lo, hi, x, y, bands, path: history.map((h, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(h.rating).toFixed(1)}`).join('') };
   }, [history, width]);
   const last = history.length - 1;
+  const lastY = width > 0 ? g.y(history[last]!.rating) : 0;
   const at = hover === null ? null : history[hover];
   const pick = (clientX: number, box: DOMRect) => {
     const t = (clientX - box.left - M.left) / Math.max(1, width - M.left - M.right);
@@ -33,7 +33,7 @@ export function RatingChart({ history }: { history: Profile['rating_history'] })
   };
   return (
     <figure>
-      <div ref={ref} className="relative" style={{ height: H }}>
+      <div ref={ref} className="rating-chart" style={{ height: H }}>
         {width > 0 && (
           <svg
             width={width}
@@ -56,56 +56,60 @@ export function RatingChart({ history }: { history: Profile['rating_history'] })
               const bottom = g.y(Math.max(b.min, g.lo));
               return (
                 <g key={b.id}>
-                  {i % 2 === 1 && <rect x={M.left} y={top} width={width - M.left - M.right} height={bottom - top} className="fill-panel" />}
+                  {i % 2 === 1 && <rect className="ch-band" x={M.left} y={top} width={width - M.left - M.right} height={bottom - top} />}
                   {b.min > g.lo && (
                     <>
-                      <line x1={M.left} x2={width - M.right} y1={bottom} y2={bottom} className="stroke-line" />
-                      <text x={width - M.right + 6} y={bottom + 3} className="num fill-faint text-[10px]">
-                        {b.min}
-                      </text>
+                      <line x1={M.left} x2={width - M.right} y1={bottom} y2={bottom} className="ch-grid" />
+                      {/* Your own number has the right to this spot. */}
+                      {(hover !== null || Math.abs(bottom - lastY) > 15) && (
+                        <text x={width - M.right + 10} y={bottom + 4} className="ch-text">
+                          {b.min}
+                        </text>
+                      )}
                     </>
                   )}
                 </g>
               );
             })}
-            <path d={g.path} fill="none" className="stroke-you" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+            {history.length > 1 && <path className="ch-area" d={`${g.path}V${H - M.bottom}H${g.x(0)}Z`} />}
+            <path className="ch-line ch-you" d={g.path} strokeLinejoin="round" />
             {/* After the line, with a halo, so a rating that crosses a tier name never strikes it out. */}
-            {g.bands.map((b, i) => {
+            {g.bands.map((b) => {
               const top = g.y(Math.min(b.max, g.hi));
-              if (g.y(Math.max(b.min, g.lo)) - top <= 16) return null;
+              if (g.y(Math.max(b.min, g.lo)) - top <= 20) return null;
               return (
-                <text key={b.id} x={M.left + 6} y={top + 13} strokeWidth="3" style={{ paintOrder: 'stroke' }} className={cn('fill-faint text-[10px]', i % 2 === 1 ? 'stroke-panel' : 'stroke-bg')}>
+                <text key={b.id} x={M.left + 10} y={top + 18} className="ch-tier">
                   {b.name}
                 </text>
               );
             })}
-            <text x={M.left} y={H - 6} className="fill-faint text-[10px]">
+            <text x={M.left} y={H - 8} className="ch-text">
               {formatDate(history[0]!.at)}
             </text>
             {history.length > 1 && (
-              <text x={width - M.right} y={H - 6} textAnchor="end" className="fill-faint text-[10px]">
+              <text x={width - M.right} y={H - 8} textAnchor="end" className="ch-text">
                 {formatDate(history[last]!.at)}
               </text>
             )}
             {hover === null && (
               <>
-                <circle cx={g.x(last)} cy={g.y(history[last]!.rating)} r="4" className="fill-you stroke-bg" strokeWidth="2" />
-                <text x={g.x(last) + 9} y={g.y(history[last]!.rating) - 7} className="num fill-fg text-[11px] font-semibold">
+                <circle cx={g.x(last)} cy={g.y(history[last]!.rating)} r="4" className="ch-dot" />
+                <text x={width - M.right + 10} y={lastY + 5} className="ch-now">
                   {formatRating(history[last]!.rating)}
                 </text>
               </>
             )}
             {hover !== null && at && (
               <>
-                <line x1={g.x(hover)} x2={g.x(hover)} y1={M.top} y2={H - M.bottom} className="stroke-control" />
-                <circle cx={g.x(hover)} cy={g.y(at.rating)} r="4.5" className="fill-you stroke-bg" strokeWidth="2" />
+                <line x1={g.x(hover)} x2={g.x(hover)} y1={M.top} y2={H - M.bottom} className="ch-cursor" />
+                <circle cx={g.x(hover)} cy={g.y(at.rating)} r="4.5" className="ch-dot" />
               </>
             )}
           </svg>
         )}
         {hover !== null && at && (
           <ChartTip x={g.x(hover)} y={g.y(at.rating)} width={width}>
-            <p className="num text-sm font-semibold">
+            <p className="num strong">
               {formatRating(at.rating)} <span className="font-normal text-muted">{formatDelta(at.change)}</span>
             </p>
             <p className="text-muted">

@@ -51,7 +51,7 @@ export function ToastViewport() {
               {t.body && <p className="text-sm text-muted">{t.body}</p>}
             </div>
             <IconButton size="sm" label="Dismiss" onClick={() => dismiss(t.id)}>
-              <X size={13} />
+              <X size={14} weight="bold" aria-hidden />
             </IconButton>
           </div>
         );

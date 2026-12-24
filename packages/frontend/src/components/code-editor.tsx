@@ -14,13 +14,24 @@ export const preloadEditor = () => void loader.init().catch(() => {});
 
 export type EditorInstance = Parameters<OnMount>[0];
 
+const pen = typeof document === 'undefined' ? null : document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+/** Monaco takes six-digit hex only and shows anything else as red, while a theme may use any CSS colour. */
+function toHex(color: string): string {
+  if (/^#[0-9a-f]{6}$/i.test(color) || !pen) return color;
+  pen.clearRect(0, 0, 1, 1);
+  pen.fillStyle = color;
+  pen.fillRect(0, 0, 1, 1);
+  return `#${[...pen.getImageData(0, 0, 1, 1).data].map((n) => n.toString(16).padStart(2, '0')).join('')}`;
+}
+
 /** Built from the page's own tokens, so the editor can never drift from the rest of the theme. */
 function defineTheme(monaco: Monaco) {
   const css = getComputedStyle(document.documentElement);
-  const v = (name: string) => css.getPropertyValue(`--${name}`).trim();
+  const raw = (name: string) => css.getPropertyValue(`--${name}`).trim();
+  const v = (name: string) => toHex(raw(name));
   const ink = (token: string, name: string) => ({ token, foreground: v(name).slice(1) });
   monaco.editor.defineTheme('codeduel', {
-    base: v('scheme') === 'light' ? 'vs' : 'vs-dark',
+    base: raw('scheme') === 'light' ? 'vs' : 'vs-dark',
     inherit: true,
     rules: [
       ink('', 'fg'), ink('comment', 'c-com'), ink('keyword', 'c-key'), ink('string', 'c-str'), ink('number', 'c-num'),
@@ -43,6 +54,9 @@ function defineTheme(monaco: Monaco) {
       'editorWidget.background': v('raised'),
       'editorWidget.border': v('line-strong'),
       'editorSuggestWidget.selectedBackground': v('hover'),
+      // Brackets keep the text colour: a rainbow would compete with the verdicts.
+      ...Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`editorBracketHighlight.foreground${n}`, v('fg')])),
+      'editorBracketHighlight.unexpectedBracket.foreground': v('fg'),
       'editorBracketMatch.background': '#00000000',
       'editorBracketMatch.border': v('control'),
       'scrollbarSlider.background': `${v('control')}55`,

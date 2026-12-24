@@ -1,7 +1,7 @@
 'use client';
 
-import { Circle, CheckCircle, CircleHalf, MagnifyingGlass, X } from '@phosphor-icons/react';
-import type { Difficulty, ProblemListItem, ProblemListQuery, SolveState } from '@codeduel/shared';
+import { ArrowRight, CheckCircle, Circle, CircleHalf, MagnifyingGlass, X } from '@phosphor-icons/react';
+import type { ProblemListItem, ProblemListQuery, SolveState } from '@codeduel/shared';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -9,9 +9,8 @@ import { Button } from '@/components/ui/button';
 import { Input, Segmented, Select } from '@/components/ui/field';
 import { Kbd } from '@/components/ui/kbd';
 import { Pagination } from '@/components/ui/pagination';
-import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui/states';
+import { EmptyState, ErrorState, Skeleton, SkeletonRows } from '@/components/ui/states';
 import { DifficultyLabel } from '@/components/verdict';
-import { cn } from '@/lib/cn';
 import { formatCount, formatPercent, plural } from '@/lib/format';
 import { useDaily, useProblems, useTags } from '@/lib/queries';
 import { useSession } from '@/lib/use-session';
@@ -22,21 +21,38 @@ const SORTS = ['newest', 'title', 'difficulty', 'acceptance'] as const;
 type Sort = (typeof SORTS)[number];
 
 function SolveGlyph({ state }: { state: SolveState | undefined }) {
-  if (state === 'solved') return <CheckCircle size={15} className="text-pass" aria-label="Solved" />;
-  if (state === 'attempted') return <CircleHalf size={15} className="text-slow" aria-label="Attempted" />;
-  return <Circle size={15} className="text-line-strong" aria-label={state ? 'Not tried yet' : undefined} aria-hidden={!state} />;
+  if (state === 'solved') return <CheckCircle size={18} weight="fill" className="text-pass" aria-label="Solved" />;
+  if (state === 'attempted') return <CircleHalf size={18} weight="regular" className="text-slow" aria-label="Attempted" />;
+  return <Circle size={18} weight="regular" className="text-line-strong" aria-label={state ? 'Not tried yet' : undefined} aria-hidden={!state} />;
 }
 
-function DailyStrip() {
-  const { data } = useDaily();
-  if (!data) return <div className="mb-4 h-[46px] border-y border-line" />;
+/** The one thing on this page that changes every day, so it is the one thing that is large. */
+function Daily() {
+  const { data, error } = useDaily();
+  if (error && !data) return null;
+  if (!data) {
+    return (
+      <div className="daily" aria-hidden>
+        <Skeleton className="h-4 w-32" />
+        <Skeleton className="daily-title h-10 w-80 max-w-full" />
+        <Skeleton className="daily-facts h-5 w-56" />
+      </div>
+    );
+  }
+  const { problem, solved_by_me, solved_today } = data;
   return (
-    <Link href={`/problems/${data.problem.slug}`} className="group mb-4 flex h-[46px] items-center gap-4 border-y border-line px-3 text-sm hover:bg-hover">
-      <span className="shrink-0 text-xs text-you">Today&rsquo;s problem</span>
-      <span className="min-w-0 flex-1 truncate font-medium group-hover:underline">{data.problem.title}</span>
-      <DifficultyLabel value={data.problem.difficulty} />
-      <span className="hidden text-xs text-muted sm:inline">
-        {data.solved_by_me ? 'You solved it' : data.solved_today === 0 ? 'Nobody has solved it today' : `${plural(data.solved_today, 'person', 'people')} solved it today`}
+    <Link href={`/problems/${problem.slug}`} className="daily">
+      <span className="label">Today&rsquo;s problem</span>
+      <span className="daily-title">{problem.title}</span>
+      <span className="facts daily-facts">
+        <DifficultyLabel value={problem.difficulty} />
+        <span>{solved_by_me ? 'You solved it' : solved_today === 0 ? 'Nobody has solved it today' : `${plural(solved_today, 'person', 'people')} solved it today`}</span>
+      </span>
+      <span className="btn daily-go" data-variant={solved_by_me ? 'secondary' : 'primary'} data-size="lg">
+        <span className="btn-face">
+          <span className="btn-label">{solved_by_me ? 'Open it again' : 'Solve it'}</span>
+          <ArrowRight size={18} aria-hidden />
+        </span>
       </span>
     </Link>
   );
@@ -81,19 +97,21 @@ export function ProblemTable() {
   const rows = useRef<HTMLTableSectionElement>(null);
   const router = useRouter();
 
-  const applied = query.search ?? '';
   const setRef = useRef(set);
   useEffect(() => {
     setRef.current = set;
   });
-  useEffect(() => {
-    if (text.trim() === applied) return;
-    const t = setTimeout(() => {
+  // One pending search at most, so clearing the filters can call it off instead of racing it.
+  const typing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(typing.current), []);
+  const onSearch = (value: string) => {
+    setText(value);
+    clearTimeout(typing.current);
+    typing.current = setTimeout(() => {
       setCursor(-1);
-      setRef.current({ q: text.trim() || undefined });
+      setRef.current({ q: value.trim() || undefined });
     }, 180);
-    return () => clearTimeout(t);
-  }, [text, applied]);
+  };
 
   const items = data?.items ?? [];
   const move = (d: number) => {
@@ -110,22 +128,23 @@ export function ProblemTable() {
   const setTags = (list: string[]) => set({ tags: list.join(',') || undefined });
   const filtered = !!(query.search || query.difficulty || query.status || selected.length);
   const clear = () => {
+    clearTimeout(typing.current);
     setText('');
     set({ q: undefined, difficulty: undefined, status: undefined, tags: undefined });
   };
   return (
     <>
-      <DailyStrip />
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="relative min-w-52 flex-1 sm:max-w-72">
-          <MagnifyingGlass size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" />
+      <Daily />
+      <div className="filters" role="search">
+        <div className="filter-search">
+          <MagnifyingGlass size={17} aria-hidden />
           <Input
             ref={search}
             type="search"
             aria-label="Search problems"
             placeholder="Search by title"
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => onSearch(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Escape') e.currentTarget.blur();
               if (e.key === 'ArrowDown') {
@@ -133,15 +152,13 @@ export function ProblemTable() {
                 move(1);
               }
             }}
-            className="pl-8 pr-8"
           />
-          <span className="hidden md:block">
-            <Kbd id="listSearch" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-faint" />
-          </span>
+          <Kbd id="listSearch" />
         </div>
         <Segmented
           hideLabel
           label="Difficulty"
+          className="filter-difficulty"
           value={query.difficulty ?? 'all'}
           onChange={(v) => set({ difficulty: v === 'all' ? undefined : v })}
           options={[
@@ -152,14 +169,14 @@ export function ProblemTable() {
           ]}
         />
         {status === 'authenticated' && (
-          <Select aria-label="Progress" className="w-32" value={query.status ?? ''} onChange={(e) => set({ status: e.target.value || undefined })}>
+          <Select aria-label="Progress" data-set={!!query.status || undefined} value={query.status ?? ''} onChange={(e) => set({ status: e.target.value || undefined })}>
             <option value="">Any progress</option>
             <option value="unsolved">Not tried</option>
             <option value="attempted">Attempted</option>
             <option value="solved">Solved</option>
           </Select>
         )}
-        <Select aria-label="Add a tag filter" className="w-32" value="" onChange={(e) => e.target.value && setTags([...selected, e.target.value])}>
+        <Select aria-label="Add a tag filter" value="" onChange={(e) => e.target.value && setTags([...selected, e.target.value])}>
           <option value="">Add a tag</option>
           {tags.data?.filter((t) => !selected.includes(t.name)).map((t) => (
             <option key={t.id} value={t.name}>
@@ -167,45 +184,47 @@ export function ProblemTable() {
             </option>
           ))}
         </Select>
-        <Select aria-label="Sort" className="w-36 sm:ml-auto" value={query.sort} onChange={(e) => set({ sort: e.target.value === 'newest' ? undefined : (e.target.value as Sort) })}>
+        <Select aria-label="Sort" className="filter-sort" value={query.sort} onChange={(e) => set({ sort: e.target.value === 'newest' ? undefined : (e.target.value as Sort) })}>
           <option value="newest">Newest first</option>
           <option value="title">Title</option>
           <option value="difficulty">Easiest first</option>
           <option value="acceptance">Most accepted</option>
         </Select>
       </div>
-      {selected.length > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-1.5">
-          {selected.map((t) => (
-            <button key={t} type="button" aria-label={`Remove the tag ${t}`} onClick={() => setTags(selected.filter((x) => x !== t))} className="flex h-6 items-center gap-1.5 rounded-md bg-you-wash px-2 text-xs text-you hover:bg-hover">
-              {t} <X size={11} />
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="filter-state">
+        <p role="status">{data ? (filtered ? `${plural(data.total, 'problem')} found` : plural(data.total, 'problem')) : '\u00a0'}</p>
+        {selected.map((t) => (
+          <button key={t} type="button" className="filter-tag" aria-label={`Remove the tag ${t}`} onClick={() => setTags(selected.filter((x) => x !== t))}>
+            {t} <X size={13} aria-hidden />
+          </button>
+        ))}
+        {filtered && items.length > 0 && (
+          <button type="button" className="filter-clear" onClick={clear}>
+            Clear the filters
+          </button>
+        )}
+      </div>
       {error && !data ? (
         <ErrorState title="Problems did not load" error={error} onRetry={() => void refetch()} />
       ) : !data ? (
-        <SkeletonRows rows={14} className="border-y border-line" />
+        <SkeletonRows rows={14} />
       ) : items.length === 0 ? (
-        <div className="border-y border-line">
-          <EmptyState title={filtered ? 'No problem matches these filters' : 'No problems yet'} action={filtered && <Button onClick={clear}>Clear the filters</Button>}>
-            {filtered ? 'Try fewer tags or a shorter search.' : 'An admin can add the first one.'}
-          </EmptyState>
-        </div>
+        <EmptyState title={filtered ? 'No problem matches these filters' : 'No problems yet'} action={filtered && <Button onClick={clear}>Clear the filters</Button>}>
+          {filtered ? 'Try fewer tags or a shorter search.' : 'An admin can add the first one.'}
+        </EmptyState>
       ) : (
         <>
-          <table aria-busy={isPlaceholderData} className={cn('w-full table-fixed border-b border-line text-sm transition-opacity', isPlaceholderData && 'opacity-60')}>
-            <thead className="text-left text-xs text-faint">
-              <tr className="border-b border-line [&>th]:h-8 [&>th]:px-3 [&>th]:font-normal">
-                <th className="w-9">
+          <table aria-busy={isPlaceholderData} className="table problem-list">
+            <thead>
+              <tr>
+                <th className="col-state">
                   <span className="sr-only">Progress</span>
                 </th>
                 <th>Title</th>
-                <th className="hidden w-[34%] lg:table-cell">Tags</th>
-                <th className="w-24">Difficulty</th>
-                <th className="hidden w-24 text-right sm:table-cell">Accepted</th>
-                <th className="hidden w-24 text-right md:table-cell">Attempts</th>
+                <th className="col-tags">Tags</th>
+                <th className="col-difficulty">Difficulty</th>
+                <th className="col-count r">Accepted</th>
+                <th className="col-count col-attempts r">Attempts</th>
               </tr>
             </thead>
             <tbody ref={rows}>
@@ -214,8 +233,8 @@ export function ProblemTable() {
               ))}
             </tbody>
           </table>
-          <div className="flex items-center justify-between">
-            <p className="hidden py-2 text-xs text-faint md:flex md:items-center md:gap-2">
+          <div className="list-foot">
+            <p>
               <Kbd id="listNext" /> <Kbd id="listPrev" /> to move, <Kbd id="listOpen" /> to open
             </p>
             <Pagination page={query.page} limit={LIMIT} total={data.total} onPage={(p) => set({ page: p > 1 ? String(p) : undefined })} />
@@ -226,27 +245,21 @@ export function ProblemTable() {
   );
 }
 
-function Row({ p, selected, onHover }: { p: ProblemListItem & { difficulty: Difficulty }; selected: boolean; onHover: () => void }) {
+function Row({ p, selected, onHover }: { p: ProblemListItem; selected: boolean; onHover: () => void }) {
   return (
-    <tr
-      onPointerMove={onHover}
-      aria-selected={selected || undefined}
-      className={cn('relative border-b border-line last:border-0 [&>td]:h-9 [&>td]:px-3', selected ? 'bg-you-wash shadow-[inset_2px_0_0_var(--you)]' : 'hover:bg-hover')}
-    >
-      <td>
+    <tr onPointerMove={onHover} aria-selected={selected || undefined} data-state={p.user_status}>
+      <td className="col-state">
         <SolveGlyph state={p.user_status} />
       </td>
-      <td className="truncate">
-        <Link href={`/problems/${p.slug}`} className="font-medium after:absolute after:inset-0">
-          {p.title}
-        </Link>
+      <td className="col-title">
+        <Link href={`/problems/${p.slug}`}>{p.title}</Link>
       </td>
-      <td className="hidden truncate text-xs text-faint lg:table-cell">{p.tags.map((t) => t.name).join(', ')}</td>
-      <td>
+      <td className="col-tags">{p.tags.map((t) => t.name).join(', ')}</td>
+      <td className="col-difficulty">
         <DifficultyLabel value={p.difficulty} />
       </td>
-      <td className="num hidden text-right text-xs text-muted sm:table-cell">{formatPercent(p.accepted, p.submissions)}</td>
-      <td className="num hidden text-right text-xs text-muted md:table-cell">{formatCount(p.submissions)}</td>
+      <td className="col-count num r">{formatPercent(p.accepted, p.submissions, 0)}</td>
+      <td className="col-count col-attempts num r">{formatCount(p.submissions)}</td>
     </tr>
   );
 }

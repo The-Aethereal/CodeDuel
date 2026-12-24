@@ -106,7 +106,7 @@
 [data-theme='overprint'] .topbar nav a:not([aria-current])::after { content: ''; position: absolute; inset: auto 12px 0; height: 6px; background: var(--dots-blue); transform: scaleX(0); transform-origin: left; transition: transform 200ms var(--ease); }
 [data-theme='overprint'] .topbar nav a:hover::after { transform: none; }
 [data-theme='overprint'] .search { background: var(--opp-wash); }
-[data-theme='overprint'] .input { border: 0; box-shadow: inset 0 -3px var(--fg); background: #fff; }
+[data-theme='overprint'] .input { border: 0; box-shadow: inset 0 -3px var(--fg); background-color: #fff; }
 [data-theme='overprint'] .input[aria-invalid] { box-shadow: inset 0 -3px var(--fail); }
 [data-theme='overprint'] .seg { background: var(--opp-wash); padding: 0; }
 [data-theme='overprint'] .seg-thumb { inset: 0 auto 0 0; width: calc(100% / var(--n)); border-radius: var(--r2); }
@@ -246,3 +246,11 @@
   [data-theme='overprint'] .clock { font-size: 48px; }
   [data-theme='overprint'] .reading .piste[data-size='lg'] { --h: 32px; }
 }
+
+/* Quiet actions carry one ink only. A dangerous one is printed in the colour of a wrong answer. */
+[data-theme='overprint'] .btn[data-variant='ghost']::before { content: none; }
+[data-theme='overprint'] .btn[data-variant='ghost'] .btn-face { background: none; color: var(--muted); }
+[data-theme='overprint'] .btn[data-variant='ghost']:not(:disabled):hover .btn-face { background: var(--opp-wash); color: var(--fg); transform: none; }
+[data-theme='overprint'] .btn[data-variant='danger']::before { background: var(--fail); }
+[data-theme='overprint'] .btn[data-variant='danger'] .btn-face { background: #f9e3ea; color: var(--fail); }
+[data-theme='overprint'] .btn[data-variant='danger']:not(:disabled):hover .btn-face { background: #f9e3ea; color: var(--fail); }

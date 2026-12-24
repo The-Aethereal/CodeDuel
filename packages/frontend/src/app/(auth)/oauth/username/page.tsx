@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: 'Choose a username', robots: { index:
 export default function UsernamePage() {
   return (
     <>
-      <h1 className="mb-3 text-xl font-semibold tracking-tight">Choose a username</h1>
+      <h1 className="h1 auth-title">Choose a username</h1>
       <ChooseUsername />
     </>
   );

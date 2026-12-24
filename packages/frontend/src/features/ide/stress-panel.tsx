@@ -4,7 +4,7 @@ import { effectiveLimits, LANGUAGE_LIST, type CheckerType, type LanguageId, type
 import { useId, useState } from 'react';
 import { CodeEditor } from '@/components/code-editor';
 import { Button } from '@/components/ui/button';
-import { Input, Select } from '@/components/ui/field';
+import { Input } from '@/components/ui/field';
 import { InlineError } from '@/components/ui/states';
 import { TabList, TabPanel } from '@/components/ui/tabs';
 import { isTruncated } from '@/lib/format';
@@ -55,26 +55,36 @@ export function StressResult({ result, isActive, checker, limits, onUseInput }: 
   limits: { timeMs: number; memoryMb: number };
   onUseInput?: (input: string) => void;
 }) {
-  if (!result) return isActive ? <p className="animate-blink text-sm text-muted">Waiting for a judge</p> : null;
+  if (!result) return isActive ? <p className="result-title">
+        <span className="verdict" data-tone="idle">
+          Waiting for a judge
+        </span>
+      </p> : null;
   if (result.compile_error) {
     return <TextBlock title={`${CULPRIT[result.compile_error.which]} did not compile`} text={result.compile_error.output} tone="fail" />;
   }
-  if (result.error) return <p role="alert" className="text-sm text-fail">{result.error}</p>;
+  if (result.error) return <p role="alert" className="error">{result.error}</p>;
   const s = result.stress;
   if (!s) return null;
   const c = s.counterexample;
   const summary = c ? `Round ${s.rounds_done}: the programs disagree` : isActive ? `Round ${s.rounds_done} of ${s.rounds_total}` : `No difference in ${s.rounds_done} rounds`;
   return (
-    <div className="flex flex-col gap-3">
+    <div className="case-view">
       <Live>{isActive ? '' : summary}</Live>
-      <div className="flex items-center gap-3">
-        <p className={isActive ? 'num text-sm text-muted' : 'text-sm font-medium'}>{summary}</p>
-        <div aria-hidden className="h-[3px] max-w-48 flex-1 overflow-hidden rounded-full bg-line">
-          <div className="h-full origin-left bg-control transition-transform" style={{ transform: `scaleX(${s.rounds_done / Math.max(1, s.rounds_total)})` }} />
-        </div>
+      <div className="result-head items-center!">
+        <p className="result-title">
+          <span className="verdict" data-tone={isActive ? undefined : c ? 'fail' : 'pass'}>
+            {summary}
+          </span>
+        </p>
+        {isActive && (
+          <div aria-hidden className="progress">
+            <i style={{ transform: `scaleX(${s.rounds_done / Math.max(1, s.rounds_total)})` }} />
+          </div>
+        )}
       </div>
-      {s.note && <p className="text-sm text-muted">{s.note}</p>}
-      {!c && !isActive && !s.note && <p className="text-sm text-muted">Try more rounds, or make the generator produce edge cases: one element, repeats, extremes.</p>}
+      {s.note && <p className="muted">{s.note}</p>}
+      {!c && !isActive && !s.note && <p className="muted">Try more rounds, or make the generator produce edge cases: one element, repeats, extremes.</p>}
       {c && (
         <CaseView
           checker={checker}
@@ -106,12 +116,12 @@ export function StressPanel({ scope, problem, language, code, onUseInput }: {
   };
   const program = setup[which];
   return (
-    <div className="flex flex-col gap-3 p-4">
-      <p className="max-w-[75ch] text-sm text-muted">
+    <div className="results">
+      <p className="muted max-w-[75ch]">
         Finds an input where your solution is wrong. The generator gets the round number on standard input and prints one test; your solution and the brute force both run on it until their answers differ.
       </p>
-      <div className="overflow-hidden rounded-md border border-line">
-        <div className="flex items-center justify-between gap-2 border-b border-line bg-panel pr-1.5">
+      <div className="slab programs">
+        <div className="slab-head">
           <TabList
             label="Stress programs"
             idBase={id}
@@ -122,9 +132,9 @@ export function StressPanel({ scope, problem, language, code, onUseInput }: {
               { id: 'brute', label: 'Brute force' },
             ]}
           />
-          <Select
+          <select
             aria-label={`Language of the ${which === 'brute' ? 'brute force' : 'generator'}`}
-            className="h-7 w-32 text-xs"
+            className="lang"
             value={program.language}
             onChange={(e) => update({ [which]: { ...program, language: e.target.value as LanguageId } })}
           >
@@ -133,7 +143,7 @@ export function StressPanel({ scope, problem, language, code, onUseInput }: {
                 {l.name}
               </option>
             ))}
-          </Select>
+          </select>
         </div>
         <TabPanel idBase={id} id={which} className="h-52">
           <CodeEditor
@@ -147,20 +157,19 @@ export function StressPanel({ scope, problem, language, code, onUseInput }: {
           />
         </TabPanel>
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-xs text-muted">
+      <div className="stress-tools">
+        <label>
           Rounds
           <Input
             type="number"
             min={1}
             max={200}
-            className="num h-7 w-20"
+            className="num"
             value={setup.rounds}
             onChange={(e) => update({ rounds: Math.min(200, Math.max(1, e.target.valueAsNumber || 1)) })}
           />
         </label>
         <Button
-          size="sm"
           variant="primary"
           pending={run.isActive}
           onClick={() => run.start({ mode: 'stress', problem_id: problem.id, language, source: code, brute: setup.brute, generator: setup.generator, rounds: setup.rounds })}

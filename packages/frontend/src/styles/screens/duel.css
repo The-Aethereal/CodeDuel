@@ -1,4 +1,3 @@
-.duel { display: flex; flex-direction: column; height: calc(100dvh - var(--top)); min-height: 560px; }
 .bout { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr); align-items: center; column-gap: clamp(18px, 2.6vw, 44px); padding: 10px 16px 0; background: var(--panel); border-bottom: var(--bw) solid var(--line); }
 .bout .piste { grid-column: 1 / -1; margin: 10px -16px 0; }
 .fencer { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; align-items: baseline; }
@@ -16,7 +15,6 @@
 .score[data-side='opp'] { color: var(--opp-ink); }
 .score-of { font: 500 14px / 1 var(--font-data); color: var(--muted); }
 .clock { font-size: 52px; font-family: var(--font-score, var(--font-data)); font-weight: var(--score-weight, 500); min-width: 3.4ch; text-align: center; }
-.clock[data-low] { animation: blink 1s infinite; }
 .outcome { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 24px; padding: 14px 16px; background: var(--you); color: var(--on-you); animation: reveal 520ms var(--ease); }
 .outcome .strong { color: inherit; }
 .outcome-title { font: var(--display-weight) 28px / 1 var(--font-display); letter-spacing: var(--h-track, -0.02em); }
@@ -45,4 +43,157 @@
   .clock { font-size: 40px; justify-self: center; }
   .score[data-side='opp'] { justify-self: end; }
   .outcome-act { margin-left: 0; }
+}
+
+/* ── The rest of the scoreboard: your two actions, the last minute, notices ── */
+.bout-tools { grid-area: 1 / 1; justify-self: end; display: flex; gap: 2px; }
+.bout[data-tools] .fencer[data-side='you'] { grid-area: 1 / 1; padding-right: 76px; }
+.fencer .name { line-height: 1.25; min-height: 24px; }
+.fencer-meta > span { white-space: nowrap; }
+.fencer-meta abbr { text-decoration: none; }
+.fencer-rating .rating { gap: 6px; }
+.clock { position: relative; }
+.clock[data-low] { color: var(--fail); }
+.clock[data-last] .digits { animation: tock 1s var(--ease) infinite; }
+.clock-drain { position: absolute; inset: auto 0 -5px; height: 3px; background: currentColor; transform-origin: 50% 50%; transition: transform 1s linear; }
+@keyframes tock { from { transform: scale(1.07); } 45% { transform: none; } }
+.bout-note { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 40px; padding: 8px 16px; background: var(--panel); border-bottom: var(--bw) solid var(--line-strong); box-shadow: inset 4px 0 0 var(--slow); font-size: 14px; }
+.bout-note[data-claim] { box-shadow: inset 4px 0 0 var(--you); }
+.bout-note .btn { margin-left: auto; }
+
+/* A win fills with your colour. A loss and a draw stay quiet: the word says it. */
+.outcome-text { font-size: 15px; }
+.outcome-act { flex-wrap: wrap; }
+.outcome.outcome:is([data-result='loss'], [data-result='draw']) { background: var(--panel); color: var(--fg); border-bottom: var(--bw) solid var(--line-strong); box-shadow: inset 4px 0 0 var(--tone); --muted: inherit; }
+.outcome[data-result='loss'] { --tone: var(--opp); }
+.outcome[data-result='draw'] { --tone: var(--control); }
+.outcome.outcome[data-result='loss'] .outcome-title { color: var(--opp-ink); }
+
+/* ── Result ── */
+.dialog:has(.result) { max-width: 640px; }
+.verdict-page { max-width: calc(680px + 2 * var(--gutter)); }
+.verdict-page > .label { margin-bottom: 18px; }
+.result { display: grid; gap: 24px; }
+.result-word { font: var(--display-weight) clamp(44px, 9vw, 84px) / 0.95 var(--font-display); letter-spacing: var(--display-track); overflow-wrap: anywhere; }
+.result[data-result='win'] .result-word { color: var(--you-ink); }
+.result[data-result='loss'] .result-word { color: var(--opp-ink); font-size: clamp(38px, 7vw, 64px); }
+.result-reason { margin-top: 10px; font-size: 17px; color: var(--muted); }
+.result-bout { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; }
+.result-bout .piste { grid-column: 1 / -1; }
+.result-side { display: grid; gap: 3px; justify-items: start; min-width: 0; font-size: 14px; }
+.result-side .name { max-width: 100%; font-size: 17px; }
+.result-side[data-side='you'] .name { color: var(--you-ink); }
+.result-side[data-side='opp'] { justify-items: end; text-align: right; }
+.result-side[data-side='opp'] .name { color: var(--opp-ink); }
+.result-ratings { display: flex; justify-content: space-between; gap: 24px; padding-block: 16px; border-block: var(--bw) solid var(--line); }
+.result-ratings p:last-child { display: flex; align-items: baseline; gap: 8px; margin-top: 5px; }
+.result-ratings svg { align-self: center; color: var(--muted); }
+.result-ratings [data-side='opp'] { display: grid; justify-items: end; }
+.result-ratings .result-rating { font-size: 24px; font-weight: 600; line-height: 1; }
+.result-none { color: var(--muted); }
+
+/* ── Lobby: the code is read aloud, so it is the largest thing here ── */
+.room { --pad: 0px; max-width: calc(1040px + 2 * var(--gutter)); }
+.room-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 20px 32px; }
+.room-code { margin-top: 10px; font: var(--score-weight) clamp(52px, 12vw, 132px) / 1 var(--font-score); }
+.room-code .digits { gap: 0.05em; font: inherit; }
+.room-code .digits > span { width: auto; min-width: 0.62em; }
+/* Two groups of three: that is how people say it. */
+.room-code .digits > span:nth-child(4) { margin-left: 0.24em; }
+.room-share { display: flex; flex-wrap: wrap; gap: 10px; padding-bottom: 8px; }
+.seats { position: relative; margin-top: clamp(28px, 4vw, 56px); }
+.seats .engagement, .onguard .engagement { position: relative; }
+.seats .lane { --sword-h: clamp(34px, 5.5vw, 80px); height: calc(var(--sword-h) * 1.24); }
+.seats .engagement { border-bottom: 2px solid var(--line-strong); }
+.seats:not(:has(.seat[data-side='you'][data-state='here'])) .epee-track[data-side='you'], .seats:not(:has(.seat[data-side='opp'][data-state='here'])) .epee-track[data-side='opp'] { opacity: 0.45; }
+.seats:not(:has(.seat[data-side='opp']:not([data-state='free']))) .epee-track[data-side='opp'] { opacity: 0.16; }
+.epee-track { transition: transform 520ms var(--ease), opacity 300ms linear; }
+.seats ul { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 16px; }
+.seat { display: grid; justify-items: start; gap: 2px; min-width: 0; }
+.seat .name { max-width: 100%; font: var(--h-weight) clamp(20px, 2.6vw, 32px) / 1.2 var(--font-display); letter-spacing: var(--h-track); }
+.seat[data-side='you'] .name { color: var(--you-ink); }
+.seat[data-side='opp'] { justify-items: end; text-align: right; }
+.seat[data-side='opp'] .name { color: var(--opp-ink); }
+.seat[data-state='free'] .name { color: var(--muted); }
+.seat-state::first-letter { text-transform: uppercase; }
+.seat-state { font-size: 14px; color: var(--muted); }
+.seat[data-state='here'] .seat-state { color: var(--fg); }
+.room-act { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 36px; }
+.room-act [role='status'] { color: var(--muted); }
+.room-terms { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px clamp(28px, 5vw, 72px); margin-top: 56px; padding-top: 28px; border-top: var(--bw) solid var(--line); }
+.room-terms dl { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-content: start; }
+.room-terms dd { margin-top: 2px; font-size: 18px; font-weight: 600; }
+.recording { max-width: 62ch; font-size: 14px; color: var(--muted); }
+.recording .h3 { color: var(--fg); }
+.recording ul { list-style: square; display: grid; gap: 5px; margin: 7px 0 9px; padding-left: 18px; }
+
+/* ── Countdown ── */
+.onguard { --pad: 0px; --sword-h: clamp(30px, 7.4vw, 104px); flex: 1; display: flex; flex-direction: column; justify-content: center; overflow: hidden; padding-block: 28px 40px; }
+.onguard-count { display: grid; justify-items: center; }
+.onguard-number { min-height: 1em; font: var(--score-weight) clamp(150px, 30vmin, 320px) / 0.95 var(--font-score); letter-spacing: -0.03em; }
+.onguard-number .digits { font: inherit; }
+.onguard-number .digit { animation: land 420ms var(--ease); }
+@keyframes land { from { transform: scale(1.18); opacity: 0.2; } }
+.onguard-call { min-height: 1.1em; margin-top: 10px; font: var(--h-weight) clamp(26px, 3.4vw, 44px) / 1.1 var(--font-display); letter-spacing: var(--h-track); }
+.onguard-count[data-due] { color: var(--you-ink); }
+.onguard .engagement { margin-top: clamp(12px, 3vh, 36px); }
+.onguard-names { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 18px; padding-inline: var(--gutter); }
+.onguard-terms { max-width: 60ch; margin: clamp(20px, 4vh, 44px) auto 0; padding-inline: var(--gutter); color: var(--muted); text-align: center; text-wrap: balance; }
+
+/* ── Watching ── */
+.watch { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 320px); gap: 40px clamp(32px, 6vw, 96px); align-content: start; }
+.watch .h1 { font-size: clamp(30px, 3.8vw, 48px); line-height: 1.02; }
+.feed li { display: grid; grid-template-columns: 64px minmax(0, 180px) minmax(0, 1fr) auto; gap: 14px; align-items: center; min-height: var(--row); border-top: var(--bw) solid var(--line); animation: rise 200ms var(--ease); }
+.feed li:last-child { border-bottom: var(--bw) solid var(--line); }
+.feed li[data-side='you'] .name { color: var(--you-ink); }
+.feed li[data-side='opp'] .name { color: var(--opp-ink); }
+
+/* ── The queue or duel that follows you across pages ── */
+.activity { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding-inline: 10px; border-radius: var(--r1); background: var(--you-wash); color: var(--you-ink); font-size: 14px; font-weight: 600; white-space: nowrap; transition: background var(--dur); }
+a.activity:hover { background: color-mix(in oklab, var(--you) 22%, var(--you-wash)); }
+.activity[data-queue] { gap: 4px; padding-right: 2px; }
+.activity-lamp { width: 8px; height: 8px; background: var(--you); animation: blink 1.4s ease-in-out infinite; }
+
+@media (width < 1000px) {
+  .watch, .room-terms { grid-template-columns: minmax(0, 1fr); }
+  .activity-text { display: none; }
+  /* The name keeps the whole first line; the two actions move down beside the attempts. */
+  .bout-tools { align-self: end; }
+  .bout-tools .icon-btn { height: 26px; }
+  .bout[data-tools] .fencer[data-side='you'] { padding-right: 0; }
+  .bout[data-tools] .fencer[data-side='you'] .fencer-meta { padding-right: 62px; }
+}
+@media (width < 720px) {
+  .bout-tools { grid-area: 1 / 1 / 2 / 4; justify-self: center; align-self: center; }
+  .bout-tools .icon-btn { width: 28px; height: 28px; }
+  .bout .fencer .name { grid-area: 1 / 1 / 2 / 4; justify-self: start; max-width: calc(50vw - 52px); }
+  .bout .fencer[data-side='opp'] .name { justify-self: end; }
+  .room-code { font-size: 16.4vw; }
+  .room-share .btn { flex: 1; }
+  .room-share { width: 100%; padding-bottom: 0; }
+  .room-act .btn[data-variant='primary'] { width: 100%; }
+  .seats ul { gap: 14px; }
+  .result-ratings { gap: 16px; }
+  .result-ratings .result-rating { font-size: 20px; }
+  .feed li { grid-template-columns: 46px minmax(0, 1fr) auto; row-gap: 0; padding-block: 7px; }
+  .feed .verdict { grid-area: 2 / 2; }
+  .feed li > .num:last-child { grid-area: 1 / 3; }
+}
+
+/* ── Theme touches ── */
+[data-theme='enamel'] .bout .icon-btn:is(:hover, :active) { background: var(--hover); box-shadow: inset 0 0 0 1px var(--line-strong); }
+[data-theme='enamel'] :is(.bout-note, .outcome[data-result='loss'], .outcome[data-result='draw']) { margin: 8px 8px 0; border: 1px solid var(--foot); border-radius: 8px; }
+[data-theme='enamel'] .room-code { font-size: clamp(46px, 10.4vw, 116px); }
+[data-theme='enamel'] .room-code .digits > span { padding: 0.1em 0.07em 0.05em; border-radius: 8px; background: var(--glass); color: #ff8542; text-align: center; box-shadow: inset 0 0 0 1px #05080a, inset 0 3px 0 #05080a, 0 0 0 1px var(--edge), 0 2px 0 var(--lit); }
+[data-theme='enamel'] .onguard .engagement { margin-inline: var(--gutter); }
+[data-theme='enamel'] .seats .engagement { border-bottom: 0; }
+[data-theme='grandstand'] .seat .name { font-size: clamp(26px, 3.2vw, 42px); line-height: 1; }
+[data-theme='grandstand'] .onguard-call { margin-top: 26px; text-transform: uppercase; }
+[data-theme='undertone'] .dialog .result { --cell: var(--well); }
+[data-theme='treatise'] .onguard-call { font-style: italic; }
+[data-theme='undertone'] :is(.bout-note, .outcome[data-result='loss'], .outcome[data-result='draw']) { margin: 8px 8px 0; border-radius: 14px; box-shadow: none; }
+@media (width < 720px) {
+  [data-theme='enamel'] .room-code { font-size: 13.4vw; }
+  [data-theme='overprint'] :is(.seats, .onguard) .lane { height: calc(var(--sword-h) * 1.5); }
+  [data-theme='overprint'] :is(.seats, .onguard) .epee { bottom: 0; }
 }

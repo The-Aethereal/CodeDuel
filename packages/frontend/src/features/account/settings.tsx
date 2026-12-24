@@ -18,13 +18,23 @@ import { keys, useLogout, useProfile } from '@/lib/queries';
 import { useSession } from '@/lib/use-session';
 import { SignInMethods, useConnectOutcome, useSignInMethods } from './sign-in-methods';
 
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+const SECTIONS = [
+  ['appearance', 'Appearance'],
+  ['account', 'Account'],
+  ['security', 'Signing in'],
+  ['editor', 'Editor'],
+  ['sound', 'Sound'],
+  ['shortcuts', 'Keyboard shortcuts'],
+] as const;
+
+function Section({ id, note, wide = false, children }: { id: (typeof SECTIONS)[number][0]; note?: string; wide?: boolean; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} className="grid gap-x-10 gap-y-4 border-t border-line py-7 md:grid-cols-[180px_minmax(0,1fr)]">
-      <h2 id={id} className="scroll-mt-16 text-sm font-semibold">
-        {title}
+    <section aria-labelledby={id} className="settings-section" data-wide={wide || undefined}>
+      <h2 id={id} className="h2">
+        {SECTIONS.find(([key]) => key === id)![1]}
       </h2>
-      <div className="max-w-xl">{children}</div>
+      {note && <p className="settings-note">{note}</p>}
+      <div className="settings-body">{children}</div>
     </section>
   );
 }
@@ -42,7 +52,7 @@ function BioForm({ username, initial }: { username: string; initial: string }) {
   const valid = updateMeSchema.safeParse({ bio }).success;
   return (
     <form
-      className="flex flex-col items-start gap-3"
+      className="settings-form"
       onSubmit={(e) => {
         e.preventDefault();
         if (valid) save.mutate();
@@ -77,20 +87,20 @@ function PasswordForm() {
   const issue = next ? changePasswordSchema.shape.new_password.safeParse(next).error?.issues[0]?.message : undefined;
   return (
     <form
-      className="flex flex-col items-start gap-3"
+      className="settings-form"
       onSubmit={(e) => {
         e.preventDefault();
         if ((current || !has) && next && !issue) change.mutate();
       }}
     >
       {has ? (
-        <Field className="w-full max-w-xs" label="Current password">
+        <Field className="w-full max-w-sm" label="Current password">
           {(a) => <Input {...a} type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />}
         </Field>
       ) : (
-        <p className="text-sm text-muted">Your account has no password yet. Set one to sign in without another account as well.</p>
+        <p className="text-muted">Your account has no password yet. Set one to sign in without another account as well.</p>
       )}
-      <Field className="w-full max-w-xs" label="New password" error={issue}>
+      <Field className="w-full max-w-sm" label="New password" error={issue}>
         {(a) => <Input {...a} type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />}
       </Field>
       <Button type="submit" pending={change.isPending} disabled={(has && !current) || !next || !!issue}>
@@ -101,33 +111,44 @@ function PasswordForm() {
   );
 }
 
+/** Everything about the account waits for the session, and says so when there is none. */
 function Account() {
   const { user, status } = useSession();
   const profile = useProfile(user?.username ?? '');
-  const logout = useLogout();
-  const [confirm, setConfirm] = useState(false);
   if (status === 'loading') return <Skeleton className="h-24" />;
   if (!user) {
     return (
-      <div className="flex flex-col items-start gap-3 text-sm text-muted">
-        <p>You are not signed in. Everything below is saved in this browser.</p>
-        <ButtonLink href="/login?next=/settings">Sign in</ButtonLink>
+      <div className="settings-form text-muted">
+        <p>You are not signed in. Appearance, editor and sound are saved in this browser.</p>
+        <ButtonLink variant="primary" href="/login?next=/settings">
+          Sign in
+        </ButtonLink>
       </div>
     );
   }
   return (
-    <div className="flex flex-col gap-8">
-      <dl className="grid grid-cols-[90px_1fr] gap-y-1 text-sm">
-        <dt className="text-faint">Username</dt>
+    <div className="grid gap-7">
+      <dl className="settings-facts">
+        <dt>Username</dt>
         <dd>{user.username}</dd>
-        <dt className="text-faint">Email</dt>
+        <dt>Email</dt>
         <dd>{user.email}</dd>
       </dl>
       {profile.data ? <BioForm username={user.username} initial={profile.data.user.bio ?? ''} /> : profile.error ? <InlineError error={profile.error} /> : <Skeleton className="h-28" />}
+    </div>
+  );
+}
+
+function Security() {
+  const logout = useLogout();
+  const [confirm, setConfirm] = useState(false);
+  return (
+    <div className="grid gap-9">
       <SignInMethods />
       <PasswordForm />
-      <div>
-        <p className="mb-2 text-sm text-muted">Signs out every browser and device, this one included.</p>
+      <div className="settings-form">
+        <h3 className="h3">Sessions</h3>
+        <p className="text-muted">Signs out every browser and device, this one included.</p>
         <Button variant="danger" onClick={() => setConfirm(true)}>
           Sign out everywhere
         </Button>
@@ -153,21 +174,37 @@ export function Settings() {
   return (
     <div className="page">
       <PageHeader title="Settings" />
-      <Section id="account" title="Account">
-        <Account />
-      </Section>
-      <Section id="appearance" title="Appearance and sound">
-        <div className="flex flex-col gap-5">
-          <ThemePicker />
-          <Switch label="Sound when a match is found" hint="Two short tones, so you can wait in another tab." checked={prefs.sound} onChange={(sound) => setPreferences({ sound })} />
+      <div className="settings">
+        <nav aria-label="Settings" className="settings-nav">
+          {SECTIONS.filter(([id]) => user || id !== 'security').map(([id, title]) => (
+            <a key={id} href={`#${id}`}>
+              {title}
+            </a>
+          ))}
+        </nav>
+        <div className="settings-main">
+          <Section id="appearance" wide note="Changes at once and stays in this browser.">
+            <ThemePicker />
+          </Section>
+          <Section id="account">
+            <Account />
+          </Section>
+          {user && (
+            <Section id="security">
+              <Security />
+            </Section>
+          )}
+          <Section id="editor">
+            <EditorSettings />
+          </Section>
+          <Section id="sound">
+            <Switch label="Sound when a match is found" hint="Two short tones, so you can wait in another tab." checked={prefs.sound} onChange={(sound) => setPreferences({ sound })} />
+          </Section>
+          <Section id="shortcuts" wide>
+            <ShortcutList hideAdmin={user?.role !== 'admin'} />
+          </Section>
         </div>
-      </Section>
-      <Section id="editor" title="Editor">
-        <EditorSettings />
-      </Section>
-      <Section id="shortcuts" title="Keyboard shortcuts">
-        <ShortcutList hideAdmin={user?.role !== 'admin'} />
-      </Section>
+      </div>
     </div>
   );
 }

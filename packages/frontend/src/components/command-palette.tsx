@@ -108,7 +108,7 @@ function PaletteBody({
           key={p.id}
           // The server already filtered by `term`; including it stops cmdk from filtering again.
           value={`${p.title} ${p.slug} ${term}`}
-          icon={<Code size={16} />}
+          icon={<Code size={18} aria-hidden />}
           onSelect={go(`/problems/${p.slug}`)}
           aside={<DifficultyLabel value={p.difficulty} />}
         >
@@ -131,7 +131,7 @@ function PaletteBody({
       }}
       className="flex min-h-0 flex-1 flex-col"
     >
-      <div className="flex h-14 shrink-0 items-center gap-3 border-b border-line px-4">
+      <div className="dialog-search">
         <CommandIcon size={18} className="text-muted" aria-hidden />
         <Command.Input
           autoFocus
@@ -141,7 +141,6 @@ function PaletteBody({
             setSearch(v);
           }}
           placeholder="Search problems, pages and actions, or enter a room code"
-          className="h-full min-w-0 flex-1 bg-transparent text-base placeholder:text-faint focus:outline-none"
         />
       </div>
       <Command.List
@@ -157,7 +156,7 @@ function PaletteBody({
           <Command.Group heading="Room" forceMount>
             <Item
               value={`${term} room`}
-              icon={<Sword size={16} />}
+              icon={<Sword size={18} aria-hidden />}
               onSelect={go(`/duels/${code.data}`)}
             >
               Open duel room <span className="num text-fg">{code.data}</span>
@@ -166,13 +165,13 @@ function PaletteBody({
         )}
         {term !== '' && problemRows}
         <Command.Group heading="Go to">
-          <Item value="home" shortcut="goHome" icon={<House size={16} />} onSelect={go('/')}>
+          <Item value="home" shortcut="goHome" icon={<House size={18} aria-hidden />} onSelect={go('/')}>
             Home
           </Item>
           <Item
             value="problems"
             shortcut="goProblems"
-            icon={<ListChecks size={16} />}
+            icon={<ListChecks size={18} aria-hidden />}
             onSelect={go('/problems')}
           >
             Problems
@@ -180,7 +179,7 @@ function PaletteBody({
           <Item
             value="arena duels ranked casual queue lobby"
             shortcut="goDuels"
-            icon={<Sword size={16} />}
+            icon={<Sword size={18} aria-hidden />}
             onSelect={go('/duels')}
           >
             Arena
@@ -188,7 +187,7 @@ function PaletteBody({
           <Item
             value="leaderboard ladder season"
             shortcut="goLeaderboard"
-            icon={<ChartBar size={16} />}
+            icon={<ChartBar size={18} aria-hidden />}
             onSelect={go('/leaderboard')}
           >
             Leaderboard
@@ -196,7 +195,7 @@ function PaletteBody({
           {daily.data && (
             <Item
               value={`daily challenge ${daily.data.problem.title}`}
-              icon={<Target size={16} />}
+              icon={<Target size={18} aria-hidden />}
               onSelect={go(`/problems/${daily.data.problem.slug}`)}
             >
               Daily challenge: {daily.data.problem.title}
@@ -206,7 +205,7 @@ function PaletteBody({
             <Item
               value="your profile"
               shortcut="goProfile"
-              icon={<UserCircle size={16} />}
+              icon={<UserCircle size={18} aria-hidden />}
               onSelect={go(`/u/${user.username}`)}
             >
               Your profile
@@ -215,7 +214,7 @@ function PaletteBody({
           <Item
             value="settings preferences editor"
             shortcut="goSettings"
-            icon={<GearSix size={16} />}
+            icon={<GearSix size={18} aria-hidden />}
             onSelect={go('/settings')}
           >
             Settings
@@ -224,7 +223,7 @@ function PaletteBody({
             <Item
               value="admin"
               shortcut="goAdmin"
-              icon={<ShieldCheck size={16} />}
+              icon={<ShieldCheck size={18} aria-hidden />}
               onSelect={go('/admin')}
             >
               Admin
@@ -236,7 +235,7 @@ function PaletteBody({
           <Item
             value="choose a theme appearance dark light"
             shortcut="theme"
-            icon={<Palette size={16} />}
+            icon={<Palette size={18} aria-hidden />}
             onSelect={act(showThemes)}
           >
             Choose a theme
@@ -247,7 +246,7 @@ function PaletteBody({
               <Item
                 key={id}
                 value={`theme ${THEMES[id].name} ${THEMES[id].mode}`}
-                icon={<Palette size={16} />}
+                icon={<Palette size={18} aria-hidden />}
                 onSelect={act(() => setTheme(id))}
               >
                 Use the {THEMES[id].name} theme
@@ -256,7 +255,7 @@ function PaletteBody({
           <Item
             value="keyboard shortcuts help"
             shortcut="help"
-            icon={<Keyboard size={16} />}
+            icon={<Keyboard size={18} aria-hidden />}
             onSelect={act(showShortcuts)}
           >
             Keyboard shortcuts
@@ -264,13 +263,13 @@ function PaletteBody({
           {user ? (
             <Item
               value="sign out log out"
-              icon={<SignOut size={16} />}
+              icon={<SignOut size={18} aria-hidden />}
               onSelect={act(() => logout.mutate(false))}
             >
               Sign out
             </Item>
           ) : (
-            <Item value="sign in log in" icon={<SignIn size={16} />} onSelect={go('/login')}>
+            <Item value="sign in log in" icon={<SignIn size={18} aria-hidden />} onSelect={go('/login')}>
               Sign in
             </Item>
           )}

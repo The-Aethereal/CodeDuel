@@ -44,7 +44,7 @@ export function Dialog({
               {title}
             </h2>
             <IconButton label="Close" onClick={onClose}>
-              <X size={18} />
+              <X size={18} weight="bold" aria-hidden />
             </IconButton>
           </header>
           <div className="dialog-main">{children}</div>

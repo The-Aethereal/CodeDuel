@@ -7,7 +7,7 @@ import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels';
 import { CodeEditor, type EditorInstance } from '@/components/code-editor';
 import { Button, ButtonLink, IconButton } from '@/components/ui/button';
 import { ConfirmDialog, Dialog } from '@/components/ui/dialog';
-import { Select, Textarea } from '@/components/ui/field';
+import { Textarea } from '@/components/ui/field';
 import { EmptyState } from '@/components/ui/states';
 import { TabList, TabPanel } from '@/components/ui/tabs';
 import { toast } from '@/components/ui/toast';
@@ -37,14 +37,8 @@ export interface DuelHooks {
   onPaste: (chars: number) => void;
 }
 
-const Handle = ({ vertical = false }: { vertical?: boolean }) => (
-  <PanelResizeHandle
-    className={cn(
-      'relative bg-line transition-colors data-[resize-handle-state=drag]:bg-you data-[resize-handle-state=hover]:bg-control',
-      vertical ? 'h-px after:absolute after:inset-x-0 after:-top-1 after:h-2' : 'w-px after:absolute after:inset-y-0 after:-left-1 after:w-2',
-    )}
-  />
-);
+/** Panes are separated by the theme's own gap, and the gap is the handle. Its grip appears when it can be used. */
+const Handle = ({ label }: { label: string }) => <PanelResizeHandle aria-label={label} className="seam" hitAreaMargins={{ coarse: 14, fine: 6 }} />;
 
 export function Workspace({ problem, duel, header }: { problem: ProblemDetail; duel?: DuelHooks; header?: ReactNode }) {
   const base = useId();
@@ -127,10 +121,10 @@ export function Workspace({ problem, duel, header }: { problem: ProblemDetail; d
 
   const actions = signedIn ? (
     <>
-      <Button size="sm" icon={<Play size={14} />} shortcut="run" onClick={runSamples} pending={samples.isActive} disabled={problem.samples.length === 0}>
+      <Button size="sm" icon={<Play size={15} aria-hidden />} shortcut="run" onClick={runSamples} pending={samples.isActive} disabled={problem.samples.length === 0}>
         Run
       </Button>
-      <Button size="sm" variant="primary" icon={<PaperPlaneTilt size={14} />} shortcut="submit" onClick={send} pending={submit.isActive} disabled={locked}>
+      <Button size="sm" variant="primary" icon={<PaperPlaneTilt size={15} aria-hidden />} shortcut="submit" onClick={send} pending={submit.isActive} disabled={locked}>
         Submit
       </Button>
     </>
@@ -139,62 +133,58 @@ export function Workspace({ problem, duel, header }: { problem: ProblemDetail; d
       Sign in to run and submit
     </ButtonLink>
   ) : (
-    <span className="skeleton h-7 w-36" />
+    <span className="skeleton h-[30px] w-40" />
   );
 
   const leftPane = (
-    <div className="flex h-full min-h-0 flex-col">
-      <TabList
-        label="Problem"
-        idBase={`${base}l`}
-        value={left}
-        onChange={setLeft}
-        className="shrink-0 border-b border-line px-1.5"
-        tabs={[
-          { id: 'problem', label: 'Problem' },
-          ...(duel ? [] : [{ id: 'editorial' as const, label: 'Editorial' }]),
-          { id: 'submissions', label: duel ? 'Your attempts' : 'Submissions' },
-        ]}
-      />
-      <TabPanel idBase={`${base}l`} id={left} className="min-h-0 flex-1">
-        <div ref={statement} tabIndex={-1} className="@container relative h-full overflow-y-auto focus:outline-none">
+    <section className="pane pane-problem" aria-label="Problem">
+      <div className="pane-bar">
+        <TabList
+          label="Problem"
+          idBase={`${base}l`}
+          value={left}
+          onChange={setLeft}
+          tabs={[
+            { id: 'problem', label: 'Problem' },
+            ...(duel ? [] : [{ id: 'editorial' as const, label: 'Editorial' }]),
+            { id: 'submissions', label: duel ? 'Your attempts' : 'Submissions' },
+          ]}
+        />
+      </div>
+      <TabPanel idBase={`${base}l`} id={left} className="flex min-h-0 flex-1 flex-col">
+        <div ref={statement} tabIndex={-1} className="pane-body">
           {left === 'problem' && <Statement problem={problem} showStats={!duel} headingLevel={duel ? 'h2' : 'h1'} />}
           {left === 'editorial' && <EditorialTab problem={problem} />}
           {left === 'submissions' && <SubmissionsTab problem={problem} duelCode={duel?.code} onRestore={onRestore} />}
         </div>
       </TabPanel>
-    </div>
+    </section>
   );
 
   const codePane = (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-9 shrink-0 items-center gap-1 border-b border-line px-1.5">
-        <Select
-          aria-label="Language"
-          className="h-7 w-[124px] border-transparent bg-transparent text-xs hover:border-line-strong"
-          value={language}
-          onChange={(e) => setPreferences({ language: e.target.value as LanguageId })}
-        >
+    <section className="pane pane-code" aria-label="Code">
+      <div className="pane-bar">
+        <select aria-label="Language" className="lang" value={language} onChange={(e) => setPreferences({ language: e.target.value as LanguageId })}>
           {LANGUAGE_LIST.map((l) => (
             <option key={l.id} value={l.id}>
               {l.name}
             </option>
           ))}
-        </Select>
-        <span className="num hidden truncate text-2xs text-faint xl:inline">
+        </select>
+        <span className="limits num muted">
           {LANGUAGE_LIST.find((l) => l.id === language)!.version}, {limits.timeMs / 1000} s, {limits.memoryMb} MB
         </span>
-        <span className="flex-1" />
+        <span className="spring" />
         <IconButton size="sm" label="Reset to the template" disabled={isTemplate} onClick={() => setConfirmReset(true)}>
-          <ArrowCounterClockwise size={14} />
+          <ArrowCounterClockwise size={16} aria-hidden />
         </IconButton>
-        <IconButton size="sm" label="Editor settings" onClick={() => setSettings(true)} className="mr-1">
-          <GearSix size={14} />
+        <IconButton size="sm" label="Editor settings" onClick={() => setSettings(true)}>
+          <GearSix size={16} aria-hidden />
         </IconButton>
-        {actions}
+        {wide && <span className="bar-actions">{actions}</span>}
       </div>
       <CodeEditor
-        className="flex-1"
+        className="code-ground"
         label="Your solution"
         value={code}
         onChange={setCode}
@@ -205,26 +195,27 @@ export function Workspace({ problem, duel, header }: { problem: ProblemDetail; d
         }}
         {...(duel ? { onPasteChars: duel.onPaste } : {})}
       />
-    </div>
+    </section>
   );
 
   const resultPane = (
-    <div className="flex h-full min-h-0 flex-col">
-      <TabList
-        label="Results"
-        idBase={`${base}r`}
-        value={tab}
-        onChange={setTab}
-        className="shrink-0 border-b border-line px-1.5"
-        tabs={[
-          { id: 'samples', label: 'Samples' },
-          { id: 'custom', label: 'Custom input' },
-          { id: 'stress', label: 'Stress' },
-          { id: 'submission', label: 'Submission' },
-        ]}
-      />
-      <TabPanel idBase={`${base}r`} id={tab} className="min-h-0 flex-1">
-        <div ref={results} tabIndex={-1} className="@container relative h-full overflow-y-auto focus:outline-none">
+    <section className="pane pane-results" aria-label="Results">
+      <div className="pane-bar">
+        <TabList
+          label="Results"
+          idBase={`${base}r`}
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { id: 'samples', label: 'Samples' },
+            { id: 'custom', label: 'Custom input' },
+            { id: 'stress', label: 'Stress' },
+            { id: 'submission', label: 'Submission' },
+          ]}
+        />
+      </div>
+      <TabPanel idBase={`${base}r`} id={tab} className="flex min-h-0 flex-1 flex-col">
+        <div ref={results} tabIndex={-1} className="pane-body">
           {tab === 'samples' && (
             <RunPanel
               {...samples}
@@ -236,24 +227,28 @@ export function Workspace({ problem, duel, header }: { problem: ProblemDetail; d
             />
           )}
           {tab === 'custom' && (
-            <div>
-              <div className="flex flex-col gap-2 p-4 pb-0">
-                <label htmlFor={`${base}-stdin`} className="text-xs text-muted">
-                  Standard input
-                </label>
-                <Textarea id={`${base}-stdin`} value={input} onChange={(e) => setInput(e.target.value)} spellCheck={false} className="min-h-24 resize-y font-mono text-xs leading-5" />
-                <Button size="sm" className="self-start" onClick={runCustom} pending={custom.isActive} disabled={!signedIn}>
+            <>
+              <div className="results">
+                <div className="field">
+                  <label htmlFor={`${base}-stdin`} className="label">
+                    Standard input
+                  </label>
+                  <Textarea id={`${base}-stdin`} value={input} onChange={(e) => setInput(e.target.value)} spellCheck={false} className="resize-y font-mono text-sm" />
+                </div>
+                <Button className="justify-self-start" onClick={runCustom} pending={custom.isActive} disabled={!signedIn}>
                   Run on this input
                 </Button>
               </div>
               <RunPanel {...custom} checker={problem.checker_type} limits={limits} expectedCases={1} empty={null} />
-            </div>
+            </>
           )}
           {tab === 'stress' &&
             (signedIn ? (
               <StressPanel scope={scope} problem={problem} language={language} code={code} onUseInput={useInput} />
             ) : (
-              <EmptyState title="Sign in to use stress tests">They run on the judge, like submissions do.</EmptyState>
+              <div className="results">
+                <EmptyState title="Sign in to use stress tests">They run on the judge, like submissions do.</EmptyState>
+              </div>
             ))}
           {tab === 'submission' && (
             <SubmissionPanel
@@ -265,24 +260,24 @@ export function Workspace({ problem, duel, header }: { problem: ProblemDetail; d
           )}
         </div>
       </TabPanel>
-    </div>
+    </section>
   );
 
   return (
-    <div className="flex h-[calc(100dvh-45px)] min-h-0 flex-col">
+    <div className="workspace">
       {header}
       {wide ? (
-        <PanelGroup direction="horizontal" autoSaveId="cd-ide-columns" className="min-h-0 flex-1">
-          <Panel id="statement" order={1} defaultSize={42} minSize={20}>
+        <PanelGroup direction="horizontal" autoSaveId="cd-ide-columns" className="bench">
+          <Panel id="statement" order={1} defaultSize={40} minSize={20}>
             {leftPane}
           </Panel>
-          <Handle />
+          <Handle label="Resize the problem" />
           <Panel id="work" order={2} minSize={32}>
             <PanelGroup direction="vertical" autoSaveId="cd-ide-rows">
-              <Panel id="code" order={1} defaultSize={62} minSize={20}>
+              <Panel id="code" order={1} defaultSize={60} minSize={20}>
                 {codePane}
               </Panel>
-              <Handle vertical />
+              <Handle label="Resize the results" />
               <Panel id="results" order={2} minSize={12}>
                 {resultPane}
               </Panel>
@@ -291,25 +286,28 @@ export function Workspace({ problem, duel, header }: { problem: ProblemDetail; d
         </PanelGroup>
       ) : (
         <>
-          <TabList
-            label="Panes"
-            idBase={`${base}m`}
-            value={pane}
-            onChange={setPane}
-            className="shrink-0 border-b border-line bg-panel px-1.5"
-            tabs={[
-              { id: 'problem', label: 'Problem' },
-              { id: 'code', label: 'Code' },
-              { id: 'results', label: 'Results' },
-            ]}
-          />
+          <div className="pane-tabs">
+            <TabList
+              label="Panes"
+              idBase={`${base}m`}
+              value={pane}
+              onChange={setPane}
+              tabs={[
+                { id: 'problem', label: 'Problem' },
+                { id: 'code', label: 'Code' },
+                { id: 'results', label: 'Results' },
+              ]}
+            />
+          </div>
           {/* Hidden rather than unmounted: switching tabs must not lose undo history or scroll position. */}
-          {(['problem', 'code', 'results'] as const).map((p) => (
-            <div key={p} role="tabpanel" id={`${base}m-panel-${p}`} aria-labelledby={`${base}m-tab-${p}`} className={cn('min-h-0 flex-1', p !== pane && 'hidden')}>
-              {p === 'problem' ? leftPane : p === 'code' ? codePane : resultPane}
-            </div>
-          ))}
-          {pane !== 'code' && <div className="flex shrink-0 justify-end gap-2 border-t border-line bg-panel px-3 py-2">{actions}</div>}
+          <div className="bench">
+            {(['problem', 'code', 'results'] as const).map((p) => (
+              <div key={p} role="tabpanel" id={`${base}m-panel-${p}`} aria-labelledby={`${base}m-tab-${p}`} className={cn('pane-slot', p !== pane && 'hidden')}>
+                {p === 'problem' ? leftPane : p === 'code' ? codePane : resultPane}
+              </div>
+            ))}
+          </div>
+          <div className="thumb-bar">{actions}</div>
         </>
       )}
       <ConfirmDialog

@@ -1,10 +1,12 @@
 'use client';
 
+import Link from 'next/link';
 import { PageHeader } from '@/components/page-header';
 import { ButtonLink } from '@/components/ui/button';
 import { EmptyState, ErrorState } from '@/components/ui/states';
+import { LadderTable } from '@/features/profile/leaderboard';
 import { formatClock } from '@/lib/format';
-import { useActiveDuel, useLiveDuels } from '@/lib/queries';
+import { useActiveDuel, useLeaderboard, useLiveDuels } from '@/lib/queries';
 import { useServerNow } from '@/lib/use-now';
 import { useSession } from '@/lib/use-session';
 import { LiveDuelList, LiveDuelSkeleton } from './live-duels';
@@ -17,17 +19,19 @@ function ResumeBanner() {
   if (!duel) return null;
   const running = duel.phase === 'live' || duel.phase === 'countdown';
   return (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-l-2 border-you bg-you-wash px-4 py-3">
+    <section aria-label="Your duel" className="resume">
       <div>
-        <p className="text-sm font-medium">{running ? 'You have a duel in progress' : 'Your lobby is open'}</p>
-        <p className="text-sm text-muted">
+        <p className="h2">{running ? 'You have a duel in progress' : 'Your lobby is open'}</p>
+        <p>
           {running && duel.ends_at && now ? (
             <>
-              {duel.players.map((p) => p.username).join(' against ')}, <span className="num text-fg">{formatClock(Date.parse(duel.ends_at) - now)}</span> left
+              {duel.players.map((p) => p.username).join(' against ')},{' '}
+              <span className="num strong">{formatClock(Date.parse(duel.ends_at) - now)}</span> left
             </>
           ) : (
             <>
-              Room <span className="num text-fg">{duel.code}</span>. Finish or leave it before starting another.
+              Room <span className="num strong">{duel.code}</span>. Finish or leave it before
+              starting another.
             </>
           )}
         </p>
@@ -35,7 +39,24 @@ function ResumeBanner() {
       <ButtonLink variant="primary" href={`/duels/${duel.code}`}>
         {running ? 'Return to the duel' : 'Open the lobby'}
       </ButtonLink>
-    </div>
+    </section>
+  );
+}
+
+/** The same season standings the rating scope is drawn from. Nothing is shown until someone has played. */
+function SeasonTop() {
+  const { data } = useLeaderboard('current', 1);
+  if (!data || data.items.length === 0) return null;
+  return (
+    <section>
+      <div className="arena-head">
+        <h2 className="h2">This season</h2>
+        <Link href="/leaderboard" className="arena-more">
+          Full leaderboard
+        </Link>
+      </div>
+      <LadderTable entries={data.items.slice(0, 5)} me={data.me} />
+    </section>
   );
 }
 
@@ -45,43 +66,52 @@ export function Arena() {
   const active = useActiveDuel();
   const blocked = !!active.data;
   return (
-    <div className="page">
-      <PageHeader title="Arena">Two people, one problem. The first accepted solution wins. If time runs out, it is a draw.</PageHeader>
+    <div className="page arena">
+      <PageHeader title="Arena">
+        Two people, one problem. The first accepted solution wins. If time runs out, it is a draw.
+      </PageHeader>
       <ResumeBanner />
-      <div className="grid items-start gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="flex min-w-0 flex-col gap-10">
-          <section aria-label="Find an opponent">
-            <QueuePanel blocked={blocked} />
-          </section>
+      <section aria-label="Find an opponent">
+        <QueuePanel blocked={blocked} />
+      </section>
+      <div className="arena-grid">
+        <div className="arena-main">
           <section>
-            <div className="mb-2 flex items-baseline justify-between">
-              <h2 className="text-sm font-semibold">Live now</h2>
-              {live.data && live.data.length > 0 && <span className="num text-xs text-muted">{live.data.length}</span>}
-            </div>
+            <h2 className="h2">
+              Live now
+              {live.data && live.data.length > 0 && (
+                <span className="arena-count num">{live.data.length}</span>
+              )}
+            </h2>
             {live.data ? (
               live.data.length > 0 ? (
                 <LiveDuelList duels={live.data} />
               ) : (
-                <div className="border-y border-line">
-                  <EmptyState title="Nobody is dueling right now">Start one: queue up above, or open a lobby and send the link to a friend.</EmptyState>
-                </div>
+                <EmptyState className="arena-quiet" title="Nobody is dueling right now">
+                  Start one: queue up above, or open a lobby and send the link to a friend.
+                </EmptyState>
               )
             ) : live.error ? (
-              <ErrorState title="Live duels did not load" error={live.error} onRetry={() => void live.refetch()} />
+              <ErrorState
+                title="Live duels did not load"
+                error={live.error}
+                onRetry={() => void live.refetch()}
+              />
             ) : (
               <LiveDuelSkeleton />
             )}
           </section>
+          <SeasonTop />
         </div>
-        <aside className="flex flex-col gap-8 lg:border-l lg:border-line lg:pl-8">
+        <aside className="friends">
           <section>
-            <h2 className="mb-3 text-sm font-semibold">Join a friend</h2>
+            <h2 className="h2">Join a friend</h2>
             <JoinForm />
           </section>
-          <section className="border-t border-line pt-6">
-            <h2 className="mb-3 text-sm font-semibold">Open a lobby</h2>
+          <section>
+            <h2 className="h2">Open a lobby</h2>
             {status === 'anonymous' ? (
-              <p className="text-sm text-muted">Sign in to open a lobby and invite someone.</p>
+              <p className="muted">Sign in to open a lobby and invite someone.</p>
             ) : (
               <CreateForm disabled={blocked || status !== 'authenticated'} />
             )}
