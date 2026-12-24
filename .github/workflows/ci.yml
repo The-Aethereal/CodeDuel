@@ -66,19 +66,28 @@ jobs:
     name: Production images, full duel end to end
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    # Caddy listens on :80 inside Compose. Keep the runner's 80 and 443 free.
+    env:
+      SITE_ADDRESS: ':80'
+      HTTP_PORT: '127.0.0.1:18080'
+      HTTPS_PORT: '127.0.0.1:18443'
+      SITE_URL: 'http://127.0.0.1:18080'
+      SEED_ADMIN_EMAIL: 'admin@example.com'
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - name: Deploy the production stack on this runner
+        id: deploy
         shell: bash # with pipefail, unlike the default
         run: ./deploy/deploy.sh --seed 2>&1 | tee deploy.log
-        env: { SITE_ADDRESS: ':80', SITE_URL: 'http://localhost', SEED_ADMIN_EMAIL: 'admin@example.com' }
+      - name: Check readiness through Caddy
+        run: curl --fail --silent --show-error --retry 10 --retry-delay 2 --retry-connrefused --max-time 10 "$SITE_URL/health/ready"
       - name: Play a ranked duel against it
-        run: node --env-file=deploy/.env scripts/e2e.mjs http://localhost
+        run: node --env-file=deploy/.env scripts/e2e.mjs "$SITE_URL"
       - name: Show the end of a failed deployment on the run's page
-        if: failure()
+        if: failure() && steps.deploy.outcome == 'failure'
         run: |
           text=$(tail -n 40 deploy.log | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
           echo "::error title=deploy.sh::$text"
