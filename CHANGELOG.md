@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 2.1.0 (2026-12-24)
 
 A new interface for the whole site, in six themes.
 

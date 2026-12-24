@@ -93,7 +93,7 @@ export class Api {
     const detail = { type: 'object', required: ['path', 'message'], properties: { path: str, message: str } };
     return {
       openapi: '3.1.0',
-      info: { title: 'CodeDuel API', version: '2.0.0', description: 'Response types are defined in packages/shared/src/api.ts.' },
+      info: { title: 'CodeDuel API', version: '2.1.0', description: 'Response types are defined in packages/shared/src/api.ts.' },
       paths: this.paths,
       components: {
         securitySchemes: { bearer: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' } },
