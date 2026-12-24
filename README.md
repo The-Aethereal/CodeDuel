@@ -9,7 +9,7 @@ around live 1v1 duels, with ranked matchmaking, a sandboxed judge for seven lang
 each player wrote their solution.
 
 **[Quick start](#quick-start)** · **[Features](#features)** · **[Development](#development)** ·
-**[Deployment](deploy/README.md)** · **[Architecture](ARCHITECTURE.md)** · **[Changelog](CHANGELOG.md)**
+**[Deployment](deploy/README.md)** · **[Architecture](ARCHITECTURE.md)** · **[Changelog](CHANGELOG.md)** · **[Project status](docs/status.md)**
 
 The [demo site](https://13-207-73-242.sslip.io) runs only while it is being shown to someone; the badge above says
 whether it is up right now.

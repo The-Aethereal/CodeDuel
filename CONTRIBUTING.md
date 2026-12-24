@@ -35,3 +35,4 @@ authors' work and cannot be copied here, even reworded; a well-known technique i
 ## Where things are
 
 [ARCHITECTURE.md](ARCHITECTURE.md) explains how the parts fit together and why they are built that way.
+[docs/status.md](docs/status.md) says where the project stands and what is still open.
