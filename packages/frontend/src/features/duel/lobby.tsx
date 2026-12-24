@@ -89,7 +89,7 @@ export function Lobby({ view, meId, onView }: { view: DuelView; meId: string | n
       <ul className="divide-y divide-line border-b border-line" aria-label="Seats">
         {seats.map((p, i) => (
           <li key={p?.id ?? i} className="flex h-14 items-center gap-3">
-            <i aria-hidden className={cn('h-6 w-1', p ? ((me ? p.id === me.id : i === 0) ? 'bg-you-mark' : 'bg-opp-mark') : 'border border-dashed border-control')} />
+            <i aria-hidden className={cn('h-6 w-1', p ? ((me ? p.id === me.id : i === 0) ? 'bg-you' : 'bg-opp') : 'border border-dashed border-control')} />
             {p ? (
               <>
                 <UserLink username={p.username} />

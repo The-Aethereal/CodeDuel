@@ -42,7 +42,7 @@ export function Tip({ label, shortcut, children }: { label: string; shortcut?: S
             id={id}
             role="tooltip"
             style={{ left: at.x, top: at.y, transform: `translate(-50%, ${at.above ? '-100%' : '0'})` }}
-            className="pointer-events-none fixed z-50 flex items-center gap-2 whitespace-nowrap rounded-md border border-line-strong bg-raised px-2 py-1 text-xs text-fg shadow-pop"
+            className="tip"
           >
             {label}
             {shortcut && <Kbd id={shortcut} className="text-muted" />}

@@ -68,7 +68,7 @@ export function RatingChart({ history }: { history: Profile['rating_history'] })
                 </g>
               );
             })}
-            <path d={g.path} fill="none" className="stroke-you-mark" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+            <path d={g.path} fill="none" className="stroke-you" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
             {/* After the line, with a halo, so a rating that crosses a tier name never strikes it out. */}
             {g.bands.map((b, i) => {
               const top = g.y(Math.min(b.max, g.hi));
@@ -89,7 +89,7 @@ export function RatingChart({ history }: { history: Profile['rating_history'] })
             )}
             {hover === null && (
               <>
-                <circle cx={g.x(last)} cy={g.y(history[last]!.rating)} r="4" className="fill-you-mark stroke-bg" strokeWidth="2" />
+                <circle cx={g.x(last)} cy={g.y(history[last]!.rating)} r="4" className="fill-you stroke-bg" strokeWidth="2" />
                 <text x={g.x(last) + 9} y={g.y(history[last]!.rating) - 7} className="num fill-fg text-[11px] font-semibold">
                   {formatRating(history[last]!.rating)}
                 </text>
@@ -98,7 +98,7 @@ export function RatingChart({ history }: { history: Profile['rating_history'] })
             {hover !== null && at && (
               <>
                 <line x1={g.x(hover)} x2={g.x(hover)} y1={M.top} y2={H - M.bottom} className="stroke-control" />
-                <circle cx={g.x(hover)} cy={g.y(at.rating)} r="4.5" className="fill-you-mark stroke-bg" strokeWidth="2" />
+                <circle cx={g.x(hover)} cy={g.y(at.rating)} r="4.5" className="fill-you stroke-bg" strokeWidth="2" />
               </>
             )}
           </svg>

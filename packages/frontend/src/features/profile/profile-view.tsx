@@ -43,7 +43,7 @@ function Mastery({ tags }: { tags: Profile['tag_mastery'] }) {
             <span className="w-32 truncate text-muted">{t.tag}</span>
             <span aria-hidden className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-hover">
               <i className="absolute inset-0 origin-left bg-line-strong" style={{ transform: `scaleX(${t.attempted / t.total})` }} />
-              <i className="absolute inset-0 origin-left bg-you-mark" style={{ transform: `scaleX(${t.solved / t.total})` }} />
+              <i className="absolute inset-0 origin-left bg-you" style={{ transform: `scaleX(${t.solved / t.total})` }} />
             </span>
             <span className="num w-10 text-right text-xs">
               {t.solved}
@@ -194,7 +194,7 @@ export function ProfileView({ username }: { username: string }) {
                 <li key={d} className="flex h-8 items-center gap-3 border-b border-line text-sm">
                   <span className="w-16 text-muted">{capitalize(d)}</span>
                   <span aria-hidden className="h-1.5 flex-1 overflow-hidden rounded-full bg-hover">
-                    <i className="block h-full origin-left bg-you-mark" style={{ transform: `scaleX(${p.stats.totals[d] ? p.stats.solved[d] / p.stats.totals[d] : 0})` }} />
+                    <i className="block h-full origin-left bg-you" style={{ transform: `scaleX(${p.stats.totals[d] ? p.stats.solved[d] / p.stats.totals[d] : 0})` }} />
                   </span>
                   <span className="num text-xs">
                     {p.stats.solved[d]}

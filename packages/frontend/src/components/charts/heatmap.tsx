@@ -10,10 +10,10 @@ const GAP = 2;
 /** One hue, light to dark, with a neutral zero. Steps are mixes so both themes keep the same order. */
 const LEVELS = [
   'var(--hover)',
-  'color-mix(in oklab, var(--you-mark) 30%, var(--bg))',
-  'color-mix(in oklab, var(--you-mark) 52%, var(--bg))',
-  'color-mix(in oklab, var(--you-mark) 76%, var(--bg))',
-  'var(--you-mark)',
+  'color-mix(in oklab, var(--you) 30%, var(--bg))',
+  'color-mix(in oklab, var(--you) 52%, var(--bg))',
+  'color-mix(in oklab, var(--you) 76%, var(--bg))',
+  'var(--you)',
 ];
 const level = (n: number) => (n === 0 ? 0 : n < 3 ? 1 : n < 6 ? 2 : n < 12 ? 3 : 4);
 

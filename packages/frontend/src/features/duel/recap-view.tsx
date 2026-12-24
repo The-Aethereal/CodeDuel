@@ -75,7 +75,7 @@ function Solutions({ recap }: { recap: DuelRecap }) {
       {recap.players.map((p, i) => (
         <section key={p.id} aria-label={`${p.username}'s best solution`} className="min-w-0">
           <header className="flex h-8 items-center gap-2 border-b border-line bg-panel pl-3 pr-1 text-xs">
-            <i aria-hidden className={cn('h-3 w-1', i === 0 ? 'bg-you-mark' : 'bg-opp-mark')} />
+            <i aria-hidden className={cn('h-3 w-1', i === 0 ? 'bg-you' : 'bg-opp')} />
             <span className="truncate font-medium">{p.username}</span>
             {p.best && <span className="text-faint">{LANGUAGES[p.best.language].name}</span>}
             <span className="ml-auto">{p.source_code && <CopyButton text={p.source_code} label={`Copy ${p.username}'s code`} />}</span>

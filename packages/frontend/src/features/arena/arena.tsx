@@ -17,7 +17,7 @@ function ResumeBanner() {
   if (!duel) return null;
   const running = duel.phase === 'live' || duel.phase === 'countdown';
   return (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-l-2 border-you-mark bg-you-wash px-4 py-3">
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-l-2 border-you bg-you-wash px-4 py-3">
       <div>
         <p className="text-sm font-medium">{running ? 'You have a duel in progress' : 'Your lobby is open'}</p>
         <p className="text-sm text-muted">

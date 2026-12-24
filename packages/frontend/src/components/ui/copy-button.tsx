@@ -25,12 +25,12 @@ export function CopyButton({ text, label, children }: { text: string; label: str
   const copy = async () => setCopied(await copyText(text));
   const Icon = copied ? Check : Copy;
   return children ? (
-    <Button onClick={copy} icon={<Icon size={15} />}>
+    <Button onClick={copy} icon={<Icon size={16} />}>
       {copied ? 'Copied' : children}
     </Button>
   ) : (
     <IconButton size="sm" label={copied ? 'Copied' : label} onClick={copy}>
-      <Icon size={14} />
+      <Icon size={16} />
     </IconButton>
   );
 }

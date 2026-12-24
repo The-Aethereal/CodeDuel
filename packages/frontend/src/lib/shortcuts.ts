@@ -8,7 +8,7 @@
 export const SHORTCUTS = {
   palette: { keys: 'mod+k', label: 'Open the command palette', group: 'Anywhere' },
   help: { keys: '?', label: 'Show keyboard shortcuts', group: 'Anywhere' },
-  theme: { keys: 't', label: 'Switch between dark and light', group: 'Anywhere' },
+  theme: { keys: 't', label: 'Choose a theme', group: 'Anywhere' },
   goHome: { keys: 'g h', label: 'Go to the home page', group: 'Go to' },
   goProblems: { keys: 'g p', label: 'Go to problems', group: 'Go to' },
   goDuels: { keys: 'g d', label: 'Go to the arena', group: 'Go to' },

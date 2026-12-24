@@ -85,7 +85,7 @@ export function TimelineChart({ recap, playhead, onSeek }: { recap: DuelRecap; p
             {data.map((d) => {
               const path = d.steps.map((s, i) => (i === 0 ? `M${x(0)} ${y(0)}` : `H${x(s.at)}V${y(s.passed)}`)).join('') + `H${x(end)}`;
               return (
-                <path key={d.p.id} d={path} fill="none" strokeWidth="2" strokeLinejoin="round" className={d.side === 'you' ? 'stroke-you-mark' : 'stroke-opp-mark'} strokeDasharray={d.side === 'opp' ? '7 3' : undefined} />
+                <path key={d.p.id} d={path} fill="none" strokeWidth="2" strokeLinejoin="round" className={d.side === 'you' ? 'stroke-you' : 'stroke-opp'} strokeDasharray={d.side === 'opp' ? '7 3' : undefined} />
               );
             })}
             {data.map((d, i) => {
@@ -93,7 +93,7 @@ export function TimelineChart({ recap, playhead, onSeek }: { recap: DuelRecap; p
               return (
                 <g key={d.p.id}>
                   <line x1={M.left} x2={width - M.right} y1={cy} y2={cy} className="stroke-line" />
-                  <rect x={M.left - 18} y={cy - 5} width="3" height="10" className={d.side === 'you' ? 'fill-you-mark' : 'fill-opp-mark'} />
+                  <rect x={M.left - 18} y={cy - 5} width="3" height="10" className={d.side === 'you' ? 'fill-you' : 'fill-opp'} />
                   {d.offline.map(([from, to]) => (
                     <line key={from} x1={x(from)} x2={Math.max(x(from) + 3, x(to))} y1={cy} y2={cy} strokeWidth="5" strokeDasharray="2 2" className="stroke-control">
                       <title>{`Offline from ${formatElapsed(from)} to ${formatElapsed(to)}`}</title>

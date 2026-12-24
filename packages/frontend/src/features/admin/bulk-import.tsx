@@ -125,7 +125,7 @@ export function BulkImport({ problem, draft, existing, onClose, onDone }: { prob
               setOver(false);
               accept(e.dataTransfer.files);
             }}
-            className={cn('flex cursor-pointer flex-col items-start gap-1 rounded-md border border-dashed px-5 py-8 has-focus-visible:outline-2 has-focus-visible:outline-you-mark', over ? 'border-you-mark bg-you-wash' : 'border-control hover:bg-hover')}
+            className={cn('flex cursor-pointer flex-col items-start gap-1 rounded-md border border-dashed px-5 py-8 has-focus-visible:outline-2 has-focus-visible:outline-you', over ? 'border-you bg-you-wash' : 'border-control hover:bg-hover')}
           >
             <span className="text-sm font-medium">{read.isPending ? 'Reading the files' : 'Choose files, or drop them here'}</span>
             <span className="text-sm text-muted">One .zip, one .json, or any number of text files.</span>
@@ -197,7 +197,7 @@ export function BulkImport({ problem, draft, existing, onClose, onDone }: { prob
                     </td>
                     <td className="num max-w-52 truncate text-muted">{c.output === null ? <span className="font-sans text-slow">missing</span> : c.output.slice(0, 50).replace(/\n/g, ' ')}</td>
                     <td>
-                      <input type="checkbox" aria-label={`Test ${i + 1} is a sample`} checked={c.isSample} className="accent-you-mark" onChange={(e) => setCases(cases.with(i, { ...c, isSample: e.target.checked }))} />
+                      <input type="checkbox" aria-label={`Test ${i + 1} is a sample`} checked={c.isSample} className="accent-you" onChange={(e) => setCases(cases.with(i, { ...c, isSample: e.target.checked }))} />
                     </td>
                   </tr>
                 ))}

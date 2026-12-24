@@ -37,7 +37,7 @@ export function UserMenu({ user }: { user: SessionUser }) {
       document.removeEventListener('keydown', onKey);
     };
   }, [open]);
-  const item = 'flex h-8 w-full items-center gap-2.5 rounded-sm px-2 text-sm text-muted hover:bg-hover hover:text-fg focus:bg-hover focus:text-fg focus:outline-none';
+  const item = 'menu-item';
   return (
     <div ref={root} className="relative">
       <button
@@ -45,27 +45,27 @@ export function UserMenu({ user }: { user: SessionUser }) {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex h-8 items-center gap-2 rounded-md px-2 text-sm hover:bg-hover"
+        className="account"
       >
-        <TierMark rating={user.rating} className="text-muted" />
-        <span className="max-w-28 truncate font-medium">{user.username}</span>
-        <span className="num hidden text-xs text-muted sm:inline">{formatRating(user.rating)}</span>
-        <CaretDown size={12} className="text-faint" />
+        <TierMark rating={user.rating} />
+        <span className="name">{user.username}</span>
+        <span className="num">{formatRating(user.rating)}</span>
+        <CaretDown size={12} aria-hidden />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-full z-40 mt-1 w-52 animate-rise rounded-md border border-line-strong bg-raised p-1 shadow-pop" onClick={() => setOpen(false)}>
+        <div role="menu" className="menu" onClick={() => setOpen(false)}>
           <Link role="menuitem" className={item} href={`/u/${user.username}`}>
-            <UserCircle size={16} /> Your profile
+            <UserCircle size={18} aria-hidden /> Your profile
           </Link>
           <Link role="menuitem" className={item} href="/settings">
-            <GearSix size={16} /> Settings
+            <GearSix size={18} aria-hidden /> Settings
           </Link>
           {user.role === 'admin' && (
             <Link role="menuitem" className={item} href="/admin">
-              <ShieldCheck size={16} /> Admin
+              <ShieldCheck size={18} aria-hidden /> Admin
             </Link>
           )}
-          <div className="my-1 border-t border-line" />
+          <hr />
           <button
             role="menuitem"
             type="button"
@@ -75,7 +75,7 @@ export function UserMenu({ user }: { user: SessionUser }) {
               router.push('/');
             }}
           >
-            <SignOut size={16} /> Sign out
+            <SignOut size={18} aria-hidden /> Sign out
           </button>
         </div>
       )}

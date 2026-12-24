@@ -231,7 +231,7 @@ function Row({ p, selected, onHover }: { p: ProblemListItem & { difficulty: Diff
     <tr
       onPointerMove={onHover}
       aria-selected={selected || undefined}
-      className={cn('relative border-b border-line last:border-0 [&>td]:h-9 [&>td]:px-3', selected ? 'bg-you-wash shadow-[inset_2px_0_0_var(--you-mark)]' : 'hover:bg-hover')}
+      className={cn('relative border-b border-line last:border-0 [&>td]:h-9 [&>td]:px-3', selected ? 'bg-you-wash shadow-[inset_2px_0_0_var(--you)]' : 'hover:bg-hover')}
     >
       <td>
         <SolveGlyph state={p.user_status} />

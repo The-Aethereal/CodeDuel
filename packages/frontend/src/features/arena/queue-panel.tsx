@@ -25,7 +25,7 @@ function RatingWindow({ rating, window }: { rating: number; window: number }) {
     <div>
       <div className="relative h-8" role="img" aria-label={`Looking for players rated ${formatRating(rating - window)} to ${formatRating(rating + window)}`}>
         <i className="absolute inset-x-0 top-1/2 h-px bg-line-strong" />
-        <i className="absolute inset-y-2 left-0 w-full origin-center border-x-2 border-you-mark bg-you-wash transition-transform duration-700 ease-out" style={{ transform: `scaleX(${half / 50})` }} />
+        <i className="absolute inset-y-2 left-0 w-full origin-center border-x-2 border-you bg-you-wash transition-transform duration-700 ease-out" style={{ transform: `scaleX(${half / 50})` }} />
         <i className="absolute left-1/2 top-1 h-6 w-0.5 -translate-x-1/2 bg-fg" />
       </div>
       <div className="num flex justify-between text-xs text-muted">
@@ -84,8 +84,8 @@ export function QueuePanel({ blocked }: { blocked: boolean }) {
         <legend className="sr-only">Queue</legend>
         <div className="divide-y divide-line border-y border-line">
           {MODES.map((m) => (
-            <label key={m.id} className={cn('flex cursor-pointer items-center gap-3 px-2 py-2.5 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-you-mark', mode === m.id ? 'bg-hover' : 'hover:bg-hover/60')}>
-              <input type="radio" name="mode" value={m.id} checked={mode === m.id} onChange={() => setMode(m.id)} className="size-3.5 accent-you-mark" />
+            <label key={m.id} className={cn('flex cursor-pointer items-center gap-3 px-2 py-2.5 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-you', mode === m.id ? 'bg-hover' : 'hover:bg-hover/60')}>
+              <input type="radio" name="mode" value={m.id} checked={mode === m.id} onChange={() => setMode(m.id)} className="size-3.5 accent-you" />
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-medium">{m.name}</span>
                 <span className="block text-xs text-muted">{m.text}</span>

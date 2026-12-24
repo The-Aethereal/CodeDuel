@@ -32,7 +32,7 @@ export function ActivityIndicator() {
     return (
       <span className="flex h-7 items-center gap-1 rounded-md bg-you-wash pl-2.5 text-xs text-you">
         <Link href="/duels" className="flex items-center gap-2">
-          <i aria-hidden className="size-1.5 animate-blink rounded-full bg-you-mark" />
+          <i aria-hidden className="size-1.5 animate-blink rounded-full bg-you" />
           <span className="hidden sm:inline">Finding a {queue.mode} match</span>
           {queue.joined_at && now > 0 && <span className="num">{formatElapsed(now - Date.parse(queue.joined_at))}</span>}
         </Link>

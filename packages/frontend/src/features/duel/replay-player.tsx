@@ -35,7 +35,7 @@ function Track({ frames, at, side, username, total, passed }: { frames: DuelRepl
   return (
     <section aria-label={`${username}'s editor`} className="flex min-w-0 flex-col">
       <header className="flex h-8 items-center gap-2 border-b border-line bg-panel px-3 text-xs">
-        <i aria-hidden className={cn('h-3 w-1', side === 'you' ? 'bg-you-mark' : 'bg-opp-mark')} />
+        <i aria-hidden className={cn('h-3 w-1', side === 'you' ? 'bg-you' : 'bg-opp')} />
         <span className="truncate font-medium">{username}</span>
         <span className="text-faint">{frame ? LANGUAGES[frame.language].name : ''}</span>
         <span className="num ml-auto text-muted">
@@ -134,7 +134,7 @@ export function ReplayPlayer({ recap, replay }: { recap: DuelRecap; replay: Duel
             step={250}
             value={at}
             onChange={(e) => seek(e.target.valueAsNumber)}
-            className="order-last h-5 min-w-40 flex-1 basis-full accent-you-mark sm:order-none sm:basis-0"
+            className="order-last h-5 min-w-40 flex-1 basis-full accent-you sm:order-none sm:basis-0"
           />
           <Segmented hideLabel label="Speed" value={speed} onChange={setSpeed} options={SPEEDS.map((s) => ({ value: s, label: `${s}x` }))} />
         </div>

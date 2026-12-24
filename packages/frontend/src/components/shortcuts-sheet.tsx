@@ -12,13 +12,13 @@ export function ShortcutList({ hideAdmin = true }: { hideAdmin?: boolean }) {
   return (
     <div className="gap-x-10 sm:columns-2">
       {[...GROUPS].map(([group, ids]) => (
-        <section key={group} className="mb-5 break-inside-avoid">
-          <h3 className="mb-1 text-xs font-medium text-faint">{group}</h3>
+        <section key={group} className="mb-6 break-inside-avoid">
+          <h3 className="label mb-1">{group}</h3>
           <dl>
             {ids
               .filter((id) => !(hideAdmin && id === 'goAdmin'))
               .map((id) => (
-                <div key={id} className="flex h-8 items-center justify-between gap-4 border-b border-line text-sm">
+                <div key={id} className="flex min-h-9 items-center justify-between gap-4 border-b border-line text-sm">
                   <dt className="truncate text-muted">{SHORTCUTS[id].label}</dt>
                   <dd>
                     <Kbd id={id} />

@@ -1,0 +1,45 @@
+.home > section + section { margin-top: clamp(72px, 9vw, 136px); }
+.home > section:last-child { padding-bottom: 96px; }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 380px); column-gap: 48px; align-items: end; padding-top: clamp(28px, 4vw, 60px); }
+.lede { font-size: 18px; line-height: 1.5; color: var(--muted); text-wrap: pretty; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.hero-side .actions { margin-top: 24px; }
+.stage { grid-column: 1 / -1; position: relative; margin-top: clamp(28px, 3.4vw, 52px); display: grid; grid-template-columns: 1fr 1fr; }
+.engagement { grid-column: 1 / -1; grid-row: 2; position: relative; }
+.tally { display: flex; align-items: baseline; gap: 12px; position: relative; z-index: 1; }
+.tally[data-side='opp'] { justify-self: end; flex-direction: row-reverse; }
+.tally-num { font-size: clamp(40px, 5vw, 72px); font-family: var(--font-score, var(--font-data)); font-weight: var(--score-weight, 500); }
+.tally[data-side='you'] .tally-num { color: var(--you-ink); }
+.tally[data-side='opp'] .tally-num { color: var(--opp-ink); }
+.tally-name { font-weight: 600; }
+.tally-of { color: var(--muted); font-size: 14px; }
+.stage-foot { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 20px; min-height: 42px; }
+.stage-foot p { color: var(--muted); }
+.disc, .plate { display: none; }
+.reading ol { display: grid; gap: 48px; margin-top: 24px; }
+.situation-note { max-width: 46ch; margin-top: 14px; }
+.situation-note p { color: var(--muted); margin-top: 2px; }
+.situation[data-at='1'] .situation-note { margin-left: 37.5%; }
+.situation[data-at='2'] .situation-note { margin-left: auto; text-align: right; }
+.now, .judging { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); gap: 48px clamp(32px, 5vw, 88px); align-items: start; }
+.rank-list li { display: flex; align-items: center; gap: 12px; height: var(--row); border-top: var(--bw) solid var(--line); }
+.rank-list li:last-child { border-bottom: var(--bw) solid var(--line); }
+.rank-list .name { flex: 1; }
+.rank { width: 2ch; text-align: right; color: var(--muted); }
+.judging dl > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 4px 24px; padding-block: 16px; border-top: var(--bw) solid var(--line); }
+.judging dl > div:last-child { border-bottom: var(--bw) solid var(--line); }
+.judging dt { font-weight: 600; }
+.judging dd { color: var(--muted); max-width: 60ch; }
+.judging .hint { margin-top: 10px; }
+
+@media (width < 1000px) {
+  .hero { grid-template-columns: minmax(0, 1fr); row-gap: 24px; }
+  .hero-side { max-width: 560px; }
+  .now, .judging, .arena-grid, .recap-grid, .queue { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (width < 720px) {
+  .tally-of { display: none; }
+  .situation-note, .situation[data-at] .situation-note { margin-left: 0; text-align: left; }
+  .judging dl > div { grid-template-columns: 1fr; }
+}

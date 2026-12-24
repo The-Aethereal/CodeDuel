@@ -13,7 +13,7 @@ export function SkeletonRows({ rows = 8, className }: { rows?: number; className
   return (
     <div role="status" aria-label="Loading" className={cn('divide-y divide-line', className)}>
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex h-9 items-center gap-4 px-3">
+        <div key={i} className="flex h-[var(--row)] items-center gap-4 px-2.5">
           <Skeleton className="size-3" />
           <div className="flex-1">
             <div className="skeleton h-3" style={{ width: `${32 + ((i * 37) % 41)}%` }} />
@@ -28,10 +28,10 @@ export function SkeletonRows({ rows = 8, className }: { rows?: number; className
 
 export function EmptyState({ title, children, action, className }: { title: string; children?: ReactNode; action?: ReactNode; className?: string }) {
   return (
-    <div className={cn('flex flex-col items-start gap-3 px-4 py-8', className)}>
+    <div className={cn('empty', className)}>
       <div>
-        <p className="text-sm font-medium">{title}</p>
-        {children && <div className="mt-1 max-w-[56ch] text-sm text-muted">{children}</div>}
+        <p className="h3">{title}</p>
+        {children && <div className="empty-text">{children}</div>}
       </div>
       {action}
     </div>
@@ -40,11 +40,11 @@ export function EmptyState({ title, children, action, className }: { title: stri
 
 export function ErrorState({ error, onRetry, title = 'This did not load', className }: { error: unknown; onRetry?: () => void; title?: string; className?: string }) {
   return (
-    <div role="alert" className={cn('flex items-start gap-3 px-4 py-6', className)}>
+    <div role="alert" className={cn('empty flex! items-start gap-3', className)}>
       <WarningCircle size={18} className="mt-0.5 shrink-0 text-fail" />
       <div>
-        <p className="text-sm font-medium">{title}</p>
-        <p className="mt-0.5 max-w-[56ch] text-sm text-muted">{describeError(error)}</p>
+        <p className="h3">{title}</p>
+        <p className="empty-text">{describeError(error)}</p>
         {onRetry && (
           <Button size="sm" className="mt-3" onClick={onRetry}>
             Try again
@@ -57,8 +57,8 @@ export function ErrorState({ error, onRetry, title = 'This did not load', classN
 
 export const InlineError = ({ error, className }: { error: unknown; className?: string }) =>
   error ? (
-    <p role="alert" className={cn('flex items-start gap-1.5 text-xs text-fail', className)}>
-      <WarningCircle size={14} className="mt-px shrink-0" />
+    <p role="alert" className={cn('error flex items-start gap-1.5', className)}>
+      <WarningCircle size={16} className="mt-px shrink-0" />
       <span>{describeError(error)}</span>
     </p>
   ) : null;

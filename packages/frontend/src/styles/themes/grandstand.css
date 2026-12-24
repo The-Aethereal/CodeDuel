@@ -1,0 +1,262 @@
+[data-theme='grandstand'] {
+  --scheme: dark;
+  --bg: #0e3a2d;
+  --panel: #0b3024;
+  --raised: #17493a;
+  --well: #082419;
+  --hover: #154736;
+  --line: #245a48;
+  --line-strong: #3f7d67;
+  --control: #83b19e;
+  --fg: #f6efd8;
+  --muted: #bcd2c1;
+  --faint: #a3bfae;
+  --you: #ffd23c;
+  --you-ink: #ffd23c;
+  --you-wash: #2f4a22;
+  --on-you: #1f1900;
+  --opp: #9fd2f2;
+  --opp-ink: #abd9f5;
+  --pass: #b1e68c;
+  --pass-wash: #1c4f2b;
+  --fail: #ff9d88;
+  --on-fail: #2a0b04;
+  --slow: #ffb870;
+  --cell: #082419;
+  --focus: #ffd23c;
+  --font-display: 'Barlow Condensed', sans-serif;
+  --font-ui: 'Barlow', sans-serif;
+  --font-label: var(--font-ui);
+  --font-data: 'Barlow Condensed', monospace;
+  --font-code: 'Chivo Mono', monospace;
+  --c-com: #93b3a1;
+  --c-key: #ffd23c;
+  --c-type: #abd9f5;
+  --c-str: #b1e68c;
+  --c-num: #ffb870;
+  --c-fn: #f6efd8;
+  --plate: #061b13;
+  --plate-hi: #0a261b;
+  --keyline: #d9d3b6;
+  --font-score: 'Barlow Condensed', sans-serif;
+  --score-weight: 600;
+  --r1: 2px;
+  --r2: 3px;
+  --r3: 3px;
+  --row: 44px;
+  --bar: 42px;
+  --top: 56px;
+  --bar-bg: #0a2c21;
+  --display-size: clamp(64px, 8.6vw, 136px);
+  --sword-h: clamp(48px, 5.8vw, 92px);
+  --display-weight: 700;
+  --display-track: -0.012em;
+  --display-lead: 0.82;
+  --h-weight: 700;
+  --h-track: 0.005em;
+  --label-size: 14px;
+  --label-weight: 600;
+  --font-label: 'Barlow Condensed', sans-serif;
+  --label-case: uppercase;
+  --label-track: 0.04em;
+  --cell-gap: 3px;
+  --cell-r: 1px;
+  --seg-on: var(--fg);
+  --seg-ink: #0b3024;
+  --code-bg: #092219;
+  --code-size: 13.5px;
+  --pane-bg: #0c3225;
+  --bench-bg: #061b13;
+  --pane-gap: 3px;
+  --sample-bg: #092219;
+  --font-math: 'Newsreader', serif;
+  --dur: 150ms;
+  --ease: cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+
+/* Painted lettering: one condensed face, always in capitals, for anything a sign-writer would paint. */
+[data-theme='grandstand'] :is(.display, .display-2, .h1, .h2, .mode-name, .logo, .result-title, .outcome-title, .tally-name) { text-transform: uppercase; }
+[data-theme='grandstand'] .h1 { font-size: 34px; line-height: 1; }
+[data-theme='grandstand'] .h2 { font-size: 28px; line-height: 1; }
+[data-theme='grandstand'] .h3 { font: 600 19px / 1.2 var(--font-display); letter-spacing: 0.01em; }
+[data-theme='grandstand'] .page-head .h1 { font-size: clamp(52px, 6.4vw, 92px); line-height: 0.85; }
+[data-theme='grandstand'] .display-2 { font-size: clamp(46px, 6.8vw, 98px); line-height: 0.96; }
+[data-theme='grandstand'] .name { font: 600 19px / 1.2 var(--font-display); letter-spacing: 0.012em; }
+[data-theme='grandstand'] .num { font-size: 1.12em; font-weight: 600; letter-spacing: 0.015em; line-height: 1.2; }
+[data-theme='grandstand'] .limits { font-size: 15px; font-weight: 500; }
+[data-theme='grandstand'] .logo { font-size: 24px; letter-spacing: 0.005em; }
+[data-theme='grandstand'] kbd { font: 600 13px / 1 var(--font-data); letter-spacing: 0.02em; opacity: 0.85; }
+
+/* ── Number plates ── */
+[data-theme='grandstand'] .digits { gap: 0.055em; line-height: 1; font-weight: 600; perspective: 6em; }
+[data-theme='grandstand'] .digits > span:not([data-sep]) {
+  position: relative;
+  width: 0.66em;
+  height: 1.14em;
+  display: grid;
+  place-items: center;
+  border-radius: 0.045em;
+  background:
+    radial-gradient(circle at 24% 9%, var(--bg) 0.026em, transparent 0.034em),
+    radial-gradient(circle at 76% 9%, var(--bg) 0.026em, transparent 0.034em),
+    linear-gradient(var(--plate-hi) 50%, var(--plate) 50%);
+  box-shadow: 0 0.03em 0 #03110c, inset 0 1px 0 rgb(246 239 216 / 0.12);
+  overflow: hidden;
+}
+/* The seam runs over the numeral, as it does where two half plates meet. */
+[data-theme='grandstand'] .digits > span:not([data-sep])::after { content: ''; position: absolute; inset: calc(50% - 0.5px) 0 auto; height: max(1px, 0.016em); background: #03110c; }
+[data-theme='grandstand'] .digits > [data-sep] { width: 0.24em; height: 1.14em; display: grid; place-items: center; }
+[data-theme='grandstand'] .digit { transform-origin: 50% 50%; animation: gs-hang 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+@keyframes gs-hang { from { transform: rotateX(-88deg); } }
+
+/* ── Shell ── */
+[data-theme='grandstand'] .topbar { border-bottom: 3px solid var(--plate); }
+[data-theme='grandstand'] .topbar nav a { font: 600 19px / 1 var(--font-display); letter-spacing: 0.02em; }
+[data-theme='grandstand'] .topbar nav a[aria-current]::after { height: 4px; inset: auto 12px -3px; }
+[data-theme='grandstand'] .logo svg { width: 24px; height: 24px; stroke-width: 2.6; }
+[data-theme='grandstand'] .dock { background: var(--bar-bg); border-top: 3px solid var(--plate); }
+[data-theme='grandstand'] .dock a { font: 600 15px / 1 var(--font-display); }
+
+/* ── Plates you can press: hung from the top edge, they tip forward and click home ── */
+[data-theme='grandstand'] .btn { font: 700 19px / 1 var(--font-display); letter-spacing: 0.025em; perspective: 500px; }
+[data-theme='grandstand'] .btn[data-size='sm'] { font-size: 17px; }
+[data-theme='grandstand'] .btn[data-size='lg'] { font-size: 24px; }
+[data-theme='grandstand'] .btn-face { border: 0 !important; transform-origin: 50% 0; box-shadow: 0 3px 0 var(--edge, #03110c), inset 0 1px 0 rgb(255 255 255 / 0.14); }
+[data-theme='grandstand'] .btn[data-variant='primary'] { --edge: #a57f06; }
+[data-theme='grandstand'] .btn[data-variant='primary'] .btn-face { box-shadow: 0 3px 0 var(--edge), inset 0 1px 0 rgb(255 255 255 / 0.5); }
+[data-theme='grandstand'] .btn[data-variant='secondary'] .btn-face { background: linear-gradient(#1f5a48 50%, #1a4f3f 50%); }
+[data-theme='grandstand'] .btn:not(:disabled):hover .btn-face { transform: rotateX(-16deg); box-shadow: 0 6px 0 var(--edge, #03110c), 0 12px 10px -4px rgb(2 14 9 / 0.55); }
+[data-theme='grandstand'] .btn:not(:disabled):active .btn-face { transform: translateY(3px); box-shadow: 0 0 0 var(--edge, #03110c); transition-duration: 40ms; }
+
+[data-theme='grandstand'] :is(.input, .seg, .search) { background: var(--well); }
+[data-theme='grandstand'] .input { font: 600 20px / 1 var(--font-data); letter-spacing: 0.05em; }
+[data-theme='grandstand'] .seg label { font: 600 18px / 1 var(--font-display); letter-spacing: 0.02em; }
+[data-theme='grandstand'] .switch-label { font-weight: 600; }
+[data-theme='grandstand'] .tabs button { font: 600 18px / 1 var(--font-display); letter-spacing: 0.02em; }
+[data-theme='grandstand'] .tabs button::after { height: 4px; }
+
+/* ── The strip: slats on a frame. Yours are plain, theirs carry a painted stripe. ── */
+[data-theme='grandstand'] .piste-cells { background: var(--plate); padding: 3px; box-sizing: content-box; }
+[data-theme='grandstand'] .piste[data-size='md'] .piste-cells { padding: 2px; --cell-gap: 2px; }
+[data-theme='grandstand'] .cell { background: #164636; }
+[data-theme='grandstand'] .cell::after { background: linear-gradient(var(--opp) 38%, #4f8fb8 38% 62%, var(--opp) 62%); }
+[data-theme='grandstand'] .piste-scale { font: 600 15px / 1 var(--font-data); color: var(--muted); padding-inline: 3px; }
+
+/* ── Épées: flat signwriter's shapes ── */
+[data-theme='grandstand'] .ep-blade { fill: var(--fg); }
+[data-theme='grandstand'] .ep-fuller { stroke: #0e3a2d; stroke-width: 1; }
+[data-theme='grandstand'] .ep-guard { fill: var(--ink); }
+[data-theme='grandstand'] .ep-rim { stroke: var(--bg); stroke-width: 3; }
+[data-theme='grandstand'] .ep-grip path:first-child { fill: var(--fg); }
+[data-theme='grandstand'] .ep-wrap { stroke: var(--bg); stroke-width: 3; }
+[data-theme='grandstand'] .ep-pommel, [data-theme='grandstand'] .ep-tip { fill: var(--ink); }
+
+/* ── Home: the scores hang over the strip like the centre of the board ── */
+[data-theme='grandstand'] .hero { align-items: end; }
+[data-theme='grandstand'] .lede { color: var(--fg); font-size: 19px; }
+[data-theme='grandstand'] .stage { background: var(--panel); border: 2px solid var(--keyline); outline: 6px solid var(--panel); border-radius: 2px; padding: clamp(14px, 1.7vw, 24px); margin-top: clamp(28px, 3vw, 44px); }
+[data-theme='grandstand'] .tally { align-items: center; gap: 16px; }
+[data-theme='grandstand'] .tally-num { font-size: clamp(52px, 6.2vw, 96px); }
+[data-theme='grandstand'] .tally-name { font: 700 clamp(24px, 2.8vw, 40px) / 1 var(--font-display); }
+[data-theme='grandstand'] .tally-of { font: 500 18px / 1 var(--font-display); }
+[data-theme='grandstand'] .engagement { margin-top: 8px; }
+[data-theme='grandstand'] .situation-note { max-width: 50ch; }
+[data-theme='grandstand'] .situation-note .h3 { font-size: 24px; font-weight: 700; }
+[data-theme='grandstand'] .judging dt { font: 600 21px / 1.15 var(--font-display); }
+
+/* ── League boards: alternating painted bands, no rules ── */
+[data-theme='grandstand'] .table { font-size: 15px; }
+[data-theme='grandstand'] .table :is(td, th) { border: 0; }
+[data-theme='grandstand'] .table thead:not(.sr-only) th { border: 0; background: var(--plate); height: 32px; font-size: 15px; }
+[data-theme='grandstand'] .table tbody tr:nth-child(odd) { background: #0a2d21; }
+[data-theme='grandstand'] .table tbody tr:hover { background: var(--hover); }
+[data-theme='grandstand'] .judging .table tr:first-child td { border: 0; }
+[data-theme='grandstand'] .judging .table .strong { font: 600 19px / 1 var(--font-display); letter-spacing: 0.01em; }
+[data-theme='grandstand'] .table.ladder td { height: 48px; }
+[data-theme='grandstand'] .table.ladder .name { font-size: 24px; }
+[data-theme='grandstand'] .table.ladder .num { font-size: 21px; }
+[data-theme='grandstand'] .table.ladder .num.strong { font-size: 25px; }
+[data-theme='grandstand'] .table.ladder tbody tr[data-me] { background: var(--you); color: var(--on-you); }
+[data-theme='grandstand'] .table.ladder tr[data-me] :is(.name, .strong, .tier-cell) { color: var(--on-you); }
+[data-theme='grandstand'] .compare .num { font-size: 19px; }
+[data-theme='grandstand'] .compare th:is(.you, .opp) { font: 700 19px / 1 var(--font-display); }
+[data-theme='grandstand'] .compare :is(td, th) { padding-inline: 10px; }
+[data-theme='grandstand'] .rank-list li { border: 0; padding-inline: 10px; }
+[data-theme='grandstand'] .rank-list li:nth-child(odd) { background: #0a2d21; }
+[data-theme='grandstand'] .rank-list .name { font-size: 22px; }
+[data-theme='grandstand'] .rank-list .num { font-size: 22px; }
+[data-theme='grandstand'] .live li { border: 0; }
+[data-theme='grandstand'] .live li:nth-child(odd) { background: #0a2d21; }
+[data-theme='grandstand'] .live .name { font-size: 21px; }
+[data-theme='grandstand'] .live-end .strong { font-size: 24px; line-height: 1; }
+
+/* ── Arena ── */
+[data-theme='grandstand'] .queue { border: 2px solid var(--keyline); outline: 6px solid var(--panel); }
+[data-theme='grandstand'] .mode { border: 0; background: var(--raised); box-shadow: 0 3px 0 var(--plate); }
+[data-theme='grandstand'] .mode:hover { background: #1d5745; }
+[data-theme='grandstand'] .mode-name { font-size: 34px; line-height: 0.95; }
+[data-theme='grandstand'] .mode[data-on] { background: var(--fg); color: #0b3024; box-shadow: 0 3px 0 #a9a27f; }
+[data-theme='grandstand'] .mode[data-on] :is(.mode-text, .mode-wait) { color: #2c5344; }
+[data-theme='grandstand'] .scope-labels { font: 600 17px / 1.2 var(--font-display); }
+
+/* ── Duel ── */
+[data-theme='grandstand'] .bout { background: var(--panel); border-bottom: 0; padding-top: 12px; }
+[data-theme='grandstand'] .fencer .name { font: 700 30px / 1 var(--font-display); }
+[data-theme='grandstand'] .fencer { row-gap: 3px; }
+[data-theme='grandstand'] .fencer-meta { font-size: 14px; }
+[data-theme='grandstand'] .score { font-size: 54px; align-items: end; gap: 6px; }
+[data-theme='grandstand'] .score-of { font-size: 20px; padding-bottom: 4px; }
+[data-theme='grandstand'] .clock { font-size: 66px; }
+[data-theme='grandstand'] .outcome-title { font-size: 44px; line-height: 0.85; }
+[data-theme='grandstand'] .pane-bar { background: #0a2b20; border-bottom: 0; }
+[data-theme='grandstand'] .pane-code { background: var(--code-bg); }
+[data-theme='grandstand'] .prose .h1 { font-size: 38px; }
+[data-theme='grandstand'] .prose .h3 { font-size: 21px; font-weight: 700; }
+[data-theme='grandstand'] .code-line[data-active] { background: #0e2f23; }
+[data-theme='grandstand'] .case { width: 34px; height: 32px; font-size: 18px; font-weight: 600; border: 0; background: var(--plate); color: var(--faint); }
+[data-theme='grandstand'] .case[data-tone='pass'] { background: var(--pass-wash); color: var(--pass); }
+[data-theme='grandstand'] .case[data-tone='fail'] { background: var(--fail); color: var(--on-fail); }
+[data-theme='grandstand'] .case[data-next] { box-shadow: inset 0 0 0 2px var(--fg); }
+[data-theme='grandstand'] .result-title { font-size: 28px; line-height: 1; }
+
+/* ── Recap ── */
+[data-theme='grandstand'] .replay-score { font-size: 48px; white-space: nowrap; }
+[data-theme='grandstand'] .replay-time { font-size: 21px; white-space: nowrap; }
+[data-theme='grandstand'] .ch-text { font-size: 15px; font-weight: 600; }
+[data-theme='grandstand'] .ch-line { stroke-width: 3.5; }
+[data-theme='grandstand'] .ch-area { fill: #2a5230; }
+[data-theme='grandstand'] .solutions { border: 2px solid var(--keyline); background: var(--plate); gap: 3px; }
+[data-theme='grandstand'] .solutions .pane-bar .num { font-size: 21px; }
+
+@media (width < 1000px) {
+  [data-theme='grandstand'] .bout { column-gap: 14px; }
+  [data-theme='grandstand'] .fencer { grid-template-columns: minmax(0, 1fr); }
+  [data-theme='grandstand'] .fencer-rating { display: none; }
+  [data-theme='grandstand'] .fencer .name { font-size: 26px; }
+  [data-theme='grandstand'] .score { font-size: 44px; }
+  [data-theme='grandstand'] .clock { font-size: 56px; }
+  [data-theme='grandstand'] .search span { display: none; }
+}
+@media (width < 720px) {
+  [data-theme='grandstand'] { --display-size: clamp(46px, 13.6vw, 96px); --sword-h: 38px; }
+  [data-theme='grandstand'] .stage, [data-theme='grandstand'] .queue { outline-width: 4px; }
+  [data-theme='grandstand'] .stage { margin-inline: -4px; }
+  [data-theme='grandstand'] .tally { gap: 8px; }
+  [data-theme='grandstand'] .engagement { margin-top: 0; }
+  [data-theme='grandstand'] .piste-scale { display: none; }
+  [data-theme='grandstand'] .actions .btn { flex: 1; }
+  [data-theme='grandstand'] .actions .btn-face { padding-inline: 12px; }
+  [data-theme='grandstand'] .actions .btn[data-size='lg'] { font-size: 21px; }
+  [data-theme='grandstand'] .fencer .name { font-size: 22px; }
+  [data-theme='grandstand'] .bout { row-gap: 6px; }
+  [data-theme='grandstand'] .score { font-size: 42px; }
+  [data-theme='grandstand'] .score-of { font-size: 16px; }
+  [data-theme='grandstand'] .clock { font-size: 48px; min-width: 0; }
+  [data-theme='grandstand'] .queue-act .btn-face { height: 54px; }
+  [data-theme='grandstand'] .replay-bar { gap: 12px; }
+  [data-theme='grandstand'] .replay-score { font-size: 34px; }
+  [data-theme='grandstand'] .replay-time { font-size: 18px; }
+}
+/* Usernames keep the capitals their owners gave them. */
+[data-theme='grandstand'] .display-2 :is(.you, .opp) { text-transform: none; }
+[data-theme='grandstand'] .compare .verdict { font-size: 15px; letter-spacing: 0; }

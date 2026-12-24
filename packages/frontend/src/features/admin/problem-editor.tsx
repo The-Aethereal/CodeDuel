@@ -247,7 +247,7 @@ function StatementTab({ problem, draft, set, issue }: { problem: AdminProblem; d
             {tags.data?.map((t) => {
               const on = draft.tag_ids.includes(t.id);
               return (
-                <button key={t.id} type="button" aria-pressed={on} onClick={() => set({ tag_ids: on ? draft.tag_ids.filter((x) => x !== t.id) : [...draft.tag_ids, t.id] })} className={`h-6 rounded-md border px-2 text-xs ${on ? 'border-you-mark bg-you-wash text-you' : 'border-line-strong text-muted hover:text-fg'}`}>
+                <button key={t.id} type="button" aria-pressed={on} onClick={() => set({ tag_ids: on ? draft.tag_ids.filter((x) => x !== t.id) : [...draft.tag_ids, t.id] })} className={`h-6 rounded-md border px-2 text-xs ${on ? 'border-you bg-you-wash text-you' : 'border-line-strong text-muted hover:text-fg'}`}>
                   {t.name}
                 </button>
               );

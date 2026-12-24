@@ -15,21 +15,21 @@ export function VerdictLabel({ status, short = false, className }: { status: Sub
   const meta = VERDICT_META[status];
   const tone = verdictTone(status);
   return short ? (
-    <abbr title={meta.label} className={cn('font-mono text-xs no-underline', TONE_TEXT[tone], className)}>
+    <abbr title={meta.label} data-tone={tone} className={cn('verdict', className)}>
       {meta.short}
     </abbr>
   ) : (
-    <span className={cn(TONE_TEXT[tone], tone === 'idle' && 'animate-blink', className)}>{meta.label}</span>
+    <span data-tone={tone} className={cn('verdict', className)}>{meta.label}</span>
   );
 }
 
 const BARS: Record<Difficulty, number> = { easy: 1, medium: 2, hard: 3 };
 export function DifficultyLabel({ value, className }: { value: Difficulty; className?: string }) {
   return (
-    <span className={cn('inline-flex items-center gap-1.5 text-xs text-muted', className)}>
-      <span aria-hidden className="flex items-end gap-px">
+    <span className={cn('difficulty', className)}>
+      <span aria-hidden className="difficulty-bars">
         {[1, 2, 3].map((n) => (
-          <i key={n} className={cn('w-[3px]', n <= BARS[value] ? 'bg-muted' : 'bg-line-strong')} style={{ height: 3 + n * 2 }} />
+          <i key={n} data-on={n <= BARS[value] || undefined} />
         ))}
       </span>
       {capitalize(value)}

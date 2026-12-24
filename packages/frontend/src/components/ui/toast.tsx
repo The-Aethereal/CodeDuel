@@ -35,19 +35,20 @@ const ICONS = { info: Info, success: Check, error: WarningCircle, achievement: M
 export function ToastViewport() {
   const list = useSyncExternalStore(toasts.subscribe, toasts.get, () => EMPTY);
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-3 bottom-3 z-50 flex flex-col items-end gap-2 sm:left-auto sm:w-80">
+    <div aria-live="polite" className="toasts">
       {list.map((t) => {
         const Icon = ICONS[t.kind];
         return (
           <div
             key={t.id}
             role={t.kind === 'error' ? 'alert' : undefined}
-            className="pointer-events-auto flex w-full animate-rise items-start gap-2.5 rounded-md border border-line-strong bg-raised py-2 pl-3 pr-1.5 shadow-pop"
+            data-kind={t.kind}
+            className="toast"
           >
-            <Icon size={16} className={t.kind === 'error' ? 'mt-1 shrink-0 text-fail' : 'mt-1 shrink-0 text-you'} />
-            <div className="min-w-0 flex-1 py-0.5">
-              <p className="text-sm">{t.title}</p>
-              {t.body && <p className="text-xs text-muted">{t.body}</p>}
+            <Icon size={18} aria-hidden />
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">{t.title}</p>
+              {t.body && <p className="text-sm text-muted">{t.body}</p>}
             </div>
             <IconButton size="sm" label="Dismiss" onClick={() => dismiss(t.id)}>
               <X size={13} />

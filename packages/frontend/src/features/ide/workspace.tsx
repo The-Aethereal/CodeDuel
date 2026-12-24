@@ -40,7 +40,7 @@ export interface DuelHooks {
 const Handle = ({ vertical = false }: { vertical?: boolean }) => (
   <PanelResizeHandle
     className={cn(
-      'relative bg-line transition-colors data-[resize-handle-state=drag]:bg-you-mark data-[resize-handle-state=hover]:bg-control',
+      'relative bg-line transition-colors data-[resize-handle-state=drag]:bg-you data-[resize-handle-state=hover]:bg-control',
       vertical ? 'h-px after:absolute after:inset-x-0 after:-top-1 after:h-2' : 'w-px after:absolute after:inset-y-0 after:-left-1 after:w-2',
     )}
   />

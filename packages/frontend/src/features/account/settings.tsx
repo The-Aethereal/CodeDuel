@@ -4,15 +4,16 @@ import { changePasswordSchema, updateMeSchema } from '@codeduel/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { PageHeader } from '@/components/page-header';
+import { ThemePicker } from '@/components/theme-picker';
 import { ShortcutList } from '@/components/shortcuts-sheet';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/dialog';
-import { Field, Input, Segmented, Switch, Textarea } from '@/components/ui/field';
+import { Field, Input, Switch, Textarea } from '@/components/ui/field';
 import { InlineError, Skeleton } from '@/components/ui/states';
 import { toast } from '@/components/ui/toast';
 import { EditorSettings } from '@/features/ide/editor-settings';
 import { api } from '@/lib/api';
-import { setPreferences, setTheme, usePreferences, useTheme } from '@/lib/preferences';
+import { setPreferences, usePreferences } from '@/lib/preferences';
 import { keys, useLogout, useProfile } from '@/lib/queries';
 import { useSession } from '@/lib/use-session';
 import { SignInMethods, useConnectOutcome, useSignInMethods } from './sign-in-methods';
@@ -146,7 +147,6 @@ function Account() {
 }
 
 export function Settings() {
-  const theme = useTheme();
   const prefs = usePreferences();
   const { user } = useSession();
   useConnectOutcome();
@@ -158,16 +158,7 @@ export function Settings() {
       </Section>
       <Section id="appearance" title="Appearance and sound">
         <div className="flex flex-col gap-5">
-          <Segmented
-            label="Theme"
-            value={theme.choice}
-            onChange={setTheme}
-            options={[
-              { value: 'dark', label: 'Dark' },
-              { value: 'light', label: 'Light' },
-              { value: 'system', label: 'Match my system' },
-            ]}
-          />
+          <ThemePicker />
           <Switch label="Sound when a match is found" hint="Two short tones, so you can wait in another tab." checked={prefs.sound} onChange={(sound) => setPreferences({ sound })} />
         </div>
       </Section>

@@ -43,7 +43,7 @@ export function HourlyChart({ data }: { data: AdminOverview['hourly'] }) {
                   {h > 0 && (
                     <path
                       d={`M${x} ${H - M.bottom}v${-(h - r)}q0 ${-r} ${r} ${-r}h${bar - 2 * r}q${r} 0 ${r} ${r}v${h - r}z`}
-                      className={hover === i ? 'fill-you' : 'fill-you-mark'}
+                      className={hover === i ? 'fill-you' : 'fill-you'}
                     />
                   )}
                   {i % 6 === 0 && (

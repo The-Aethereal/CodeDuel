@@ -133,5 +133,5 @@ privately, as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
-[MIT](LICENSE), problems included. The Geist fonts in `packages/frontend/src/assets/fonts` are by Vercel, under
-the [SIL Open Font License](https://github.com/vercel/geist-font/blob/main/LICENSE.txt).
+[MIT](LICENSE), problems included. The typefaces in `packages/frontend/public/fonts` are under the SIL Open Font License;
+their authors are listed [beside them](packages/frontend/public/fonts/LICENSE.txt).

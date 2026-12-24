@@ -43,7 +43,7 @@ export function AdminGate({ children }: { children: ReactNode }) {
                 key={l.href}
                 href={l.href}
                 aria-current={current ? 'page' : undefined}
-                className={cn('relative flex items-center px-2.5 text-xs first:-ml-2.5', current ? 'text-fg after:absolute after:inset-x-2.5 after:bottom-0 after:h-px after:bg-you-mark' : 'text-muted hover:text-fg')}
+                className={cn('relative flex items-center px-2.5 text-xs first:-ml-2.5', current ? 'text-fg after:absolute after:inset-x-2.5 after:bottom-0 after:h-px after:bg-you' : 'text-muted hover:text-fg')}
               >
                 {l.label}
               </Link>
