@@ -63,7 +63,15 @@ jobs:
       - run: |
           export JUDGE_IMAGE_PREFIX="ghcr.io/${GITHUB_REPOSITORY,,}" JUDGE_IMAGE_TAG="$GITHUB_REF_NAME"
           node packages/judge-worker/docker/build-images.mjs
-          for i in cpp python java node go rust native; do docker push "$JUDGE_IMAGE_PREFIX/judge-$i:$JUDGE_IMAGE_TAG"; done
+          for i in cpp python java node go rust native; do
+            image="$JUDGE_IMAGE_PREFIX/judge-$i:$JUDGE_IMAGE_TAG"
+            for try in 1 2 3; do
+              if out=$(docker push --quiet "$image" 2>&1); then echo "pushed $out"; break; fi
+              echo "::warning title=push judge-$i, attempt $try::$out"
+              if [ "$try" = 3 ]; then exit 1; fi
+              sleep 10
+            done
+          done
 
   release:
     name: Publish the release

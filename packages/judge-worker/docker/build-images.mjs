@@ -14,7 +14,7 @@ if (unknown.length) {
 }
 
 /** Resolves to true on success. Output is only shown for failures; seven interleaved logs help nobody. */
-function build(target) {
+function attempt(target) {
   const started = Date.now();
   return new Promise((resolve) => {
     const child = spawn(
@@ -32,10 +32,21 @@ function build(target) {
     child.on('close', (code) => {
       const seconds = ((Date.now() - started) / 1000).toFixed(1);
       if (code === 0) console.log(`built ${prefix}/${target}:${tag} in ${seconds}s`);
-      else console.error(`${log}\nfailed ${target} after ${seconds}s`);
+      else {
+        console.error(`${log}\nfailed ${target} after ${seconds}s`);
+        // On GitHub the log needs a sign-in, but annotations do not.
+        if (process.env.GITHUB_ACTIONS) console.log(`::warning title=${target}::${log.trim().split('\n').slice(-15).join('%0A')}`);
+      }
       resolve(code === 0);
     });
   });
+}
+
+/** Builds download from several registries and mirrors, so one failure is often just the network. */
+async function build(target) {
+  if (await attempt(target)) return true;
+  console.error(`retrying ${target}`);
+  return attempt(target);
 }
 
 // BuildKit runs shared stages once even across concurrent builds.
