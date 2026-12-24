@@ -151,7 +151,7 @@ Nothing here is urgent.
   | [#12](https://github.com/The-Aethereal/CodeDuel/pull/12), [#13](https://github.com/The-Aethereal/CodeDuel/pull/13), [#14](https://github.com/The-Aethereal/CodeDuel/pull/14), [#15](https://github.com/The-Aethereal/CodeDuel/pull/15) | Prisma 7, ioredis 6, tsup 9, supertest types 7 | Major versions; read the migration notes. Prisma is the big one |
   | [#2](https://github.com/The-Aethereal/CodeDuel/pull/2), [#4](https://github.com/The-Aethereal/CodeDuel/pull/4), [#6](https://github.com/The-Aethereal/CodeDuel/pull/6), [#8](https://github.com/The-Aethereal/CodeDuel/pull/8) | Python 3.15, Java 24, Go 1.27 and GCC 15 in the sandboxes | Changes what players' code runs on. Run the sandbox tests and rejudge the reference solutions |
 
-- **Copy a backup off the server.** There is none elsewhere.
+- **Copy backups off the server regularly.** The owner has one copy elsewhere, taken just before the update to 2.1.0.
 - **Problem quality.** About 30 of the 301 statements were read through by a reviewer; the rest passed the automated checks
   only. A few medium and hard problems may accept a slow solution in fast C++, for example `the-mule-and-the-inns`,
   `the-cable-nobody-can-spare`, `noticeably-warmer` and `clean-sweeps`.
