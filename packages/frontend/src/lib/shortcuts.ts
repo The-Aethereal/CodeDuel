@@ -12,6 +12,7 @@ export const SHORTCUTS = {
   goHome: { keys: 'g h', label: 'Go to the home page', group: 'Go to' },
   goProblems: { keys: 'g p', label: 'Go to problems', group: 'Go to' },
   goDuels: { keys: 'g d', label: 'Go to the arena', group: 'Go to' },
+  goSprint: { keys: 'g b', label: 'Play Bug Sprint', group: 'Go to' },
   goLeaderboard: { keys: 'g l', label: 'Go to the leaderboard', group: 'Go to' },
   goProfile: { keys: 'g u', label: 'Go to your profile', group: 'Go to' },
   goSettings: { keys: 'g s', label: 'Go to settings', group: 'Go to' },

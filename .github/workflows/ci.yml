@@ -22,6 +22,10 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - name: Check Bug Sprint examples and build the offline game
+        run: |
+          python3 scripts/check-sprint.py
+          node scripts/build-sprint.mjs
       - run: npm run build
 
   integration:

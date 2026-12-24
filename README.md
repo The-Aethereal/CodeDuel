@@ -20,6 +20,15 @@ whether it is up right now.
 | --- | --- |
 | ![The home page](docs/images/home.jpg) | ![A finished duel: who passed how many tests when, and both solutions](docs/images/recap.jpg) |
 
+## Play offline
+
+With Node.js 24, run `node scripts/build-sprint.mjs` from the repository root and open
+`dist/CodeDuel-Bug-Sprint.html` in a browser. The file includes the entire Bug Sprint game.
+It works before installing dependencies. Share the short code on the results screen to race a friend.
+
+To check the puzzle bank, run `python3 scripts/check-sprint.py` with Node.js 24 and Python 3.10+.
+This runs each built-in Python snippet and compares its examples with independent reference solutions.
+
 ## Quick start
 
 You need Node.js 22.12 or newer and Docker.
@@ -40,6 +49,10 @@ Open <http://localhost:3000>. The administrator's email and password are `SEED_A
 `SEED_ADMIN_PASSWORD` in `.env`. To try a duel on your own, sign in with a second account in a private
 window.
 
+For a solo warm-up, open <http://localhost:3000/sprint> or press `G` then `B`. **Bug Sprint** works
+without signing in. Pick the input that breaks each Python function, then read the fix. Try the same
+five rounds as a friend by sharing your results link. The daily set changes at midnight UTC.
+
 ## Features
 
 **Duels**
@@ -48,7 +61,14 @@ window.
 - The opponent's progress test by test, never their code
 - Reload or lose the connection and you are back where you were. A player who stays away for 90 seconds
   can be claimed against
-- Spectators, rematches, and a recap page to share, with a replay of both editors
+- Spectators, rematches and a recap with both editors. Jump to a verdict and share the exact moment
+
+**Bug Sprint**
+
+- Five 30-second rounds or untimed practice, with keyboard controls and a review of every answer
+- Accuracy wins first. Lower total time breaks ties and a miss costs the full 30 seconds
+- Personal bests stay on the device. Challenge links contain a seed and five unverified times.
+  Sprint scores never enter the competitive ladder
 
 **Rating**
 - Glicko-2, so a rating comes with its uncertainty, which grows while a player is away

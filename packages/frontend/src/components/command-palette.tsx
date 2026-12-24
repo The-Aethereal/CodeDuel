@@ -118,6 +118,7 @@ function PaletteBody({ close, showShortcuts }: { close: () => void; showShortcut
           <Item value="home" shortcut="goHome" icon={<House size={16} />} onSelect={go('/')}>Home</Item>
           <Item value="problems" shortcut="goProblems" icon={<ListChecks size={16} />} onSelect={go('/problems')}>Problems</Item>
           <Item value="arena duels ranked casual queue lobby" shortcut="goDuels" icon={<Sword size={16} />} onSelect={go('/duels')}>Arena</Item>
+          <Item value="bug sprint debug counterexample practice warm up" shortcut="goSprint" icon={<Code size={16} />} onSelect={go('/sprint')}>Bug Sprint</Item>
           <Item value="leaderboard ladder season" shortcut="goLeaderboard" icon={<ChartBar size={16} />} onSelect={go('/leaderboard')}>Leaderboard</Item>
           {daily.data && (
             <Item value={`daily challenge ${daily.data.problem.title}`} icon={<Target size={16} />} onSelect={go(`/problems/${daily.data.problem.slug}`)}>
