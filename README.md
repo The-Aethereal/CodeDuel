@@ -24,7 +24,7 @@ npm install
 npm run setup          # writes .env with generated secrets
 npm run infra:up       # PostgreSQL on 5433, Redis on 6380
 npm run db:deploy      # applies the migrations
-npm run db:seed        # 16 problems, an administrator and demo players
+npm run db:seed        # 301 problems, an administrator and demo players
 npm run judge:images   # builds the sandbox images; the first time takes several minutes
 npm run dev            # API, judge and web app
 ```
@@ -49,6 +49,9 @@ window.
 - At most three rated duels a day between the same two players, so ratings cannot be traded
 
 **Solving**
+- 301 original problems (119 easy, 122 medium, 60 hard), each with an editorial. `npm run problems:verify -w
+  @codeduel/database` checks that two independent solutions agree on every test
+- Sign in with Google, GitHub, Discord or GitLab, or with a password
 - Monaco editor with split panes, saved drafts and keyboard shortcuts; press `?` to see them all
 - Run the samples or your own input, and see a diff when a sample fails
 - Stress testing: give it a generator and a brute force, and it looks for an input that breaks your solution
@@ -95,7 +98,7 @@ built the way they are.
 | `npm run lint`, `npm run typecheck`, `npm test` | Static checks and unit tests; no services needed |
 | `npm run test:integration` | API tests against real PostgreSQL and Redis (`infra:up` first) |
 | `npm run test:sandbox` | Runs hostile and ordinary programs in real sandboxes (`judge:images` first) |
-| `npm run e2e` | Plays a ranked duel against the running stack and judges every reference solution |
+| `npm run e2e` | Plays a ranked duel against the running stack and judges a random sample of the reference solutions |
 | `npm run db:migrate` | Creates a migration after a schema change |
 
 The API documents itself at <http://localhost:4000/api/docs>. All settings are described in

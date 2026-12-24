@@ -15,6 +15,7 @@ import { api } from '@/lib/api';
 import { setPreferences, setTheme, usePreferences, useTheme } from '@/lib/preferences';
 import { keys, useLogout, useProfile } from '@/lib/queries';
 import { useSession } from '@/lib/use-session';
+import { SignInMethods, useConnectOutcome, useSignInMethods } from './sign-in-methods';
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -58,14 +59,18 @@ function BioForm({ username, initial }: { username: string; initial: string }) {
 }
 
 function PasswordForm() {
+  const methods = useSignInMethods();
+  // Accounts made through a provider have none until they set one here.
+  const has = methods.data?.has_password ?? true;
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const change = useMutation({
-    mutationFn: () => api('/auth/password', { method: 'POST', body: { current_password: current, new_password: next } }),
+    mutationFn: () => api('/auth/password', { method: 'POST', body: { ...(has && { current_password: current }), new_password: next } }),
     onSuccess: () => {
       setCurrent('');
       setNext('');
-      toast.success('Password changed');
+      toast.success(has ? 'Password changed' : 'Password set');
+      void methods.refetch();
     },
   });
   const issue = next ? changePasswordSchema.shape.new_password.safeParse(next).error?.issues[0]?.message : undefined;
@@ -74,17 +79,21 @@ function PasswordForm() {
       className="flex flex-col items-start gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (current && next && !issue) change.mutate();
+        if ((current || !has) && next && !issue) change.mutate();
       }}
     >
-      <Field className="w-full max-w-xs" label="Current password">
-        {(a) => <Input {...a} type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />}
-      </Field>
+      {has ? (
+        <Field className="w-full max-w-xs" label="Current password">
+          {(a) => <Input {...a} type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />}
+        </Field>
+      ) : (
+        <p className="text-sm text-muted">Your account has no password yet. Set one to sign in without another account as well.</p>
+      )}
       <Field className="w-full max-w-xs" label="New password" error={issue}>
         {(a) => <Input {...a} type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />}
       </Field>
-      <Button type="submit" pending={change.isPending} disabled={!current || !next || !!issue}>
-        Change password
+      <Button type="submit" pending={change.isPending} disabled={(has && !current) || !next || !!issue}>
+        {has ? 'Change password' : 'Set a password'}
       </Button>
       <InlineError error={change.error} />
     </form>
@@ -114,6 +123,7 @@ function Account() {
         <dd>{user.email}</dd>
       </dl>
       {profile.data ? <BioForm username={user.username} initial={profile.data.user.bio ?? ''} /> : profile.error ? <InlineError error={profile.error} /> : <Skeleton className="h-28" />}
+      <SignInMethods />
       <PasswordForm />
       <div>
         <p className="mb-2 text-sm text-muted">Signs out every browser and device, this one included.</p>
@@ -127,7 +137,7 @@ function Account() {
           pending={logout.isPending}
           danger
           title="Sign out everywhere?"
-          body="Every open session ends. You will need your password to sign in again."
+          body="Every open session ends, and you have to sign in again."
           confirm="Sign out everywhere"
         />
       </div>
@@ -139,6 +149,7 @@ export function Settings() {
   const theme = useTheme();
   const prefs = usePreferences();
   const { user } = useSession();
+  useConnectOutcome();
   return (
     <div className="page">
       <PageHeader title="Settings" />

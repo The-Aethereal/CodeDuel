@@ -13,6 +13,17 @@ const schema = z.object({
   JWT_SECRET: z.string().min(32, 'must be at least 32 characters'),
   METRICS_TOKEN: z.string().optional(),
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  /** Where browsers reach this API, if not under the first WEB_ORIGIN. Providers send people back there. */
+  PUBLIC_API_URL: z.string().optional(),
+  // Sign-in providers; one without both values is simply not offered.
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  GITHUB_CLIENT_ID: z.string().optional(),
+  GITHUB_CLIENT_SECRET: z.string().optional(),
+  DISCORD_CLIENT_ID: z.string().optional(),
+  DISCORD_CLIENT_SECRET: z.string().optional(),
+  GITLAB_CLIENT_ID: z.string().optional(),
+  GITLAB_CLIENT_SECRET: z.string().optional(),
   /** Multiplies every rate limit. Load and integration tests raise it; the limiter code still runs. */
   RATE_LIMIT_SCALE: z.coerce.number().positive().default(1),
 });
@@ -23,6 +34,8 @@ export type Config = z.output<typeof schema> & {
    * changes in tests: Redis pub/sub ignores the database index and parallel suites would hear each other.
    */
   socketKey?: string;
+  /** Tests only: a stand-in for every provider, at `<base>/<host>/<path>`. Not readable from the environment. */
+  oauthTestBase?: string;
 };
 
 export const loadConfig = (): Config => parseEnv(schema);

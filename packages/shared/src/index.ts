@@ -4,6 +4,7 @@ export * from './checkers';
 export * from './events';
 export * from './languages';
 export * from './matchmaking';
+export * from './providers';
 export * from './queues';
 export * from './rating';
 export * from './runs';

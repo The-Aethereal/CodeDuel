@@ -391,3 +391,13 @@
     @apply appearance-none bg-[length:16px] bg-[right_6px_center] bg-no-repeat pr-7;
   }
 }
+
+/* Geist Mono joins runs such as ### and ->, which shifts the columns of grids and samples. */
+code,
+pre,
+kbd,
+textarea,
+.font-mono,
+.num {
+  font-variant-ligatures: none;
+}

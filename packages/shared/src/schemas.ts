@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CHECKER_TYPES } from './checkers';
 import { LANGUAGE_IDS } from './languages';
+import { PROVIDERS } from './providers';
 import { SUBMISSION_STATUSES } from './verdicts';
 
 /** Request contracts. The API validates with these and the web app infers its payload types. */
@@ -72,9 +73,20 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Enter your password').max(200),
 });
 export const changePasswordSchema = z.object({
-  current_password: z.string().min(1).max(200),
+  /** Left out only by accounts that have no password yet. */
+  current_password: z.string().min(1).max(200).optional(),
   new_password: passwordSchema,
 });
+export const providerParam = z.object({ provider: z.enum(PROVIDERS.map((p) => p.id)) });
+export const startOAuthSchema = z.object({
+  /** A path on this site, never another address. */
+  next: z.string().max(500).regex(/^\/(?![/\\])[^\p{Cc}]*$/u, 'Must be a path').default('/problems'),
+  link: z.boolean().default(false),
+});
+export const oauthCallbackQuery = z.object({
+  code: z.string().max(2000).optional(), state: z.string().max(200).optional(), error: z.string().max(200).optional(),
+});
+export const finishOAuthSchema = z.object({ username: usernameSchema });
 export const updateMeSchema = z.object({ bio: z.string().trim().max(280).nullable() });
 
 // ── Problems ────────────────────────────────────────────────────────────────────────────────────

@@ -51,6 +51,26 @@ docker compose exec -T postgres pg_restore -U codeduel -d codeduel --clean --if-
 
 Copy backups off the host. A disk failure takes both the database and `deploy/backups/` with it.
 
+## Without a domain
+
+`SITE_ADDRESS` can be a free name such as `203-0-113-7.sslip.io`, which points at the address it contains.
+`./deploy/follow-address.sh --install` keeps the two in step on AWS when the server comes back with a new
+address. Give it a fixed one (an Elastic IP) if links have to survive that.
+
+## Sign-in providers
+
+Register an application with each provider you want and give it the callback address below. Then run
+`./deploy/set-provider.sh google` (or another name) on the server; it asks for the id and the secret.
+
+| Provider | Register at | Callback address |
+| --- | --- | --- |
+| Google | console.cloud.google.com, APIs & Services, Credentials, OAuth client ID, Web application | `<SITE_URL>/api/auth/oauth/google/callback` |
+| GitHub | github.com/settings/developers, New OAuth App | `<SITE_URL>/api/auth/oauth/github/callback` |
+| Discord | discord.com/developers/applications, OAuth2 | `<SITE_URL>/api/auth/oauth/discord/callback` |
+| GitLab | gitlab.com/-/user_settings/applications, scopes `openid email profile` | `<SITE_URL>/api/auth/oauth/gitlab/callback` |
+
+Providers accept only the registered address, so set this up once the site has its final name.
+
 ## Published images
 
 Pushing a tag such as `v2.0.0` publishes every image to GitHub's registry. To use them, set the four

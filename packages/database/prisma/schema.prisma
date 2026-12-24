@@ -74,7 +74,8 @@ model User {
   id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   email         String    @unique @db.VarChar(255)
   username      String    @unique @db.VarChar(50)
-  password_hash String
+  /// Null for accounts that only sign in through a provider.
+  password_hash String?
   role          Role      @default(participant)
   avatar_url    String?
   bio           String?   @db.VarChar(280)
@@ -91,6 +92,7 @@ model User {
   problems_solved_count Int       @default(0)
 
   refresh_tokens    RefreshToken[]
+  identities        Identity[]
   problems          Problem[]
   submissions       Submission[]
   activity_logs     ActivityLog[]
@@ -107,6 +109,23 @@ model User {
 
 /// One row per issued refresh token. Rotation marks a row used and inserts its successor in the same
 /// family; presenting a used token again revokes the whole family.
+/// An account elsewhere that can sign in as this user. `subject` is the provider's own stable id.
+model Identity {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id    String   @db.Uuid
+  provider   String   @db.VarChar(20)
+  subject    String   @db.VarChar(255)
+  /// Shown in settings, so people know which of their accounts it is.
+  label      String   @db.VarChar(255)
+  created_at DateTime @default(now()) @db.Timestamptz
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([provider, subject])
+  @@unique([user_id, provider])
+  @@map("identities")
+}
+
 model RefreshToken {
   id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   user_id    String    @db.Uuid
