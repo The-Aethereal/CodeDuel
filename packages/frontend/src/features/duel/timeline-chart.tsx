@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { ChartTip, LineKey, niceTicks, TableView } from '@/components/charts/parts';
 import { VerdictLabel } from '@/components/verdict';
 import { formatElapsed, verdictTone } from '@/lib/format';
-import { offlineSpans, scoreAt, scoreSteps } from '@/lib/replay';
+import { chartTime, replayEnd, offlineSpans, scoreAt, scoreSteps } from '@/lib/replay';
 import { useWidth } from '@/lib/use-width';
 
 const PLOT = 170;
@@ -14,11 +14,13 @@ const M = { top: 10, right: 14, bottom: 20, left: 30 };
 const TONE_FILL = { pass: 'fill-pass', fail: 'fill-fail', slow: 'fill-slow', idle: 'fill-muted' };
 
 /** Best score of each player over time, with every judged attempt on its own lane underneath. */
-export function TimelineChart({ recap, playhead, onSeek }: { recap: DuelRecap; playhead?: number | null; onSeek?: (ms: number) => void }) {
+export function TimelineChart({ recap, playhead, onSeek, duration }: { duration?: number; recap: DuelRecap; playhead?: number | null; onSeek?: (ms: number) => void }) {
   const [ref, width] = useWidth();
   const [hover, setHover] = useState<number | null>(null);
   const [a, b] = recap.players;
-  const end = Math.max(1000, recap.elapsed_ms);
+  const end = duration ?? replayEnd(recap.elapsed_ms, recap.timeline);
+  const position = (e: React.MouseEvent<SVGSVGElement>) =>
+    chartTime(e.clientX - e.currentTarget.getBoundingClientRect().left - M.left, width - M.left - M.right, end);
   const data = useMemo(
     () =>
       [a, b].flatMap((p, i) =>
@@ -62,12 +64,9 @@ export function TimelineChart({ recap, playhead, onSeek }: { recap: DuelRecap; p
             role="img"
             aria-label={`Tests passed over ${formatElapsed(end)}. ${data.map((d) => `${d.p.username} finished on ${d.p.best_passed} of ${total}`).join('. ')}.`}
             className={onSeek ? 'cursor-pointer' : undefined}
-            onPointerMove={(e) => {
-              const left = e.currentTarget.getBoundingClientRect().left;
-              setHover(Math.min(end, Math.max(0, ((e.clientX - left - M.left) / Math.max(1, width - M.left - M.right)) * end)));
-            }}
+            onPointerMove={(e) => setHover(position(e))}
             onPointerLeave={() => setHover(null)}
-            onClick={() => hover !== null && onSeek?.(hover)}
+            onClick={(e) => onSeek?.(position(e))}
           >
             {yTicks.map((t) => (
               <g key={t}>
@@ -139,7 +138,11 @@ export function TimelineChart({ recap, playhead, onSeek }: { recap: DuelRecap; p
         rows={recap.timeline
           .filter((e) => e.type === 'judged' && e.status)
           .map((e) => [
-            formatElapsed(e.at_ms),
+            onSeek ? (
+              <button key="time" type="button" className="text-you underline underline-offset-2" onClick={() => onSeek(e.at_ms)}>
+                {formatElapsed(e.at_ms)}
+              </button>
+            ) : formatElapsed(e.at_ms),
             recap.players.find((p) => p.id === e.user_id)?.username ?? '',
             <VerdictLabel key="v" status={e.status!} className="font-sans!" />,
             `${e.passed_tests ?? 0}/${e.total_tests ?? total}`,

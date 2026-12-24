@@ -6,11 +6,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CodeEditor, type EditorInstance } from '@/components/code-editor';
 import { Piste } from '@/components/piste';
 import { IconButton } from '@/components/ui/button';
+import { CopyButton } from '@/components/ui/copy-button';
 import { Segmented } from '@/components/ui/field';
 import { TabList } from '@/components/ui/tabs';
 import { cn } from '@/lib/cn';
 import { formatElapsed } from '@/lib/format';
-import { frameAt, scoreAt, scoreSteps } from '@/lib/replay';
+import { adjacentVerdict, replayEnd, frameAt, scoreAt, scoreSteps } from '@/lib/replay';
 import { useMedia } from '@/lib/use-media';
 import { useShortcut } from '@/lib/use-shortcut';
 import { TimelineChart } from './timeline-chart';
@@ -61,9 +62,17 @@ function Track({ frames, at, side, username, total, passed }: { frames: DuelRepl
   );
 }
 
-export function ReplayPlayer({ recap, replay }: { recap: DuelRecap; replay: DuelReplay }) {
-  const end = Math.max(1000, replay.duration_ms, recap.elapsed_ms);
-  const [at, setAt] = useState(0);
+export function ReplayPlayer({ recap, replay, moment }: { moment?: number; recap: DuelRecap; replay: DuelReplay }) {
+  const end = useMemo(() => Math.max(
+    replayEnd(recap.elapsed_ms, recap.timeline),
+    replay.duration_ms,
+    ...replay.tracks.map((track) => track.frames.at(-1)?.at_ms ?? 0),
+  ), [recap, replay]);
+  const [at, setAt] = useState(Math.min(end, moment ?? 0));
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (moment !== undefined) root.current?.scrollIntoView({ block: 'start' });
+  }, [moment]);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<Speed>('10');
   const [mobile, setMobile] = useState(recap.players[0]?.id ?? '');
@@ -76,7 +85,12 @@ export function ReplayPlayer({ recap, replay }: { recap: DuelRecap; replay: Duel
     if (!playing) return;
     let last = performance.now();
     let frame = requestAnimationFrame(function step(now) {
-      const delta = (now - last) * Number(speed);
+      // Do not fast-forward through the duel when a background tab wakes up.
+      const delta = Math.max(0, Math.min(250, now - last)) * Number(speed);
+      if (delta < 50) {
+        frame = requestAnimationFrame(step);
+        return;
+      }
       last = now;
       setAt((t) => Math.min(end, t + delta));
       frame = requestAnimationFrame(step);
@@ -86,12 +100,16 @@ export function ReplayPlayer({ recap, replay }: { recap: DuelRecap; replay: Duel
   const finished = at >= end;
   if (finished && playing) setPlaying(false);
 
-  const seek = (ms: number) => setAt(Math.min(end, Math.max(0, ms)));
+  const seek = (ms: number) => {
+    setPlaying(false);
+    setAt(Math.min(end, Math.max(0, ms)));
+  };
   const toggle = () => {
     if (finished) setAt(0);
     setPlaying(!playing);
   };
-  const jump = (dir: 1 | -1) => seek(dir > 0 ? (events.find((t) => t > at + 50) ?? end) : (events.findLast((t) => t < at - 1500) ?? 0));
+  const jump = (dir: 1 | -1) => seek(adjacentVerdict(events, at, dir, end));
+  const link = typeof window === 'undefined' ? '' : `${window.location.origin}/duels/${recap.code}/recap?t=${Math.floor(at)}`;
   const changeSpeed = (d: number) => setSpeed(SPEEDS[Math.min(SPEEDS.length - 1, Math.max(0, SPEEDS.indexOf(speed) + d))]!);
   useShortcut('replayToggle', toggle);
   useShortcut('replayBack', () => seek(at - 5000));
@@ -109,17 +127,21 @@ export function ReplayPlayer({ recap, replay }: { recap: DuelRecap; replay: Duel
   }));
   const visible = wide ? tracks : tracks.filter((t) => t.p.id === mobile);
   return (
-    <div>
-      <TimelineChart recap={recap} playhead={at} onSeek={seek} />
+    <div ref={root} className="scroll-mt-16">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs text-muted">Select a point on the chart or a verdict in the table to jump to it.</span>
+        <CopyButton text={link} label="Copy a link to this moment">Copy timestamp</CopyButton>
+      </div>
+      <TimelineChart recap={recap} duration={end} playhead={at} onSeek={seek} />
       <div className="mt-4 overflow-hidden rounded-md border border-line">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-line bg-panel px-2 py-1.5">
-          <IconButton label="Previous submission" shortcut="replayPrevEvent" onClick={() => jump(-1)}>
+          <IconButton label="Previous verdict" shortcut="replayPrevEvent" onClick={() => jump(-1)}>
             <SkipBack size={16} />
           </IconButton>
           <IconButton label={playing ? 'Pause' : finished ? 'Play again' : 'Play'} shortcut="replayToggle" onClick={toggle} className="text-fg!">
             {playing ? <Pause size={17} /> : <Play size={17} />}
           </IconButton>
-          <IconButton label="Next submission" shortcut="replayNextEvent" onClick={() => jump(1)}>
+          <IconButton label="Next verdict" shortcut="replayNextEvent" onClick={() => jump(1)}>
             <SkipForward size={16} />
           </IconButton>
           <span className="num w-[104px] text-xs">
@@ -131,8 +153,13 @@ export function ReplayPlayer({ recap, replay }: { recap: DuelRecap; replay: Duel
             aria-valuetext={formatElapsed(at)}
             min={0}
             max={end}
-            step={250}
-            value={at}
+            step={1}
+            value={Math.floor(at)}
+            onKeyDown={(e) => {
+              if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+              e.preventDefault();
+              seek(at + (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? 5000 : 1000));
+            }}
             onChange={(e) => seek(e.target.valueAsNumber)}
             className="order-last h-5 min-w-40 flex-1 basis-full accent-you-mark sm:order-none sm:basis-0"
           />
@@ -144,7 +171,8 @@ export function ReplayPlayer({ recap, replay }: { recap: DuelRecap; replay: Duel
         {!wide && (
           <TabList label="Player" idBase="replay" value={mobile} onChange={setMobile} className="border-b border-line px-1.5" tabs={recap.players.map((p) => ({ id: p.id, label: p.username }))} />
         )}
-        <div className="grid divide-line md:grid-cols-2 md:divide-x">
+        <div className={cn('grid grid-cols-1 divide-line', wide && 'min-[860px]:grid-cols-2 min-[860px]:divide-x')}
+          {...(!wide && { role: 'tabpanel', id: `replay-panel-${mobile}`, 'aria-labelledby': `replay-tab-${mobile}` })}>
           {visible.map((t) => (
             <Track key={t.p.id} frames={t.frames} at={at} side={t.side} username={t.p.username} total={total} passed={t.passed} />
           ))}

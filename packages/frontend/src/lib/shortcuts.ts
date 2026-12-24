@@ -30,8 +30,8 @@ export const SHORTCUTS = {
   replayToggle: { keys: 'space', label: 'Play or pause', group: 'Replay' },
   replayBack: { keys: 'left', label: 'Back 5 seconds', group: 'Replay' },
   replayForward: { keys: 'right', label: 'Forward 5 seconds', group: 'Replay' },
-  replayPrevEvent: { keys: '[', label: 'Previous submission', group: 'Replay' },
-  replayNextEvent: { keys: ']', label: 'Next submission', group: 'Replay' },
+  replayPrevEvent: { keys: '[', label: 'Previous verdict', group: 'Replay' },
+  replayNextEvent: { keys: ']', label: 'Next verdict', group: 'Replay' },
   replayFaster: { keys: '.', label: 'Play faster', group: 'Replay' },
   replaySlower: { keys: ',', label: 'Play slower', group: 'Replay' },
 } as const satisfies Record<string, { keys: string; label: string; group: string }>;
