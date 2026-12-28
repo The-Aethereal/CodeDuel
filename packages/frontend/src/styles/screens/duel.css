@@ -123,6 +123,13 @@
 .room-terms { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px clamp(28px, 5vw, 72px); margin-top: 56px; padding-top: 28px; border-top: var(--bw) solid var(--line); }
 .room-terms dl { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-content: start; }
 .room-terms dd { margin-top: 2px; font-size: 18px; font-weight: 600; }
+.fencer .ghost-tag { grid-column: 1 / -1; order: 4; justify-self: end; margin-top: 4px; }
+@media (width < 720px) {
+  /* The fencers dissolve into the scoreboard's own grid here, so the tag has to find the ghost's side by itself. */
+  .bout .fencer .ghost-tag { grid-column: 2 / 4; justify-self: end; margin-top: 0; }
+}
+.compare th .ghost-tag { display: inline-block; margin-block: 3px 6px; }
+.ghost-tag { padding: 1px 7px; border: 1px dashed var(--opp-ink); border-radius: var(--r1); font-size: 12px; color: var(--opp-ink); white-space: nowrap; }
 .recording { max-width: 62ch; font-size: 14px; color: var(--muted); }
 .recording .h3 { color: var(--fg); }
 .recording ul { list-style: square; display: grid; gap: 5px; margin: 7px 0 9px; padding-left: 18px; }

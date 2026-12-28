@@ -17,6 +17,7 @@ import { setPreferences, usePreferences } from '@/lib/preferences';
 import { keys, useLogout, useProfile } from '@/lib/queries';
 import { useSession } from '@/lib/use-session';
 import { DeleteAccount } from './delete-account';
+import { RecordingsSetting } from './recordings';
 import { SignInMethods, useConnectOutcome, useSignInMethods } from './sign-in-methods';
 
 const SECTIONS = [
@@ -211,6 +212,8 @@ export function Settings() {
           </Section>
           {user && (
             <Section id="data">
+              <RecordingsSetting />
+              <hr className="settings-rule" />
               <DeleteAccount username={user.username} admin={user.role === 'admin'} />
             </Section>
           )}

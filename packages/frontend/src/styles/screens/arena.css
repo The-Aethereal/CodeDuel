@@ -42,6 +42,9 @@
 .watching { display: flex; align-items: center; gap: 4px; font-size: 13px; }
 .live { container: live / inline-size; }
 .live-loading { display: grid; grid-template-columns: 116px minmax(0, 1fr) 116px; gap: 18px; align-items: center; min-height: 76px; padding-inline: 10px; }
+.race-offer { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 28px; padding-top: 22px; border-top: var(--bw) solid var(--line); }
+.race-offer > div { flex: 1 1 320px; max-width: 72ch; }
+.race-offer p { margin-top: 4px; font-size: 14px; line-height: 1.5; color: var(--muted); }
 .queue-note { flex: 1 1 300px; max-width: 70ch; font-size: 14px; line-height: 1.5; color: var(--muted); }
 .queue-act .error { flex-basis: 100%; }
 .arena-count { margin-left: 10px; font-weight: 500; color: var(--muted); }

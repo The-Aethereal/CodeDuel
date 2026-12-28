@@ -13,6 +13,7 @@ import { ApiError } from '@/lib/api';
 import { formatDate, formatDelta, formatElapsed, formatMb, formatMs, formatRating, youFirst } from '@/lib/format';
 import { fetchDuel, keys, useRecap, useReplay } from '@/lib/queries';
 import { useSession } from '@/lib/use-session';
+import { RaceButton, recordedOn } from './race';
 import { recapHeadline } from './recap-text';
 import { Replay } from './replay-player';
 import { RematchButton } from './result';
@@ -20,8 +21,7 @@ import { RematchButton } from './result';
 const DASH = '\u2013';
 
 function Compare({ recap }: { recap: DuelRecap }) {
-  const [a, b] = recap.players;
-  if (!a || !b) return null;
+  const people = recap.players.slice(0, 2); // one of them on a run without a recording
   const rows: [string, (p: DuelRecapPlayer) => ReactNode][] = [
     ['Tests passed', (p) => `${p.best_passed}/${p.total_tests || DASH}`],
     ['Attempts', (p) => p.attempts],
@@ -48,12 +48,13 @@ function Compare({ recap }: { recap: DuelRecap }) {
           <th>
             <span className="sr-only">Measure</span>
           </th>
-          {[a, b].map((p, i) => (
+          {people.map((p, i) => (
             <th key={p.id} className={i ? 'opp' : 'you'}>
               <span className="compare-name">
                 <UserLink username={p.username} />
                 <TierMark rating={p.rating_after} />
               </span>
+              {p.ghost && <span className="ghost-tag">{recordedOn(p.ghost.recorded_at)}</span>}
               {p.is_winner && <span className="compare-won">winner</span>}
             </th>
           ))}
@@ -63,8 +64,11 @@ function Compare({ recap }: { recap: DuelRecap }) {
         {rows.map(([label, cell]) => (
           <tr key={label}>
             <td className="muted">{label}</td>
-            <td className="num">{cell(a)}</td>
-            <td className="num">{cell(b)}</td>
+            {people.map((p) => (
+              <td key={p.id} className="num">
+                {cell(p)}
+              </td>
+            ))}
           </tr>
         ))}
       </tbody>
@@ -74,6 +78,7 @@ function Compare({ recap }: { recap: DuelRecap }) {
 
 /** The same words as `recapHeadline`, with each name in its player's colour. */
 function Headline({ recap }: { recap: DuelRecap }) {
+  if (recap.solo) return <h1 className="display-2" data-long>{recapHeadline(recap).title}</h1>;
   const winner = recap.players.findIndex((p) => p.is_winner);
   const name = (i: number) => <span className={i ? 'opp' : 'you'}>{recap.players[i]?.username}</span>;
   const long = Math.max(...recap.players.map((p) => p.username.length)) > 13;
@@ -102,7 +107,7 @@ export function RecapView({ code, initial, moment }: { code: string; initial: Du
   const replay = useReplay(code, signedIn && !!recap?.has_replay && !recap.code_locked);
   const mine = !!recap?.players.some((p) => p.id === session.user?.id);
   // Only the players can ask for a rematch, so only they need the room's live state.
-  const room = useQuery({ queryKey: keys.duel(code), queryFn: () => fetchDuel(code), enabled: mine, refetchInterval: 5_000 });
+  const room = useQuery({ queryKey: keys.duel(code), queryFn: () => fetchDuel(code), enabled: mine && !recap?.solo, refetchInterval: 5_000 });
 
   if (error && !recap) {
     const status = error instanceof ApiError ? error.status : 0;
@@ -114,6 +119,16 @@ export function RecapView({ code, initial, moment }: { code: string; initial: Du
           <EmptyState className="recap-missing" title="This lobby was closed" action={<ButtonLink href="/duels">Go to the arena</ButtonLink>}>
             Everyone left before a duel began, so there is nothing to look back on.
           </EmptyState>
+        ) : status === 403 ? (
+          signedIn ? (
+            <EmptyState className="recap-missing" title="Locked while you race" action={<ButtonLink href="/duels">Go to the arena</ButtonLink>}>
+              This duel was on the problem you are solving, and it would give the recording away. It opens again after your run.
+            </EmptyState>
+          ) : (
+            <EmptyState className="recap-missing" title="Somebody is racing this recording" action={<ButtonLink href={`/login?next=${encodeURIComponent(`/duels/${code}/recap`)}`}>Sign in</ButtonLink>}>
+              Until they are done, only players who are signed in can see how it went.
+            </EmptyState>
+          )
         ) : status === 409 ? (
           <EmptyState className="recap-missing" title="This duel has not finished yet" action={<ButtonLink href={`/duels/${code}`}>Watch it live</ButtonLink>}>
             The recap appears as soon as it ends.
@@ -152,7 +167,8 @@ export function RecapView({ code, initial, moment }: { code: string; initial: Du
           <p>{h.reason}</p>
         </div>
         <div className="actions">
-          {mine && room.data && session.user && <RematchButton view={room.data} meId={session.user.id} onView={(v) => qc.setQueryData(keys.duel(code), v)} />}
+          {recap.players.some((p) => p.id === meId && p.solved_at_ms !== null) && <RaceButton want={{ own: recap.code }}>Race yourself on this</RaceButton>}
+          {mine && !recap.solo && room.data && session.user && <RematchButton view={room.data} meId={session.user.id} onView={(v) => qc.setQueryData(keys.duel(code), v)} />}
           <CopyButton text={url} label="Copy the link">
             Copy link
           </CopyButton>
@@ -161,7 +177,7 @@ export function RecapView({ code, initial, moment }: { code: string; initial: Du
       <p className="facts recap-facts">
         {recap.problem && <Link href={`/problems/${recap.problem.slug}`}>{recap.problem.title}</Link>}
         {recap.problem && <DifficultyLabel value={recap.problem.difficulty} />}
-        <span>{recap.rated ? 'Rated' : 'Casual'}</span>
+        <span>{recap.solo ? 'Run' : recap.rated ? 'Rated' : 'Casual'}</span>
         <span>
           <span className="num strong">{formatElapsed(recap.elapsed_ms)}</span> of {recap.duration_mins} min
         </span>

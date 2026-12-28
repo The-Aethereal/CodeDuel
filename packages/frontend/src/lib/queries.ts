@@ -2,9 +2,9 @@
 
 import type {
   AdminOverview, AdminProblem, AdminTestCase, AdminUser, AuthSession, BulkTestCasesInput, CreateDuelInput, CreateProblemInput,
-  CreateRunInput, CreateSubmissionInput, DailyChallenge, DuelRecap, DuelReplay, DuelView, IntegrityReport, Leaderboard, LiveDuel,
+  CreateRunInput, CreateSubmissionInput, DailyChallenge, DuelRecap, DuelReplay, DuelView, GhostOffer, IntegrityReport, Leaderboard, LiveDuel,
   LoginInput, Page, ProblemDetail, ProblemListItem, ProblemListQuery, Profile, QueueCounts, QueueMode, QueueStatus, RunResult,
-  Season, SessionUser, SignupInput, SubmissionDetail, SubmissionListItem, Tag, TestCaseInput, UpdateProblemInput,
+  Season, SessionUser, SignupInput, StartRunInput, SubmissionDetail, SubmissionListItem, Tag, TestCaseInput, UpdateProblemInput,
 } from '@codeduel/shared';
 import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './api';
@@ -157,6 +157,24 @@ export const useReplay = (code: string, enabled: boolean) =>
     enabled,
     staleTime: Infinity,
   });
+
+export function useGhostOffer() {
+  const s = useSession();
+  return useQuery({ queryKey: ['ghosts', viewer(s)], queryFn: () => api<GhostOffer>('/ghosts'), enabled: s.status === 'authenticated' });
+}
+/** `onStart` belongs to the mutation and not to the click: the button goes away as soon as the run is known, and a callback given to `mutate` would go with it. */
+export function useStartRun(onStart: (run: DuelView) => void) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (want: StartRunInput) => api<DuelView>('/ghosts', { method: 'POST', body: want }),
+    // What was offered may be gone. Show what there is now.
+    onError: () => void qc.invalidateQueries({ queryKey: ['ghosts'] }),
+    onSuccess: (run) => {
+      onStart(run);
+      for (const queryKey of [keys.activeDuel, keys.queue, ['ghosts']]) void qc.invalidateQueries({ queryKey });
+    },
+  });
+}
 
 export function useQueueStatus() {
   const s = useSession();

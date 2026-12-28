@@ -34,6 +34,7 @@
 .settings-body { margin-top: 20px; max-width: 560px; }
 .settings-section[data-wide] .settings-body { max-width: none; }
 .settings-section + .settings-section { padding-top: 32px; border-top: var(--bw) solid var(--line); }
+.settings-rule { margin-block: 28px; border: 0; border-top: var(--bw) solid var(--line); }
 .settings-form { display: grid; gap: 14px; justify-items: start; }
 .settings-facts { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px 16px; }
 .settings-facts dt { color: var(--muted); }

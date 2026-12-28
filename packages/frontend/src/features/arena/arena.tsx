@@ -1,5 +1,6 @@
 'use client';
 
+import { shownName } from '@codeduel/shared';
 import Link from 'next/link';
 import { PageHeader } from '@/components/page-header';
 import { ButtonLink } from '@/components/ui/button';
@@ -21,11 +22,11 @@ function ResumeBanner() {
   return (
     <section aria-label="Your duel" className="resume">
       <div>
-        <p className="h2">{running ? 'You have a duel in progress' : 'Your lobby is open'}</p>
+        <p className="h2">{duel.solo ? 'Your run is still going' : running ? 'You have a duel in progress' : 'Your lobby is open'}</p>
         <p>
           {running && duel.ends_at && now ? (
             <>
-              {duel.players.map((p) => p.username).join(' against ')},{' '}
+              {duel.players.map(shownName).join(' against ')},{' '}
               <span className="num strong">{formatClock(Date.parse(duel.ends_at) - now)}</span> left
             </>
           ) : (
@@ -37,7 +38,7 @@ function ResumeBanner() {
         </p>
       </div>
       <ButtonLink variant="primary" href={`/duels/${duel.code}`}>
-        {running ? 'Return to the duel' : 'Open the lobby'}
+        {duel.solo ? 'Return to the run' : running ? 'Return to the duel' : 'Open the lobby'}
       </ButtonLink>
     </section>
   );

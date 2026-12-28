@@ -36,6 +36,11 @@ Versions follow [Semantic Versioning](https://semver.org).
 - Signing in no longer holds up everyone else's requests while a password is checked
 - A burst of submissions no longer slows the whole site down, and a program sent to a quiet judge starts sooner
 - A profile costs the same however many submissions everyone else has made
+- Nobody online? Race a recording: a problem you have not tried, the same clock, and the other side fills in just as it did
+  for the player who solved it. It is always marked as a recording, it is your choice, and it never touches your rating or
+  record. Without a suitable recording you run against the clock, and your solve can become a recording for others
+- Race yourself on a problem you have solved, from its recap
+- Turn off the use of your recordings under Settings, Your data
 
 ## 2.1.0 (2026-12-24)
 

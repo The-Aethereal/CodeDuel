@@ -49,13 +49,18 @@ export function Countdown({ view, meId, onDue }: { view: DuelView; meId: string 
             p && (
               <div key={p.id} className="seat" data-side={i ? 'opp' : 'you'}>
                 <span className="name">{p.username}</span>
-                <Rating rating={p.rating} rd={p.rd} showTier />
+                {p.ghost ? <span className="muted">Whose it is shows with the problem</span> : <Rating rating={p.rating} rd={p.rd} showTier />}
               </div>
             ),
         )}
       </div>
       <p className="onguard-terms">
-        {capitalize(view.difficulty)} problem, <span className="num">{view.duration_mins}</span> minutes, {view.rated ? 'rated' : 'casual'}. The first accepted solution submitted wins. If time runs out, it is a draw.
+        {capitalize(view.difficulty)} problem, <span className="num">{view.duration_mins}</span> minutes,{' '}
+        {view.solo
+          ? b
+            ? 'against a recording. Whoever has the accepted solution after less time wins. Your rating does not change.'
+            : 'on your own. Your rating does not change.'
+          : `${view.rated ? 'rated' : 'casual'}. The first accepted solution submitted wins. If time runs out, it is a draw.`}
       </p>
     </div>
   );
