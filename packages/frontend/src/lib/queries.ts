@@ -114,12 +114,12 @@ export function useActiveDuel() {
     refetchInterval: (q) => (q.state.data ? 10_000 : 60_000),
   });
 }
-export const useLiveDuels = (initialData?: LiveDuel[] | null) =>
+export const useLiveDuels = (initialData?: LiveDuel[] | null, every = 6_000) =>
   useQuery({
     queryKey: ['duels', 'live'],
     queryFn: () => api<LiveDuel[]>('/duels/live'),
     placeholderData: initialData ?? undefined,
-    refetchInterval: 6_000,
+    refetchInterval: every,
   });
 export const fetchDuel = (code: string) => api<DuelView>(`/duels/${code}`);
 export type DuelAction = 'start' | 'leave' | 'resign' | 'claim' | 'rematch';

@@ -11,7 +11,7 @@ import type { Ctx } from '../context';
 import { assertTrustedOrigin } from '../http/auth';
 import type { Api } from '../http/endpoint';
 import { FieldError } from '../http/errors';
-import { clientIp, enforce, type RateLimit } from '../http/rateLimit';
+import { clientIp, enforce, enforceAll, refuseWhenSpent, type RateLimit } from '../http/rateLimit';
 import { ACCESS_TTL_SECONDS, hashToken, newOpaqueToken, signToken } from '../lib/tokens';
 
 export const BCRYPT_COST = 11;
@@ -132,11 +132,11 @@ export async function createAccount(tx: Prisma.TransactionClient, data: { email:
 /** Runs `create` within what one address may register. Only accounts that come to exist count, not typing mistakes. */
 export async function withinSignupLimit<T>(ctx: Ctx, req: Request, res: Response, create: () => Promise<T>): Promise<T> {
   const ip = clientIp(req);
-  const undo = [await enforce(ctx, res, LIMIT.accountsPerDay, ip), await enforce(ctx, res, LIMIT.accountsPerHour, ip)];
+  const giveBack = await enforceAll(ctx, res, [[LIMIT.accountsPerDay, ip], [LIMIT.accountsPerHour, ip]]);
   try {
     return await create();
   } catch (err) {
-    await Promise.all(undo.map((giveBack) => giveBack()));
+    await giveBack();
     throw err;
   }
 }
@@ -164,12 +164,18 @@ export function authRoutes(api: Api, ctx: Ctx): void {
       assertTrustedOrigin(ctx, req);
       const identifier = body.identifier.toLowerCase();
       const ip = clientIp(req);
-      const undo = [await enforce(ctx, res, LIMIT.wrongPassword, `${ip}:${hashToken(identifier)}`), await enforce(ctx, res, LIMIT.wrongPasswords, ip)];
+      // The address is charged only once a password was wrong. Checking takes a while, and a class that signs in
+      // together would otherwise use the limit up with correct ones. `loginAttempts` bounds what overlaps.
+      await refuseWhenSpent(ctx, res, LIMIT.wrongPasswords, ip);
+      const giveBack = await enforce(ctx, res, LIMIT.wrongPassword, `${ip}:${hashToken(identifier)}`);
       const id = await findUserId(identifier.includes('@') ? 'email' : 'username', identifier);
       const user = id ? await prisma.user.findUnique({ where: { id } }) : null;
       const matches = await bcrypt.compare(body.password, user?.password_hash ?? (await dummyHash));
-      if (!user || !matches) throw new DomainError('INVALID_CREDENTIALS', 'Wrong email, username or password', 401);
-      await Promise.all(undo.map((giveBack) => giveBack()));
+      if (!user || !matches) {
+        await enforce(ctx, res, LIMIT.wrongPasswords, ip);
+        throw new DomainError('INVALID_CREDENTIALS', 'Wrong email, username or password', 401);
+      }
+      await giveBack();
       if (user.is_banned) throw new DomainError('BANNED', 'This account is suspended', 403);
       return openSession(ctx, res, user, await issueRefreshToken(prisma, user.id, randomUUID(), req));
     },

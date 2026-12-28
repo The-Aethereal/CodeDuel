@@ -3,8 +3,8 @@ import { z } from 'zod';
 import type { Ctx } from '../context';
 import { assertStorable } from '../lib/text';
 import type { AuthUser } from '../lib/tokens';
-import { resolveUser, type AuthLevel } from './auth';
-import { clientIp, DEFAULT_LIMIT, enforce, GUEST_LIMIT, type RateLimit } from './rateLimit';
+import { claimedUserId, resolveUser, type AuthLevel } from './auth';
+import { clientIp, DEFAULT_LIMIT, enforce, guestLimit, type RateLimit } from './rateLimit';
 
 type Schema = z.ZodType | undefined;
 type Out<S extends Schema> = S extends z.ZodType ? z.output<S> : undefined;
@@ -45,9 +45,10 @@ export class Api {
     this.router[e.method](e.path, async (req, res) => {
       res.locals.route = e.path;
       const user = await resolveUser(this.ctx, req, e.auth);
-      const who = user?.id ?? clientIp(req);
-      await enforce(this.ctx, res, user ? DEFAULT_LIMIT : GUEST_LIMIT, who);
-      if (e.limit) await enforce(this.ctx, res, e.limit, who);
+      const known = user?.id ?? claimedUserId(this.ctx, req);
+      await enforce(this.ctx, res, known ? DEFAULT_LIMIT : guestLimit(e.method), known ?? clientIp(req));
+      // Limits of a public route guard against attackers, who have accounts too: always per address.
+      if (e.limit) await enforce(this.ctx, res, e.limit, user?.id ?? clientIp(req));
       // Validated before the body is read, and the body only after auth, so strangers cannot make
       // the server buffer megabytes.
       const params = e.params?.parse(req.params);
