@@ -50,7 +50,8 @@ To bring the data back as well, restore a backup and deploy again:
 ./deploy/restore.sh deploy/backups/<file>.dump && ./deploy/deploy.sh
 ```
 
-Everything after that backup is gone from the site. The replaced database is kept under another name until you remove it.
+Everything after that backup is gone from the site, and accounts deleted since then are back: find them with
+`docker compose logs api | grep 'account deleted by its owner'` before you restore, and delete them again. The replaced database is kept under another name until you remove it.
 Do not use `pg_restore --clean` on the running database: it leaves newer tables behind and the next deployment fails.
 
 Copy backups off the host. A disk failure takes both the database and `deploy/backups/` with it.
@@ -64,8 +65,8 @@ address. Give it a fixed one (an Elastic IP) if links have to survive that.
 ## Mail and contact
 
 "Forgot your password?" appears once `SMTP_URL` and `MAIL_FROM` are set in `deploy/.env`. Any provider with SMTP works,
-for example `SMTP_URL=smtp://user:password@smtp.example.com:587` and `MAIL_FROM=CodeDuel <duel@example.com>`. Write
-special characters in the password URL-encoded, and set up SPF and DKIM for the sender's domain or the mails end up as
+for example `SMTP_URL='smtp://user:password@smtp.example.com:587'` and `MAIL_FROM='CodeDuel <duel@example.com>'`. Keep
+the quotes: `deploy.sh` reads this file as shell. Write special characters in the password URL-encoded, and set up SPF and DKIM for the sender's domain or the mails end up as
 spam. `CONTACT_EMAIL` is shown in the footer and on the page about stored data; without it they point to the project's
 issues on GitHub. Run `docker compose --env-file .env up -d --wait api` in `deploy/` after a change.
 
