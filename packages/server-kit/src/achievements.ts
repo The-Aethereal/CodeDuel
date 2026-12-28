@@ -1,8 +1,6 @@
 import { prisma } from '@codeduel/database';
-import { rooms, type AchievementId } from '@codeduel/shared';
+import { dayNumber, localDate, rooms, streaks, type AchievementId } from '@codeduel/shared';
 import type { Publish } from './publisher';
-
-const dayOf = (d: Date) => Math.floor(d.getTime() / 86_400_000);
 
 async function grant(userId: string, ids: AchievementId[], publish: Publish) {
   for (const id of ids) {
@@ -14,22 +12,9 @@ async function grant(userId: string, ids: AchievementId[], publish: Publish) {
   }
 }
 
-/** Current run of consecutive UTC days with a first solve, ending today or yesterday, and the best ever. */
-export function streaks(dates: Date[], now = new Date()): { current: number; best: number } {
-  const days = [...new Set(dates.map(dayOf))].sort((a, b) => a - b);
-  let best = 0;
-  let run = 0;
-  let prev = NaN;
-  for (const d of days) {
-    run = d === prev + 1 ? run + 1 : 1;
-    best = Math.max(best, run);
-    prev = d;
-  }
-  return { current: dayOf(now) - prev <= 1 ? run : 0, best };
-}
-
 export async function awardForSolve(userId: string, publish: Publish): Promise<void> {
-  const [solved, languages] = await Promise.all([
+  const [me, solved, languages] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { time_zone: true } }),
     prisma.solvedProblem.findMany({ where: { user_id: userId }, select: { solved_at: true } }),
     prisma.submission.findMany({ where: { user_id: userId, status: 'accepted' }, distinct: ['language'], select: { language: true } }),
   ]);
@@ -38,7 +23,9 @@ export async function awardForSolve(userId: string, publish: Publish): Promise<v
   if (solved.length >= 10) earned.push('ten_solved');
   if (solved.length >= 50) earned.push('fifty_solved');
   if (languages.length >= 3) earned.push('polyglot');
-  if (streaks(solved.map((s) => s.solved_at)).best >= 7) earned.push('week_streak');
+  // Seven days in a row means just that: here no missed day is forgiven.
+  const days = solved.map((s) => dayNumber(localDate(s.solved_at, me?.time_zone ?? 'UTC')));
+  if (streaks(days, 0, 0).best >= 7) earned.push('week_streak');
   await grant(userId, earned, publish);
 }
 

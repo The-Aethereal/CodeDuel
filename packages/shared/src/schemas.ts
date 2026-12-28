@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CHECKER_TYPES } from './checkers';
+import { isTimeZone } from './days';
 import { LANGUAGE_IDS } from './languages';
 import { PROVIDERS } from './providers';
 import { SUBMISSION_STATUSES } from './verdicts';
@@ -104,6 +105,9 @@ export const oauthCallbackQuery = z.object({
   code: z.string().max(2000).optional(), state: z.string().max(200).optional(), error: z.string().max(200).optional(),
 });
 export const finishOAuthSchema = z.object({ username: usernameSchema });
+export const timeZoneSchema = z.string().min(1).max(64).refine(isTimeZone, { message: 'Unknown time zone' });
+export const visitSchema = z.object({ time_zone: timeZoneSchema });
+export const gettingStartedSchema = z.object({ dismissed: z.boolean() });
 export const updateMeSchema = z.object({ bio: z.string().trim().max(280).nullable() });
 
 // ── Problems ────────────────────────────────────────────────────────────────────────────────────
@@ -116,6 +120,8 @@ export const problemListQuery = z.object({
   sort: z.enum(['newest', 'title', 'difficulty', 'acceptance']).default('newest'),
   ...pageQuery,
 });
+/** Visitors have no account that knows their day, so the browser says. */
+export const dailyQuery = z.object({ tz: timeZoneSchema.optional() });
 const problemFields = z.object({
   title: z.string().trim().min(2).max(255),
   slug: slugSchema,

@@ -155,6 +155,31 @@ Players can turn off the use of their recordings; racing one's own is always pos
 **Columns, not enum values.** `solo` is a column although `source` would have been the natural place. An older release cannot
 read an enum value it does not know, and rolling back has to work.
 
+## First days
+
+**A day is the player's own.** The browser says which time zone it is in whenever the site is opened, the account keeps it, and
+streaks, the activity chart, the daily problem and the checklist all begin a new day at that local midnight. Without a zone it is UTC, and a
+visitor's browser sends its zone with the question. The arithmetic is in `packages/shared/src/days.ts`, tested across clock
+changes. Seasons still end at one moment for everybody.
+
+**The checklist is worked out, not stored.** `modules/start.ts` asks the tables what the player has done: signed up, solved
+something, finished a duel or a run, had a solution accepted on a later day. It cannot disagree with the facts and is the same
+on every device. Only "put this away" is a column. Finished, it leaves by itself after two days.
+
+**The daily problem depends on the level** a duel would be set at when the day began, and on the date. Two players of one level
+get the same one on the same date, and a win does not exchange it.
+
+**A streak** counts days with an accepted solution and forgives one missed day in a row. The achievement for seven days
+forgives none, because it is there to be earned.
+
+**Visitors cannot run code.** One program costs a small server most of a second of CPU, and a signed-out visitor cannot be told
+from a script without a captcha or a tracker. Bug Sprint is what they can try: it runs in the browser and costs the server
+nothing.
+
+**What the owner sees** in the admin overview is how many new players took each step, came back the next day, and came back in
+their second week. It is counted from the same tables, plus one `visit` row per player and day, kept 400 days. A page that is
+loaded or looked at again is a visit; a tab left open in the background is not. Nothing goes to an outside service.
+
 ## Matchmaking and rating
 
 The queue pairs the longest-waiting player with the closest rating in reach. Reach starts at about 80 points

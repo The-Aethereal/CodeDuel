@@ -47,7 +47,7 @@ async function eraseAccount(tx: Prisma.TransactionClient, id: string): Promise<v
   await tx.user.update({
     where: { id },
     data: {
-      username: DELETED_PREFIX + randomBytes(6).toString('hex'), email: `${id}@deleted.invalid`, password_hash: null, bio: null, avatar_url: null,
+      username: DELETED_PREFIX + randomBytes(6).toString('hex'), email: `${id}@deleted.invalid`, password_hash: null, bio: null, avatar_url: null, time_zone: null, start_dismissed_at: null,
       problems_solved_count: 0, deleted_at: new Date(),
       // Closes every door a suspended account is kept from: sign-in, duels, the queue and the leaderboard.
       is_banned: true,

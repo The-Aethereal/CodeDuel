@@ -94,6 +94,10 @@ model User {
   problems_solved_count Int       @default(0)
   /// Whether other players may race recordings of this one's duels and runs.
   ghosts_allowed        Boolean   @default(true)
+  /// Where the player's day begins, as their browser names it. Null counts as UTC.
+  time_zone             String?   @db.VarChar(64)
+  /// The getting started list was put away.
+  start_dismissed_at    DateTime? @db.Timestamptz
 
   refresh_tokens    RefreshToken[]
   identities        Identity[]

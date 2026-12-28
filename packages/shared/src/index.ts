@@ -1,6 +1,7 @@
 export * from './achievements';
 export * from './api';
 export * from './checkers';
+export * from './days';
 export * from './events';
 export * from './languages';
 export * from './matchmaking';

@@ -55,7 +55,7 @@ window.
 
 For a solo warm-up, open <http://localhost:3000/sprint> or press `G` then `B`. **Bug Sprint** works
 without signing in. Pick the input that breaks each Python function, then read the fix. Try the same
-five rounds as a friend by sharing your results link. The daily set changes at midnight UTC.
+five rounds as a friend by sharing your results link. The daily set changes at your own midnight.
 
 ## Features
 
@@ -87,7 +87,8 @@ five rounds as a friend by sharing your results link. The daily set changes at m
 - Run the samples or your own input, and see a diff when a sample fails
 - Stress testing: give it a generator and a brute force, and it looks for an input that breaks your solution
 - C++, Python, Java, JavaScript, TypeScript, Go and Rust
-- A daily problem, editorials, and a profile that shows how much of each tag you have solved
+- A daily problem at your level, editorials, and a profile that shows how much of each tag you have solved
+- First steps for new players, from an easy problem to racing your own recording the next day
 
 **Looking the way you like**
 - Six themes with their own type, material and motion, from a graphite instrument to a page from a fencing
