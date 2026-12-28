@@ -17,6 +17,7 @@ import { setPreferences, usePreferences } from '@/lib/preferences';
 import { keys, useLogout, useProfile } from '@/lib/queries';
 import { useSession } from '@/lib/use-session';
 import { DeleteAccount } from './delete-account';
+import { MyReports } from '../report/report';
 import { RecordingsSetting } from './recordings';
 import { SignInMethods, useConnectOutcome, useSignInMethods } from './sign-in-methods';
 
@@ -213,6 +214,7 @@ export function Settings() {
           {user && (
             <Section id="data">
               <RecordingsSetting />
+              <MyReports />
               <hr className="settings-rule" />
               <DeleteAccount username={user.username} admin={user.role === 'admin'} />
             </Section>

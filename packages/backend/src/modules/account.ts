@@ -39,6 +39,7 @@ async function eraseAccount(tx: Prisma.TransactionClient, id: string): Promise<v
   await tx.submission.updateMany({ where: mine, data: { source_code: '', judge_output: null } });
   await tx.duelSnapshot.deleteMany({ where: mine });
   await tx.integritySignal.deleteMany({ where: mine });
+  await tx.report.deleteMany({ where: { OR: [{ reporter_id: id }, { about_id: id }] } });
   await tx.solvedProblem.deleteMany({ where: mine });
   await tx.userAchievement.deleteMany({ where: mine });
   await tx.activityLog.deleteMany({ where: mine });

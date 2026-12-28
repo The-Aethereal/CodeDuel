@@ -1,6 +1,6 @@
 'use client';
 
-import { LANGUAGES, type DuelRecap, type DuelRecapPlayer } from '@codeduel/shared';
+import { DELETED_PREFIX, LANGUAGES, type DuelRecap, type DuelRecapPlayer } from '@codeduel/shared';
 import Link from 'next/link';
 import { useMemo, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,6 +13,7 @@ import { ApiError } from '@/lib/api';
 import { formatDate, formatDelta, formatElapsed, formatMb, formatMs, formatRating, youFirst } from '@/lib/format';
 import { fetchDuel, keys, useRecap, useReplay } from '@/lib/queries';
 import { useSession } from '@/lib/use-session';
+import { ReportButton } from '../report/report';
 import { RaceButton, recordedOn } from './race';
 import { recapHeadline } from './recap-text';
 import { Replay } from './replay-player';
@@ -172,6 +173,7 @@ export function RecapView({ code, initial, moment }: { code: string; initial: Du
           <CopyButton text={url} label="Copy the link">
             Copy link
           </CopyButton>
+          {!recap.solo && <ReportButton target={{ duel: recap.code, players: recap.players.filter((p) => p.id !== meId && !p.username.startsWith(DELETED_PREFIX)).map((p) => p.username) }}>Report a player</ReportButton>}
         </div>
       </header>
       <p className="facts recap-facts">

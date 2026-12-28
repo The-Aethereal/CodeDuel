@@ -323,8 +323,17 @@ containers that have exited, and every minute the workers remove those whose own
 ## Integrity signals
 
 During duels the web app reports large pastes, time spent away from the tab and a second tab of the same duel. Each has innocent explanations, and a determined cheater can suppress them all. They feed a
-score that sorts the administrators' review list, next to the replay of the player's editor, and have no other
+score that stands beside the replay in the administrators' list and tells them where to look first, and have no other
 effect. Players are told that this is recorded.
+
+## Reports
+
+Anyone with an account can report a player of a finished duel, or a published problem. A report is one row in `reports`. It
+changes no result and suspends nobody. Administrators see open reports, oldest first, above the signals. Their answer goes
+to the sender, under Settings: a report that vanishes without a word is the complaint heard most about other sites. There
+is one report per sender, duel and player, and sending it again corrects it until it is answered. A problem can be reported
+anew after an answer. The reported player is not told, and an administrator neither sees nor answers a report about
+themselves, because it names its sender. Reports go when either account is deleted.
 
 ## When something fails
 

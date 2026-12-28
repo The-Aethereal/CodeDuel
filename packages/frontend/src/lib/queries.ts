@@ -2,7 +2,7 @@
 
 import type {
   AdminOverview, AdminProblem, AdminTestCase, AdminUser, AuthSession, BulkTestCasesInput, CreateDuelInput, CreateProblemInput,
-  CreateRunInput, CreateSubmissionInput, DailyChallenge, DuelRecap, DuelReplay, DuelView, GettingStarted, GhostOffer, IntegrityReport, Leaderboard, LiveDuel,
+  AdminReport, AdminReports, AnswerReportInput, CreateReportInput, CreateRunInput, CreateSubmissionInput, Report, DailyChallenge, DuelRecap, DuelReplay, DuelView, GettingStarted, GhostOffer, IntegrityReport, Leaderboard, LiveDuel,
   LoginInput, Page, ProblemDetail, ProblemListItem, ProblemListQuery, Profile, QueueCounts, QueueMode, QueueStatus, RunResult,
   Season, SessionUser, SignupInput, StartRunInput, SubmissionDetail, SubmissionListItem, Tag, TestCaseInput, UpdateProblemInput,
 } from '@codeduel/shared';
@@ -259,6 +259,23 @@ export const useAdminUsers = (query: { search?: string; page: number; limit: num
     queryFn: () => api<Page<AdminUser>>('/admin/users', { query }),
     placeholderData: keepPreviousData,
   });
+export function useReports(enabled: boolean) {
+  const s = useSession();
+  return useQuery({ queryKey: ['reports', viewer(s)], queryFn: () => api<Report[]>('/reports'), enabled: enabled && s.status === 'authenticated' });
+}
+export function useSendReport() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (body: CreateReportInput) => api<Report>('/reports', { method: 'POST', body }), onSuccess: () => qc.invalidateQueries({ queryKey: ['reports'] }) });
+}
+export const useAdminReports = (state: 'open' | 'answered', page: number) =>
+  useQuery({ queryKey: [...keys.admin, 'reports', state, page], queryFn: () => api<AdminReports>('/admin/reports', { query: { state, page } }), placeholderData: keepPreviousData });
+export function useAnswerReport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: AnswerReportInput & { id: string }) => api<AdminReport>(`/admin/reports/${id}`, { method: 'PATCH', body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.admin }),
+  });
+}
 export const useIntegrity = (page: number, limit = 50) =>
   useQuery({
     queryKey: [...keys.admin, 'integrity', page, limit],

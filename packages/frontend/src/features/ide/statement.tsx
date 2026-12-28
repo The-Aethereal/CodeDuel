@@ -5,6 +5,7 @@ import type { ProblemDetail } from '@codeduel/shared';
 import { Markdown } from '@/components/markdown';
 import { CopyButton } from '@/components/ui/copy-button';
 import { DifficultyLabel } from '@/components/verdict';
+import { ReportButton } from '@/features/report/report';
 import { formatCount, formatPercent } from '@/lib/format';
 
 const CHECKER_NOTE: Record<ProblemDetail['checker_type'], string> = {
@@ -87,6 +88,7 @@ export function Statement({ problem, showStats = true, headingLevel = 'h1' }: { 
           <p>{problem.tags.map((t) => t.name).join(', ')}</p>
         </details>
       )}
+      {showStats && <ReportButton target={{ problem: problem.slug }}>Report a problem with this statement</ReportButton>}
     </article>
   );
 }

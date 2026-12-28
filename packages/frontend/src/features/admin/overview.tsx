@@ -182,6 +182,7 @@ export function Overview() {
   const day: [string, string][] = [
     [formatCount(data.submissions_24h), `submissions in 24 h, ${formatPercent(data.accepted_24h, data.submissions_24h, 0)} accepted`],
     [formatCount(data.users), 'users'],
+    [formatCount(data.open_reports), data.open_reports === 1 ? 'open report' : 'open reports'],
     [formatCount(data.published_problems), `problems, ${plural(data.problems - data.published_problems, 'draft')}`],
   ];
   return (
