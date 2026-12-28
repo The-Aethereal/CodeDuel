@@ -51,7 +51,12 @@ async function saveSnapshot(ctx: Ctx, userId: string, raw: unknown) {
   if ((await ctx.redis.get(`${key}:last`)) === digest) return;
   const room = await liveDuelFor(userId, code);
   if (!room) return;
-  if ((await prisma.duelSnapshot.count({ where: { room_id: room.id, user_id: userId } })) >= LIMITS.snapshotsPerPlayer) return;
+  if ((await prisma.duelSnapshot.count({ where: { room_id: room.id, user_id: userId } })) >= LIMITS.snapshotsPerPlayer) {
+    // Drop every other frame rather than the rest of the duel: the end is what people want to see.
+    await prisma.$executeRaw`DELETE FROM duel_snapshots WHERE id IN (
+      SELECT id FROM (SELECT id, row_number() OVER (ORDER BY at_ms, id) AS n FROM duel_snapshots
+        WHERE room_id = ${room.id}::uuid AND user_id = ${userId}::uuid) f WHERE n % 2 = 0)`;
+  }
   await prisma.duelSnapshot.create({
     data: { room_id: room.id, user_id: userId, language, source, at_ms: Date.now() - room.started_at!.getTime() },
   });
