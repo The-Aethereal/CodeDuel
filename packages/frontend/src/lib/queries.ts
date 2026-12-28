@@ -146,7 +146,8 @@ export function useRecap(code: string, initialData: DuelRecap | null) {
     queryFn: () => api<DuelRecap>(`/duels/${code}/recap`),
     enabled: s.status !== 'loading',
     placeholderData: initialData ?? undefined,
-    staleTime: Infinity,
+    // Finished duels do not change, but code that was withheld during a duel opens again after it.
+    staleTime: (q) => (q.state.data?.code_locked ? 0 : Infinity),
   });
 }
 export const useReplay = (code: string, enabled: boolean) =>

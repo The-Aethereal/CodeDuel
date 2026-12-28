@@ -25,4 +25,14 @@ export async function runningDuelOf(userId: string) {
   return { ...room, live: room.started_at! <= now, over: room.ends_at! < now };
 }
 
+/**
+ * Whether anything that gives a solution away must stay closed to this player: editorials, and the code
+ * in recaps and replays. During the countdown that is everything, because locking only the right problem
+ * would reveal which one it is.
+ */
+export async function solutionLocked(userId: string | undefined, problemId: string | null): Promise<boolean> {
+  const duel = userId ? await runningDuelOf(userId) : null;
+  return duel !== null && (!duel.live || duel.problem_id === problemId);
+}
+
 export const OPEN_STATUSES = ['WAITING', 'ONGOING'] satisfies DuelStatus[];

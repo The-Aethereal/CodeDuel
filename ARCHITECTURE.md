@@ -95,7 +95,8 @@ the clock. There is no moment at which a job has to run for a duel to begin.
 running duel per player", "two players per room" and "one result per duel" hold under simultaneous requests.
 
 **The problem is secret until the start.** Until then the API's view of the room contains no problem, and all
-editorials are locked for both players. Locking only the right one would give it away.
+editorials, and the code in recaps and replays of older duels, are locked for both players. Locking only the right ones
+would give the problem away. Once the duel is live only its own problem stays locked.
 
 **The first to submit wins, not the first to be judged.** `submitted_at` is taken under the room lock. When an
 accepted solution comes in while the opponent has an earlier submission still being judged, the duel waits for

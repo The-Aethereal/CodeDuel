@@ -11,7 +11,7 @@ import type { Api } from '../http/endpoint';
 import { notFound } from '../http/errors';
 import { leaveQueue } from '../jobs/matchmaker';
 import { syncDuel } from '../realtime/presence';
-import { assertCanView, OPEN_STATUSES } from './duelAccess';
+import { assertCanView, OPEN_STATUSES, solutionLocked } from './duelAccess';
 import { selectFrameIds, type FrameSize } from './replayFrames';
 
 /** Maximum total UTF-8 source bytes fetched for one replay. */
@@ -50,7 +50,7 @@ async function finishedRoom<T extends Prisma.DuelRoomInclude>(code: string, incl
   return { room, startedAt: room.started_at, endedAt: room.ended_at, elapsed_ms };
 }
 
-async function recap(code: string, signedIn: boolean): Promise<DuelRecap> {
+async function recap(code: string, userId: string | undefined): Promise<DuelRecap> {
   const { room, startedAt, endedAt, elapsed_ms } = await finishedRoom(code, {
     problem: { select: { slug: true, title: true, difficulty: true } },
     participants: { orderBy: { seat: 'asc' }, include: { user: { select: { id: true, username: true, rating: true, rating_deviation: true } } } },
@@ -59,6 +59,7 @@ async function recap(code: string, signedIn: boolean): Promise<DuelRecap> {
     events: { orderBy: { at: 'asc' } },
     _count: { select: { snapshots: true } },
   } satisfies Prisma.DuelRoomInclude);
+  const code_locked = await solutionLocked(userId, room.problem_id);
   const at = (d: Date) => Math.max(0, d.getTime() - startedAt.getTime());
 
   const players = room.participants.map(({ user }): DuelRecapPlayer => {
@@ -75,7 +76,7 @@ async function recap(code: string, signedIn: boolean): Promise<DuelRecap> {
       attempts: subs.length, best_passed: best?.passed_tests ?? 0, total_tests: best?.total_tests ?? 0,
       solved_at_ms: solved ? at(solved.submitted_at) : null,
       best: best ? { language: best.language, status: best.status, exec_time_ms: best.exec_time_ms, memory_used_mb: best.memory_used_mb } : null,
-      source_code: signedIn ? (best?.source_code ?? null) : null,
+      source_code: userId && !code_locked ? (best?.source_code ?? null) : null,
     };
   });
 
@@ -94,14 +95,15 @@ async function recap(code: string, signedIn: boolean): Promise<DuelRecap> {
   return {
     code: room.code, problem: room.problem, rated: room.rated, duration_mins: room.duration_mins, elapsed_ms,
     started_at: startedAt.toISOString(), ended_at: endedAt.toISOString(), end_reason: room.end_reason ?? 'TIMEOUT', winner_id: room.winner_id,
-    players, timeline, has_replay: room._count.snapshots > 0,
+    players, timeline, code_locked, has_replay: room._count.snapshots > 0,
   };
 }
 
-async function replay(code: string): Promise<DuelReplay> {
+async function replay(code: string, userId: string): Promise<DuelReplay> {
   const { room, elapsed_ms } = await finishedRoom(code, {
     participants: { orderBy: { seat: 'asc' }, include: { user: { select: { id: true, username: true } } } },
   } satisfies Prisma.DuelRoomInclude);
+  if (await solutionLocked(userId, room.problem_id)) throw new DomainError('LOCKED', 'Replays are locked while your duel is running', 403);
   const sizes = await prisma.$queryRaw<FrameSize[]>`
     SELECT id, user_id, octet_length(source) AS bytes FROM duel_snapshots WHERE room_id = ${room.id}::uuid ORDER BY user_id, at_ms, id`;
   const frames = await prisma.duelSnapshot.findMany({
@@ -194,10 +196,10 @@ export function duelRoutes(api: Api, ctx: Ctx): void {
   });
   api.add({
     method: 'get', path: '/api/duels/:code/recap', auth: 'optional', summary: 'Result and timeline of a finished duel; source code for signed-in callers',
-    returns: 'DuelRecap', params, handler: ({ params: { code }, user }) => recap(code, user !== null),
+    returns: 'DuelRecap', params, handler: ({ params: { code }, user }) => recap(code, user?.id),
   });
   api.add({
     method: 'get', path: '/api/duels/:code/replay', auth, summary: 'Editor contents over time', returns: 'DuelReplay', params,
-    handler: ({ params: { code } }) => replay(code),
+    handler: ({ params: { code }, user }) => replay(code, user.id),
   });
 }

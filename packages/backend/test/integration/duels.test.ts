@@ -183,6 +183,36 @@ describe('rematch', () => {
   });
 });
 
+describe('code of older duels', () => {
+  it('is locked for a player who is duelling on the same problem, and entirely during the countdown', async () => {
+    const [x, y] = [await actor(s), await actor(s)];
+    const old = await liveDuel(s, x, y);
+    await prisma.duelSnapshot.create({ data: { room_id: old.id, user_id: x.user.id, at_ms: 1, language: 'cpp', source: 'the answer' } });
+    await judge(s, await submit(s, x, p.id, old.code), 'accepted');
+    const other = await problem({ difficulty: 'hard' });
+    const elsewhere = await liveDuel(s, x, y, { difficulty: 'hard' });
+    await prisma.duelRoom.update({ where: { id: elsewhere.id }, data: { problem_id: other.id } });
+    await judge(s, await submit(s, x, other.id, elsewhere.code), 'accepted');
+    const read = async (code: string, who: Actor) => {
+      const recap = (await call(s, who, 'get', `/api/duels/${code}/recap`)).body as DuelRecap;
+      const replay = await call(s, who, 'get', `/api/duels/${code}/replay`);
+      return { code: recap.players.map((q) => q.source_code), locked: recap.code_locked, replay: codeOf(replay) ?? replay.status };
+    };
+    const open = { code: ['int main(){}', null], locked: false, replay: 200 };
+    const shut = { code: [null, null], locked: true, replay: 'LOCKED' };
+    expect(await read(old.code, a)).toEqual(open);
+
+    const code = await lobby(s, a, b);
+    await call(s, a, 'post', `/api/duels/${code}/start`);
+    expect([await read(old.code, a), await read(elsewhere.code, a)]).toEqual([shut, shut]);
+    await prisma.duelRoom.update({ where: { code }, data: { started_at: new Date(Date.now() - 1000), problem_id: p.id } });
+    expect([await read(old.code, a), await read(elsewhere.code, a)]).toEqual([shut, open]);
+    expect(await read(old.code, x)).toEqual(open); // nobody else is affected
+    await call(s, a, 'post', `/api/duels/${code}/resign`);
+    expect(await read(old.code, a)).toEqual(open);
+  });
+});
+
 describe('a whole duel over sockets', () => {
   it('runs from lobby to replay', async () => {
     const host = await connect(s, a);

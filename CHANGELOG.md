@@ -7,6 +7,8 @@ Versions follow [Semantic Versioning](https://semver.org).
 - Hundreds of people behind one address, such as a college or a hostel, can sign up, sign in and reload. Limits per
   address now count new accounts, wrong passwords and unknown sessions, not every request. `RATE_LIMIT_SCALE` can be
   set in production
+- During a duel, recaps and replays of older duels no longer show code for the same problem, and none at all during the
+  countdown, as editorials already did
 
 ## 2.1.0 (2026-12-24)
 

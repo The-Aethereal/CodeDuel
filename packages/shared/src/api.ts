@@ -128,6 +128,8 @@ export interface DuelRecap {
   duration_mins: number; elapsed_ms: number; started_at: string; ended_at: string;
   end_reason: DuelEndReason; winner_id: string | null; players: DuelRecapPlayer[]; timeline: DuelTimelineEvent[];
   has_replay: boolean;
+  /** The caller is in a duel that this code could help with, so it is withheld until that is over. */
+  code_locked: boolean;
 }
 export interface DuelReplay {
   duration_ms: number;
