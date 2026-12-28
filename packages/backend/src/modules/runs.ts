@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { prisma } from '@codeduel/database';
 import { DomainError } from '@codeduel/server-kit';
-import { createRunSchema, idParam, redisKeys, RUN_TTL_SECONDS, type RunResult } from '@codeduel/shared';
+import { createRunSchema, idParam, QUEUES, redisKeys, RUN_TTL_SECONDS, type RunResult } from '@codeduel/shared';
 import type { Ctx } from '../context';
 import type { Api } from '../http/endpoint';
 import { FieldError, notFound } from '../http/errors';
-import { enqueueRun } from '../jobs/queues';
+import { enqueueRun, jobsAhead } from '../jobs/queues';
+import { runningDuelOf } from './duelAccess';
 
 /** Kept beside the result rather than in it: the result is what the judge overwrites and clients see. */
 const ownerKey = (id: string) => `${redisKeys.run(id)}:owner`;
@@ -52,7 +53,8 @@ export function runRoutes(api: Api, ctx: Ctx): void {
           .expire(activeKey(user.id), RUN_TTL_SECONDS)
           .exec();
         if (!(await withinShare(ctx, user.id))) throw new DomainError('TOO_MANY_IN_FLIGHT', 'Wait for your earlier runs to finish', 429);
-        await enqueueRun(ctx, { runId: id, userId: user.id, payload: body });
+        const duel = await runningDuelOf(user.id);
+        await enqueueRun(ctx, { runId: id, userId: user.id, payload: body }, duel?.live && !duel.over ? 'duel' : body.mode === 'stress' ? 'stress' : 'practice');
       } catch (err) {
         await ctx.redis.srem(activeKey(user.id), id).catch(() => undefined);
         if (err instanceof DomainError) {
@@ -72,7 +74,8 @@ export function runRoutes(api: Api, ctx: Ctx): void {
     async handler({ user, params }) {
       const [owner, raw] = await ctx.redis.mget(ownerKey(params.id), redisKeys.run(params.id));
       if (owner !== user.id || !raw) throw notFound('Run');
-      return JSON.parse(raw) as RunResult;
+      const run = JSON.parse(raw) as RunResult;
+      return run.status === 'queued' ? { ...run, ahead: await jobsAhead(ctx, QUEUES.runs, params.id) } : run;
     },
   });
 }

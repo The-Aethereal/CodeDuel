@@ -1,14 +1,14 @@
 import { prisma, type Prisma } from '@codeduel/database';
 import { broadcastDuel, DomainError, phaseOf } from '@codeduel/server-kit';
 import {
-  createSubmissionSchema, idParam, IN_FLIGHT_STATUSES, submissionListQuery,
+  createSubmissionSchema, idParam, IN_FLIGHT_STATUSES, QUEUES, submissionListQuery,
   type Page, type SubmissionDetail, type SubmissionListItem, type SubmissionStatus, type TestResult, type Verdict,
 } from '@codeduel/shared';
 import type { z } from 'zod';
 import type { Ctx } from '../context';
 import type { Api } from '../http/endpoint';
 import { notFound } from '../http/errors';
-import { enqueueSubmission, failSubmission } from '../jobs/queues';
+import { enqueueSubmission, failSubmission, jobsAhead } from '../jobs/queues';
 import type { AuthUser } from '../lib/tokens';
 import { runningDuelOf } from './duelAccess';
 
@@ -133,6 +133,7 @@ export function submissionRoutes(api: Api, ctx: Ctx): void {
       );
       return {
         ...toSubmissionItem(s),
+        ahead: s.status === 'queued' ? await jobsAhead(ctx, QUEUES.submissions, s.id) : null,
         user: s.user, source_code: s.source_code, judge_output: s.judge_output, judged_at: s.judged_at?.toISOString() ?? null,
         results: results.map((r): TestResult => {
           const test = data.get(r.test_case.id);

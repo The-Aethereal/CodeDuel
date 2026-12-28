@@ -5,7 +5,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { EmptyState, InlineError } from '@/components/ui/states';
 import { VerdictLabel } from '@/components/verdict';
-import { formatMs, isTruncated, verdictTone } from '@/lib/format';
+import { formatMs, isTruncated, verdictTone, placeInQueue } from '@/lib/format';
 import type { SubmissionProgress } from '@/lib/use-judge';
 import { CaseStrip, CaseView, TextBlock, type CaseCell } from './case-result';
 
@@ -57,7 +57,7 @@ export function RunPanel({ result, isActive, isUsed, error, checker, limits, exp
           : `Finished in ${formatMs(Math.max(0, ...cases.map((x) => x.exec_time_ms)))}`
         : result?.status === 'running'
           ? 'Running'
-          : 'Waiting for a judge';
+          : ['Waiting for a judge', placeInQueue(result?.ahead)].filter(Boolean).join(', ');
   const tone = !done || !judged ? (result?.compile_error || result?.error ? 'fail' : undefined) : passed === cases.length ? 'pass' : verdictTone(cases[failing]?.verdict ?? 'wrong_answer');
   return (
     <div className="results">
@@ -150,6 +150,7 @@ export function SubmissionPanel({ progress, isActive, isUsed, error, checker, li
         <p className="result-title">
           <VerdictLabel status={progress.status} />
         </p>
+        {progress.ahead ? <p className="muted">{placeInQueue(progress.ahead)}</p> : null}
         {total > 0 && progress.status !== 'compile_error' && (
           <p className="num muted">
             {progress.passed} of {total} tests

@@ -180,6 +180,27 @@ describe('authoring', () => {
 });
 
 describe('runs', () => {
+  it('put someone in a duel first, and tell the others their place', async () => {
+    const queue = s.ctx.queues['run-queue'];
+    await queue.drain();
+    const [a, b, x, y] = [await actor(s), await actor(s), await actor(s), await actor(s)];
+    const code = { language: 'python', source: 'x' };
+    const run = async (who: Actor, body: object) => ((await call(s, who, 'post', '/api/runs', { ...code, ...body })).body as { run_id: string }).run_id;
+    const ahead = async (who: Actor, id: string) => ((await call(s, who, 'get', `/api/runs/${id}`)).body as RunResult).ahead;
+    const stress = await run(x, { mode: 'stress', brute: code, generator: code });
+    const custom = await run(y, { mode: 'custom', inputs: ['1'] });
+    expect([await ahead(x, stress), await ahead(y, custom)]).toEqual([1, 0]);
+    await liveDuel(s, a, b);
+    const [first, second] = [await run(a, { mode: 'custom', inputs: ['1'] }), await run(b, { mode: 'custom', inputs: ['1'] })];
+    expect([await ahead(a, first), await ahead(b, second), await ahead(y, custom), await ahead(x, stress)]).toEqual([0, 1, 2, 3]);
+
+    const p = await problem();
+    const [one, two] = [await submit(s, x, p.id), await submit(s, y, p.id)];
+    const place = async (who: Actor, id: string) => ((await call(s, who, 'get', `/api/submissions/${id}`)).body as SubmissionDetail).ahead;
+    expect((await place(y, two))! - (await place(x, one))!).toBe(1);
+    await judge(s, one, 'accepted');
+    expect(await place(x, one)).toBeNull();
+  });
   it('leave room for everyone else', async () => {
     const [u, other] = [await actor(s), await actor(s)];
     const code = { language: 'python', source: 'x' };

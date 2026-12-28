@@ -64,7 +64,8 @@ function SubmissionDialog({ id, problem, onClose, onRestore }: { id: string | nu
               emptyText=""
               progress={{
                 id: data.id,
-                status: data.status,
+                ahead: null,
+              status: data.status,
                 passed: data.passed_tests,
                 total: data.total_tests,
                 tests: Object.fromEntries(data.results.map((r) => [r.index, { verdict: r.status, exec_time_ms: r.exec_time_ms ?? 0 }])),
