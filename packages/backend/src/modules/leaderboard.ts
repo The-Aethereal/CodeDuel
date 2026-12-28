@@ -45,7 +45,26 @@ export async function rankOf(userId: string): Promise<number | null> {
   return row?.rank ?? null;
 }
 
-export function leaderboardRoutes(api: Api, _ctx: Ctx): void {
+/** One player's own line. Counting who is ahead reads an index, ranking everybody would not. */
+async function ownEntry(userId: string, seasonId: string | null): Promise<LeaderboardEntry | null> {
+  const [row] = seasonId
+    ? await prisma.$queryRaw<Row[]>`
+      SELECT s.user_id, u.username, s.rating, u.rating_deviation, u.last_rated_at, s.wins, s.losses, s.draws,
+        1 + (SELECT count(*)::int FROM season_standings o JOIN "User" v ON v.id = o.user_id
+          WHERE o.season_id = s.season_id AND NOT v.is_banned AND (o.rating > s.rating OR (o.rating = s.rating AND o.user_id < s.user_id))) AS rank
+      FROM season_standings s JOIN "User" u ON u.id = s.user_id WHERE s.season_id = ${seasonId}::uuid AND s.user_id = ${userId}::uuid AND NOT u.is_banned`
+    : await prisma.$queryRaw<Row[]>`
+      SELECT u.id AS user_id, u.username, u.rating, u.rating_deviation, u.last_rated_at, m.wins, m.losses, m.draws,
+        1 + (SELECT count(*)::int FROM "User" o WHERE o.last_rated_at IS NOT NULL AND NOT o.is_banned
+          AND (o.rating > u.rating OR (o.rating = u.rating AND o.id < u.id))) AS rank
+      FROM "User" u CROSS JOIN LATERAL (
+        SELECT count(*) FILTER (WHERE result = 'win')::int AS wins, count(*) FILTER (WHERE result = 'loss')::int AS losses, count(*) FILTER (WHERE result = 'tie')::int AS draws
+        FROM match_histories WHERE rated AND user_id = u.id) m
+      WHERE u.id = ${userId}::uuid AND u.last_rated_at IS NOT NULL AND NOT u.is_banned`;
+  return row ? toEntry(row) : null;
+}
+
+export function leaderboardRoutes(api: Api, ctx: Ctx): void {
   api.add({
     method: 'get', path: '/api/leaderboard', auth: 'optional', summary: 'Season standings or the all-time ladder', returns: 'Leaderboard', query: leaderboardQuery,
     async handler({ query, user }): Promise<Leaderboard> {
@@ -56,20 +75,22 @@ export function leaderboardRoutes(api: Api, _ctx: Ctx): void {
         season = await prisma.season.findUnique({ where: { number: query.season } });
         if (!season) throw notFound('Season');
       }
-      const ranking = season ? seasonRanking(season.id) : allTimeRanking;
       const from = (page - 1) * limit;
-      const [rows, total] = await Promise.all([
-        prisma.$queryRaw<Row[]>`WITH ranked AS (${ranking}) SELECT * FROM ranked
-          WHERE (rank > ${from} AND rank <= ${from + limit}) OR user_id = ${user?.id ?? null}::uuid ORDER BY rank`,
-        season
-          ? prisma.seasonStanding.count({ where: { season_id: season.id, user: { is_banned: false } } })
-          : prisma.user.count({ where: { last_rated_at: { not: null }, is_banned: false } }),
+      // The page is the same for everyone and comes from memory. `me` depends on who asks and never does.
+      const [shared, me] = await Promise.all([
+        ctx.cache.get(`board:${season?.id ?? 'all'}:${page}:${limit}`, 5_000, async () => {
+          const [rows, total] = await Promise.all([
+            prisma.$queryRaw<Row[]>`WITH ranked AS (${season ? seasonRanking(season.id) : allTimeRanking}) SELECT * FROM ranked
+              WHERE rank > ${from} AND rank <= ${from + limit} ORDER BY rank`,
+            season
+              ? prisma.seasonStanding.count({ where: { season_id: season.id, user: { is_banned: false } } })
+              : prisma.user.count({ where: { last_rated_at: { not: null }, is_banned: false } }),
+          ]);
+          return { items: rows.map(toEntry), total };
+        }),
+        user ? ownEntry(user.id, season?.id ?? null) : null,
       ]);
-      const me = rows.find((r) => r.user_id === user?.id);
-      return {
-        season: season && toSeason(season), me: me ? toEntry(me) : null,
-        items: rows.filter((r) => r.rank > from && r.rank <= from + limit).map(toEntry), total, page, limit,
-      };
+      return { season: season && toSeason(season), me, ...shared, page, limit };
     },
   });
   api.add({

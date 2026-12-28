@@ -24,6 +24,8 @@ export interface Endpoint<A extends AuthLevel, B extends Schema, Q extends Schem
   query?: Q;
   params?: P;
   maxBody?: string;
+  /** Prefixes of cached public reads that are out of date once this has run. */
+  drops?: string[];
   handler: (call: { user: UserFor<A>; body: Out<B>; query: Out<Q>; params: Out<P>; req: Request; res: Response }) => unknown;
 }
 
@@ -59,6 +61,7 @@ export class Api {
       const result = await e.handler({
         user: user as UserFor<A>, body: body as Out<B>, query: query as Out<Q>, params: params as Out<P>, req, res,
       });
+      if (e.drops) this.ctx.cache.drop(...e.drops);
       if (res.headersSent) return; // the handler answered with a redirect
       if (result === undefined) res.status(204).end();
       else res.status(e.status ?? 200).json(result);

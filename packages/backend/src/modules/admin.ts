@@ -104,6 +104,7 @@ export function adminRoutes(api: Api, ctx: Ctx): void {
       if (target.deleted_at) throw new DomainError('CONFLICT', 'The owner has deleted this account', 409);
       const row = await prisma.user.update({ where: { id }, data: body, include: userInclude });
       ctx.log.info({ admin: user.id, target: id, change: body }, 'user updated by admin');
+      ctx.cache.drop('profile:', 'board:');
       if (body.is_banned !== undefined) await setBanFlag(ctx, id, body.is_banned);
       if (body.is_banned) {
         await revokeSessions(id);

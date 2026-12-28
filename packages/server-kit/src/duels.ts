@@ -10,6 +10,7 @@ import { duelsFinished } from './metrics';
 import { getPresence, getRematchOffers, getSpectators, offerRematch } from './presence';
 import type { Publish } from './publisher';
 import { ensureSeason, holdSeason } from './seasons';
+import { announceStale, staleAfterDuel } from './stale';
 
 type Tx = Prisma.TransactionClient;
 /** Holds `rematch_code` while the rematch is being created; never shown to clients. */
@@ -20,6 +21,8 @@ export interface DuelDeps {
   publish: Publish;
   /** Schedules the "problem revealed" and "time is up" callbacks. Only the API needs this. */
   scheduleClock?: (room: { id: string; started_at: Date; ends_at: Date }) => Promise<void>;
+  /** Drops these cached reads in this process at once. The others hear of it through Redis. */
+  onStale?: (prefixes: string[]) => void;
   /** Runs after a duel is over and committed (achievements). */
   onFinished?: (roomId: string) => Promise<void>;
 }
@@ -373,6 +376,9 @@ export async function settleDuel(roomId: string, deps: DuelDeps): Promise<'finis
 
 async function afterFinish(roomId: string, deps: DuelDeps) {
   const view = await broadcastDuel({ id: roomId }, deps);
+  const stale = staleAfterDuel(view.players.map((p) => p.username));
+  deps.onStale?.(stale);
+  announceStale(deps.redis, stale);
   duelsFinished.inc({ reason: view.end_reason ?? 'unknown' });
   await deps.onFinished?.(roomId);
 }

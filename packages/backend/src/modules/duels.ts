@@ -157,7 +157,8 @@ export function duelRoutes(api: Api, ctx: Ctx): void {
     },
   });
   api.add({
-    method: 'get', path: '/api/duels/live', auth: 'public', summary: 'Running duels open to spectators', returns: 'LiveDuel[]', handler: () => liveDuels(ctx),
+    method: 'get', path: '/api/duels/live', auth: 'public', summary: 'Running duels open to spectators', returns: 'LiveDuel[]',
+    handler: () => ctx.cache.get('live', 2_000, () => liveDuels(ctx)),
   });
   api.add({
     method: 'get', path: '/api/duels/:code', auth: 'optional', summary: 'State of a duel you may watch', returns, params,

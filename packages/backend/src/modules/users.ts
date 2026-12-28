@@ -82,9 +82,18 @@ async function profile(username: string): Promise<Profile> {
   };
 }
 
-export function userRoutes(api: Api, _ctx: Ctx): void {
+/** Dropped with the player's key when something about them changes. */
+export const profileKey = (username: string) => `profile:${username.toLowerCase()}`;
+const PROFILE_TTL_MS = 5_000;
+
+export function userRoutes(api: Api, ctx: Ctx): void {
   api.add({
-    method: 'get', path: '/api/users/:username', auth: 'public', summary: 'Public profile', returns: 'Profile', params: usernameParam,
-    handler: ({ params }) => profile(params.username),
+    method: 'get', path: '/api/users/:username', auth: 'optional', summary: 'Public profile', returns: 'Profile', params: usernameParam,
+    handler({ params: { username }, user }) {
+      const key = profileKey(username);
+      // The same answer for everyone. But someone who has just finished a duel looks at their own page to see it there.
+      if (user?.username.toLowerCase() === username.toLowerCase()) ctx.cache.drop(key);
+      return ctx.cache.get(key, PROFILE_TTL_MS, () => profile(username));
+    },
   });
 }

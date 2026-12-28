@@ -31,6 +31,8 @@ Versions follow [Semantic Versioning](https://semver.org).
 - `deploy.sh` remembers the ports it was first given instead of moving the site to 80 and 443 on the next run
 - Running your code in a duel goes before practice, and stress tests come last. While you wait for the judge you see how
   many programs are before yours
+- Profiles, the leaderboard, problems and live duels are answered from memory for a few seconds. Your own profile and the
+  leaderboard after a duel are always up to date
 
 ## 2.1.0 (2026-12-24)
 

@@ -49,6 +49,15 @@ it('delivers user events on whichever replica holds the socket', async () => {
   expect(await got).toEqual({ id: 'first_blood' });
 });
 
+it('refreshes the leaderboard on every replica when a duel ends on one of them', async () => {
+  const [a, b] = [await actor(s), await actor(s)];
+  const names = async () => ((await call(s2, null, 'get', '/api/leaderboard?season=all')).body as { items: { username: string }[] }).items.map((x) => x.username);
+  expect(await names()).not.toContain(a.user.username);
+  const room = await liveDuel(s, a, b, { rated: true });
+  await call(s, b, 'post', `/api/duels/${room.code}/resign`);
+  await until(async () => (await names()).includes(a.user.username), 2_000); // far less than the five seconds it is kept
+});
+
 it('tracks presence across tabs and replicas', async () => {
   const [a, b] = [await actor(s), await actor(s)];
   const room = await liveDuel(s, a, b);

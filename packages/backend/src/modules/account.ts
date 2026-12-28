@@ -130,6 +130,7 @@ export function accountRoutes(api: Api, ctx: Ctx): void {
       await leaveQueue(ctx, user.id);
       await leaveLobbies(user.id, ctx.duel);
       await prisma.$transaction((tx) => eraseAccount(tx, user.id), { timeout: 30_000 });
+      ctx.cache.drop('profile:', 'board:', 'live'); // the name also stands on opponents' pages
       await setBanFlag(ctx, user.id, true); // access tokens that are still valid
       ctx.io.in(rooms.user(user.id)).disconnectSockets(true);
       forgetRefreshCookie(ctx, res);

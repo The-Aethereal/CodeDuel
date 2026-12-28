@@ -9,5 +9,6 @@ export * from './publisher';
 export * from './redis';
 export * from './seasons';
 export * from './shutdown';
+export * from './stale';
 export * from './submissions';
 export * from './trace';

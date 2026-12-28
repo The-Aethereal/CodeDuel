@@ -77,8 +77,8 @@ export function inOrder<T extends { id: string }>(ids: string[], rows: T[]): T[]
   return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
-async function daily(userId: string | undefined): Promise<DailyChallenge> {
-  const date = new Date().toISOString().slice(0, 10);
+/** What everyone sees of today's problem. */
+async function dailyFor(date: string) {
   const since = new Date(date);
   // Ranking by a hash of date and id keeps the pick stable when other problems come and go, unlike an
   // index into a list. Problems added today wait their turn for the same reason; if there are only such
@@ -87,26 +87,40 @@ async function daily(userId: string | undefined): Promise<DailyChallenge> {
     SELECT id FROM "Problem" WHERE is_published
     ORDER BY (created_at < ${since}) DESC, CASE WHEN created_at < ${since} THEN md5(${date} || id::text) END, created_at, id LIMIT 1`;
   if (!pick) throw notFound('Daily problem');
-  const [problem, solvers, states] = await Promise.all([
+  const [problem, solvers] = await Promise.all([
     prisma.problem.findUniqueOrThrow({ where: { id: pick.id }, select: problemSummary }),
     prisma.submission.groupBy({ by: ['user_id'], where: { problem_id: pick.id, status: 'accepted', submitted_at: { gte: since } } }),
-    userId ? solveStates(userId, [pick.id]) : null,
   ]);
-  const status = states ? (states.get(pick.id) ?? 'unsolved') : undefined;
-  return { date, problem: toListItem(problem, status), solved_today: solvers.length, solved_by_me: status === 'solved' };
+  return { date, problem: toListItem(problem), solved_today: solvers.length };
 }
 
-export function problemRoutes(api: Api, _ctx: Ctx): void {
+const withStatus = (item: ProblemListItem, states: Map<string, SolveState> | null): ProblemListItem =>
+  states ? { ...item, user_status: states.get(item.id) ?? 'unsolved' } : item;
+
+const TTL_MS = 10_000;
+/** Everything cached about problems starts with this; editing any of them drops it all. */
+export const PROBLEM_KEYS = 'problems:';
+
+export function problemRoutes(api: Api, ctx: Ctx): void {
+  async function daily(userId: string | undefined): Promise<DailyChallenge> {
+    const date = new Date().toISOString().slice(0, 10);
+    const today = await ctx.cache.get(`${PROBLEM_KEYS}daily:${date}`, TTL_MS, () => dailyFor(date));
+    const problem = withStatus(today.problem, userId ? await solveStates(userId, [today.problem.id]) : null);
+    return { ...today, problem, solved_by_me: problem.user_status === 'solved' };
+  }
+
   api.add({
     method: 'get', path: '/api/problems', auth: 'optional', summary: 'Published problems', returns: 'Page<ProblemListItem>', query: problemListQuery,
     async handler({ query, user }): Promise<Page<ProblemListItem>> {
-      const { ids, total } = await searchProblems(query, user?.id, false);
-      const [rows, states] = await Promise.all([
-        prisma.problem.findMany({ where: { id: { in: ids } }, select: problemSummary }),
-        user ? solveStates(user.id, ids) : null,
-      ]);
-      const items = inOrder(ids, rows).map((p) => toListItem(p, states ? (states.get(p.id) ?? 'unsolved') : undefined));
-      return { items, total, page: query.page, limit: query.limit };
+      const load = async () => {
+        const { ids, total } = await searchProblems(query, user?.id, false);
+        const rows = await prisma.problem.findMany({ where: { id: { in: ids } }, select: problemSummary });
+        return { items: inOrder(ids, rows).map((p) => toListItem(p)), total };
+      };
+      // A filter by status depends on who asks, and a search text rarely comes twice.
+      const { items, total } = query.status || query.search ? await load() : await ctx.cache.get(`${PROBLEM_KEYS}list:${JSON.stringify(query)}`, TTL_MS, load);
+      const states = user ? await solveStates(user.id, items.map((p) => p.id)) : null;
+      return { items: items.map((p) => withStatus(p, states)), total, page: query.page, limit: query.limit };
     },
   });
 
@@ -118,14 +132,14 @@ export function problemRoutes(api: Api, _ctx: Ctx): void {
   api.add({
     method: 'get', path: '/api/problems/:slug', auth: 'optional', summary: 'One problem with its samples', returns: 'ProblemDetail', params: slugParam,
     async handler({ params, user }): Promise<ProblemDetail> {
-      const p = await prisma.problem.findUnique({
+      const p = await ctx.cache.get(`${PROBLEM_KEYS}one:${params.slug}`, TTL_MS, () => prisma.problem.findUnique({
         where: { slug: params.slug },
         select: {
           ...problemSummary, is_published: true, description: true, input_format: true, output_format: true, constraints: true,
           time_limit_ms: true, memory_limit_mb: true, checker_type: true, editorial: true,
           test_cases: { where: { is_sample: true }, orderBy: [{ order_index: 'asc' }, { id: 'asc' }] },
         },
-      });
+      }));
       if (!p || !(p.is_published || user?.role === 'admin')) throw notFound('Problem');
       const status = user ? ((await solveStates(user.id, [p.id])).get(p.id) ?? 'unsolved') : undefined;
       return {
@@ -152,10 +166,10 @@ export function problemRoutes(api: Api, _ctx: Ctx): void {
 
   api.add({
     method: 'get', path: '/api/tags', auth: 'public', summary: 'All tags', returns: 'Tag[]',
-    handler: (): Promise<Tag[]> => prisma.tag.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }),
+    handler: () => ctx.cache.get(`${PROBLEM_KEYS}tags`, 60_000, (): Promise<Tag[]> => prisma.tag.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } })),
   });
   api.add({
-    method: 'post', path: '/api/tags', auth: 'admin', summary: 'Create a tag', returns: 'Tag', status: 201, body: createTagSchema,
+    method: 'post', path: '/api/tags', auth: 'admin', summary: 'Create a tag', returns: 'Tag', status: 201, body: createTagSchema, drops: [PROBLEM_KEYS],
     async handler({ body }): Promise<Tag> {
       if (await prisma.tag.findUnique({ where: { name: body.name } })) throw new FieldError('name', 'That tag already exists', 'CONFLICT', 409);
       return prisma.tag.create({ data: { name: body.name }, select: { id: true, name: true } });

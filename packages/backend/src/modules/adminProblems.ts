@@ -9,7 +9,7 @@ import type { Ctx } from '../context';
 import type { Api } from '../http/endpoint';
 import { FieldError, notFound } from '../http/errors';
 import { enqueueSubmission } from '../jobs/queues';
-import { inOrder, problemSummary, searchProblems, toListItem } from './problems';
+import { inOrder, problemSummary, searchProblems, toListItem, PROBLEM_KEYS } from './problems';
 
 type Tx = Prisma.TransactionClient;
 
@@ -99,6 +99,7 @@ async function resetForRejudge(problemId: string): Promise<string[]> {
 export function adminProblemRoutes(api: Api, ctx: Ctx): void {
   const base = '/api/admin/problems';
   const auth = 'admin' as const;
+  const drops = [PROBLEM_KEYS];
 
   api.add({
     method: 'get', path: base, auth, summary: 'All problems, drafts included', returns: 'Page<AdminProblem>', query: problemListQuery,
@@ -109,7 +110,7 @@ export function adminProblemRoutes(api: Api, ctx: Ctx): void {
     },
   });
   api.add({
-    method: 'post', path: base, auth, summary: 'Create a problem', returns: 'AdminProblem', status: 201, body: createProblemSchema,
+    method: 'post', path: base, auth, drops, summary: 'Create a problem', returns: 'AdminProblem', status: 201, body: createProblemSchema,
     async handler({ body: { tag_ids, ...data }, user }) {
       assertConsistent(
         {
@@ -135,7 +136,7 @@ export function adminProblemRoutes(api: Api, ctx: Ctx): void {
     },
   });
   api.add({
-    method: 'patch', path: `${base}/:id`, auth, summary: 'Edit a problem', returns: 'AdminProblem', params: idParam, body: updateProblemSchema,
+    method: 'patch', path: `${base}/:id`, auth, drops, summary: 'Edit a problem', returns: 'AdminProblem', params: idParam, body: updateProblemSchema,
     async handler({ params, body: { tag_ids, ...data } }) {
       return prisma.$transaction(async (tx) => {
         const old = await lockProblem(tx, params.id);
@@ -148,7 +149,7 @@ export function adminProblemRoutes(api: Api, ctx: Ctx): void {
     },
   });
   api.add({
-    method: 'delete', path: `${base}/:id`, auth, summary: 'Delete a problem with its tests and submissions', params: idParam,
+    method: 'delete', path: `${base}/:id`, auth, drops, summary: 'Delete a problem with its tests and submissions', params: idParam,
     async handler({ params }) {
       await prisma.$transaction(async (tx) => {
         const p = await lockProblem(tx, params.id);
@@ -159,7 +160,7 @@ export function adminProblemRoutes(api: Api, ctx: Ctx): void {
     },
   });
   api.add({
-    method: 'post', path: `${base}/:id/rejudge`, auth, summary: 'Judge all practice submissions again', returns: '{ requeued: number }', status: 202,
+    method: 'post', path: `${base}/:id/rejudge`, auth, drops, summary: 'Judge all practice submissions again', returns: '{ requeued: number }', status: 202,
     params: idParam,
     async handler({ params }) {
       const ids = await resetForRejudge(params.id);
@@ -193,7 +194,7 @@ export function adminProblemRoutes(api: Api, ctx: Ctx): void {
     });
   };
   api.add({
-    method: 'post', path: `${base}/:id/testcases`, auth, summary: 'Add a test case', returns: 'AdminTestCase', status: 201,
+    method: 'post', path: `${base}/:id/testcases`, auth, drops, summary: 'Add a test case', returns: 'AdminTestCase', status: 201,
     params: idParam, body: createTestCaseSchema, maxBody: '16mb',
     handler: ({ params, body }) =>
       prisma.$transaction(async (tx) => {
@@ -202,7 +203,7 @@ export function adminProblemRoutes(api: Api, ctx: Ctx): void {
       }),
   });
   api.add({
-    method: 'post', path: `${base}/:id/testcases/bulk`, auth, summary: 'Append many test cases, or replace all of them',
+    method: 'post', path: `${base}/:id/testcases/bulk`, auth, drops, summary: 'Append many test cases, or replace all of them',
     returns: '{ created: number, total: number }', status: 201, params: idParam, body: bulkTestCasesSchema, maxBody: '64mb',
     handler: ({ params, body }) =>
       prisma.$transaction(
@@ -216,7 +217,7 @@ export function adminProblemRoutes(api: Api, ctx: Ctx): void {
       ),
   });
   api.add({
-    method: 'post', path: `${base}/:id/testcases/reorder`, auth, summary: 'Set the judging order; lists every test case id',
+    method: 'post', path: `${base}/:id/testcases/reorder`, auth, drops, summary: 'Set the judging order; lists every test case id',
     params: idParam, body: reorderSchema,
     async handler({ params, body }) {
       await prisma.$transaction(async (tx) => {
@@ -231,13 +232,13 @@ export function adminProblemRoutes(api: Api, ctx: Ctx): void {
     },
   });
   api.add({
-    method: 'patch', path: '/api/admin/testcases/:id', auth, summary: 'Edit a test case', returns: 'AdminTestCase',
+    method: 'patch', path: '/api/admin/testcases/:id', auth, drops, summary: 'Edit a test case', returns: 'AdminTestCase',
     params: idParam, body: updateTestCaseSchema, maxBody: '16mb',
     handler: ({ params, body }): Promise<AdminTestCase> =>
       prisma.testCase.update({ where: { id: params.id }, data: body, select: testCaseSelect }),
   });
   api.add({
-    method: 'delete', path: '/api/admin/testcases/:id', auth, summary: 'Delete a test case', params: idParam,
+    method: 'delete', path: '/api/admin/testcases/:id', auth, drops, summary: 'Delete a test case', params: idParam,
     async handler({ params }) {
       const row = await prisma.testCase.findUnique({ where: { id: params.id }, select: { problem_id: true } });
       if (!row) throw notFound('Test case');
