@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- Hundreds of people behind one address, such as a college or a hostel, can sign up, sign in and reload. Limits per
+  address now count new accounts, wrong passwords and unknown sessions, not every request. `RATE_LIMIT_SCALE` can be
+  set in production
+
 ## 2.1.0 (2026-12-24)
 
 A new interface for the whole site, in six themes.

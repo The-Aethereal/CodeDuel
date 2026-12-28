@@ -34,6 +34,13 @@ export async function consume(redis: Redis, key: string, limit: number, windowMs
   return { ok: used <= limit, remaining: Math.max(0, limit - used), resetSeconds: Math.max(1, Math.ceil(ttl / 1000)) };
 }
 
+const GIVE_BACK = `
+if tonumber(redis.call('GET', KEYS[1]) or '0') > 0 then return redis.call('DECR', KEYS[1]) end
+return 0`;
+
+/** Undoes one `consume`. Does nothing once the window has passed, so no counter without a TTL can appear. */
+export const giveBack = (redis: Redis, key: string) => redis.eval(GIVE_BACK, 1, `rl:${key}`);
+
 export function timeout<T>(promise: Promise<T>, ms: number, what: string): Promise<T> {
   let timer: NodeJS.Timeout;
   return Promise.race([

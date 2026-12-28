@@ -208,8 +208,12 @@ containers that have exited, and every minute the workers remove those whose own
   period keeps two tabs that wake up together from triggering this.
 - **Bans** take effect at once: sessions are revoked, sockets closed, and a flag in Redis covers access tokens
   that are still valid. The admin role is checked against the database on every use.
-- **Rate limits** count per user, or per address when signed out, in Redis. If Redis is down they let requests
-  through: an outage should not lock everyone out.
+- **Rate limits** live in Redis and count against the narrowest identity there is: the user, the session on a refresh,
+  the account and address on a wrong password. A campus shares a few addresses between hundreds of people, so per address
+  we count only what an attacker needs many of (new accounts, wrong passwords, unknown sessions) and what costs CPU, with
+  a high ceiling on everything else. A hit is taken first and given back when the outcome does not count, so parallel
+  requests cannot slip past. Locking an account after failures from anywhere was turned down: it would let anyone lock
+  anyone out. If Redis is down requests pass: an outage should not lock everyone out.
 - **The duel's code** is checked on joining: private duels admit only their players.
 
 ## Integrity signals

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Ctx } from '../context';
 import type { AuthUser } from '../lib/tokens';
 import { resolveUser, type AuthLevel } from './auth';
-import { clientIp, DEFAULT_LIMIT, enforce, type RateLimit } from './rateLimit';
+import { clientIp, DEFAULT_LIMIT, enforce, GUEST_LIMIT, type RateLimit } from './rateLimit';
 
 type Schema = z.ZodType | undefined;
 type Out<S extends Schema> = S extends z.ZodType ? z.output<S> : undefined;
@@ -45,7 +45,7 @@ export class Api {
       res.locals.route = e.path;
       const user = await resolveUser(this.ctx, req, e.auth);
       const who = user?.id ?? clientIp(req);
-      await enforce(this.ctx, res, DEFAULT_LIMIT, who);
+      await enforce(this.ctx, res, user ? DEFAULT_LIMIT : GUEST_LIMIT, who);
       if (e.limit) await enforce(this.ctx, res, e.limit, who);
       // Validated before the body is read, and the body only after auth, so strangers cannot make
       // the server buffer megabytes.

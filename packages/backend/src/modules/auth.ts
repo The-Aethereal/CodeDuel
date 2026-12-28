@@ -11,7 +11,7 @@ import type { Ctx } from '../context';
 import { assertTrustedOrigin } from '../http/auth';
 import type { Api } from '../http/endpoint';
 import { FieldError } from '../http/errors';
-import { clientIp, enforce } from '../http/rateLimit';
+import { clientIp, enforce, type RateLimit } from '../http/rateLimit';
 import { ACCESS_TTL_SECONDS, hashToken, newOpaqueToken, signToken } from '../lib/tokens';
 
 const BCRYPT_COST = 11;
@@ -19,6 +19,24 @@ const REFRESH_COOKIE = 'cd_refresh';
 const REFRESH_TTL_MS = 30 * 86_400_000;
 /** Two tabs waking up together both present the same token; within this window that is not theft. */
 const REUSE_GRACE_MS = 10_000;
+
+/**
+ * Limits for people without a session. Hundreds of students can share one address, so per address we
+ * count what an attacker needs many of (new accounts, wrong passwords, unknown tokens) and what costs
+ * us CPU (hashing), and leave plenty of room for everybody else. See ARCHITECTURE.md, "Sessions and access".
+ */
+const LIMIT = {
+  accountsPerHour: { name: 'signup', limit: 500, windowSeconds: 3_600 },
+  accountsPerDay: { name: 'signup-day', limit: 1_500, windowSeconds: 86_400 },
+  signupAttempts: { name: 'signup-attempts', limit: 1_500, windowSeconds: 3_600 },
+  loginAttempts: { name: 'login-attempts', limit: 600, windowSeconds: 300 },
+  /** Wrong passwords for one account from one address. */
+  wrongPassword: { name: 'login', limit: 10, windowSeconds: 300 },
+  /** Wrong passwords from one address, whatever the account: stops one password being tried on many. */
+  wrongPasswords: { name: 'login-ip', limit: 200, windowSeconds: 900 },
+  refresh: { name: 'refresh', limit: 60, windowSeconds: 60 },
+  unknownToken: { name: 'refresh-unknown', limit: 300, windowSeconds: 60 },
+} satisfies Record<string, RateLimit>;
 
 /** Compared against when the account does not exist, so response time does not reveal which ones do. */
 const dummyHash = bcrypt.hash(newOpaqueToken(), BCRYPT_COST);
@@ -58,12 +76,10 @@ type Rotation = { ok: true; token: string; user: User } | { ok: false; reason: '
  * otherwise a revocation could miss a successor that a parallel rotation is just inserting. Outcomes
  * are returned rather than thrown, because throwing would roll the revocation back.
  */
-async function rotate(token: string, req: Request): Promise<Rotation> {
+async function rotate(token: string, familyId: string, req: Request): Promise<Rotation> {
   const token_hash = hashToken(token);
   return prisma.$transaction(async (tx) => {
-    const found = await tx.refreshToken.findUnique({ where: { token_hash }, select: { family_id: true } });
-    if (!found) return { ok: false, reason: 'invalid' };
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${found.family_id}, 0))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${familyId}, 0))`;
     const row = await tx.refreshToken.findUnique({ where: { token_hash }, include: { user: true } });
     if (!row || row.revoked || row.expires_at < new Date()) return { ok: false, reason: 'invalid' };
     const revokeFamily = () => tx.refreshToken.updateMany({ where: { family_id: row.family_id }, data: { revoked: true } });
@@ -112,32 +128,47 @@ export async function createAccount(tx: Prisma.TransactionClient, data: { email:
   return tx.user.create({ data });
 }
 
+/** Runs `create` within what one address may register. Only accounts that come to exist count, not typing mistakes. */
+export async function withinSignupLimit<T>(ctx: Ctx, req: Request, res: Response, create: () => Promise<T>): Promise<T> {
+  const ip = clientIp(req);
+  const undo = [await enforce(ctx, res, LIMIT.accountsPerDay, ip), await enforce(ctx, res, LIMIT.accountsPerHour, ip)];
+  try {
+    return await create();
+  } catch (err) {
+    await Promise.all(undo.map((giveBack) => giveBack()));
+    throw err;
+  }
+}
+
 export function authRoutes(api: Api, ctx: Ctx): void {
   api.add({
     method: 'post', path: '/api/auth/signup', auth: 'public', summary: 'Create an account and sign in', returns: 'AuthSession', status: 201,
-    limit: { name: 'signup', limit: 10, windowSeconds: 3600 }, body: signupSchema,
+    limit: LIMIT.signupAttempts, body: signupSchema,
     async handler({ body, req, res }) {
       assertTrustedOrigin(ctx, req);
       const password_hash = await bcrypt.hash(body.password, BCRYPT_COST);
-      const { user, token } = await prisma.$transaction(async (tx) => {
-        const user = await createAccount(tx, { email: body.email, username: body.username, password_hash });
-        return { user, token: await issueRefreshToken(tx, user.id, randomUUID(), req) };
-      });
+      const { user, token } = await withinSignupLimit(ctx, req, res, () =>
+        prisma.$transaction(async (tx) => {
+          const user = await createAccount(tx, { email: body.email, username: body.username, password_hash });
+          return { user, token: await issueRefreshToken(tx, user.id, randomUUID(), req) };
+        }));
       return openSession(ctx, res, user, token);
     },
   });
 
   api.add({
     method: 'post', path: '/api/auth/login', auth: 'public', summary: 'Sign in with email or username', returns: 'AuthSession',
-    limit: { name: 'login-ip', limit: 50, windowSeconds: 300 }, body: loginSchema,
+    limit: LIMIT.loginAttempts, body: loginSchema,
     async handler({ body, req, res }) {
       assertTrustedOrigin(ctx, req);
       const identifier = body.identifier.toLowerCase();
-      await enforce(ctx, res, { name: 'login', limit: 10, windowSeconds: 300 }, `${clientIp(req)}:${hashToken(identifier)}`);
+      const ip = clientIp(req);
+      const undo = [await enforce(ctx, res, LIMIT.wrongPassword, `${ip}:${hashToken(identifier)}`), await enforce(ctx, res, LIMIT.wrongPasswords, ip)];
       const id = await findUserId(identifier.includes('@') ? 'email' : 'username', identifier);
       const user = id ? await prisma.user.findUnique({ where: { id } }) : null;
       const matches = await bcrypt.compare(body.password, user?.password_hash ?? (await dummyHash));
       if (!user || !matches) throw new DomainError('INVALID_CREDENTIALS', 'Wrong email, username or password', 401);
+      await Promise.all(undo.map((giveBack) => giveBack()));
       if (user.is_banned) throw new DomainError('BANNED', 'This account is suspended', 403);
       return openSession(ctx, res, user, await issueRefreshToken(prisma, user.id, randomUUID(), req));
     },
@@ -145,12 +176,16 @@ export function authRoutes(api: Api, ctx: Ctx): void {
 
   api.add({
     method: 'post', path: '/api/auth/refresh', auth: 'public', summary: 'Rotate the refresh cookie and get a new access token',
-    returns: 'AuthSession', limit: { name: 'refresh', limit: 60, windowSeconds: 60 },
+    returns: 'AuthSession',
     async handler({ req, res }) {
       assertTrustedOrigin(ctx, req);
       const token = refreshCookie(req);
       if (!token) throw unauthenticated('You are signed out');
-      const result = await rotate(token, req);
+      // Counted per session: everyone in a hostel may reload at once. Only unknown tokens count against the address.
+      const row = await prisma.refreshToken.findUnique({ where: { token_hash: hashToken(token) }, select: { family_id: true } });
+      if (row) await enforce(ctx, res, LIMIT.refresh, row.family_id);
+      else await enforce(ctx, res, LIMIT.unknownToken, clientIp(req));
+      const result: Rotation = row ? await rotate(token, row.family_id, req) : { ok: false, reason: 'invalid' };
       if (result.ok) return openSession(ctx, res, result.user, result.token);
       res.clearCookie(REFRESH_COOKIE, cookieOptions(ctx));
       if (result.reason === 'reused') req.log.warn('refresh token reused, session family revoked');
