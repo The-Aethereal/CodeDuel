@@ -29,6 +29,9 @@ const makeClient = () =>
         retry: (count, e) =>
           count < 2 && (!(e instanceof ApiError) || e.status === 0 || e.status >= 500),
       },
+      // Fail at once without a connection. By default the click is kept and sent when the connection is
+      // back, which could be a resignation from minutes ago, and nothing on screen says so.
+      mutations: { networkMode: 'always' },
     },
   });
 

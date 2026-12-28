@@ -19,6 +19,8 @@ Versions follow [Semantic Versioning](https://semver.org).
 - A player has one lobby at most, even from two devices at once. A duel cannot start against a suspended player, and a
   problem cannot be hidden while a duel is on it
 - The recap of a closed lobby says so, and "try again in 30 s" is no longer said twice
+- A double click no longer sends something twice. It could open two lobbies, or leave the queue it had just joined
+- Losing the connection shows at once, and a button pressed without one says so instead of sending minutes later
 
 ## 2.1.0 (2026-12-24)
 

@@ -115,6 +115,11 @@ export function getSocket(): AppSocket {
       else retry();
     }
   });
+  // A socket takes up to 45 seconds to notice that the network is gone. The browser knows at once.
+  window.addEventListener('offline', () => s.active && connectionStore.set('offline'));
+  window.addEventListener('online', () => {
+    if (s.connected) s.io.engine.close(); // may be dead without knowing; connecting again also fetches the state
+  });
   s.on('submission:update', onSubmission);
   s.on('submission:test', onTest);
   s.on('run:update', (run) => runStore.set((map) => put(map, run.id, run)));
