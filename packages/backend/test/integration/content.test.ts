@@ -158,11 +158,10 @@ describe('authoring', () => {
       return [x.submissions_count, x.accepted_count];
     };
     const solved = async () => (await prisma.user.findUniqueOrThrow({ where: { id: c.user.id } })).problems_solved_count;
-    // Three attempts from yesterday, about to be judged again.
+    // Three attempts from a moment ago, about to be judged again.
     const patient = await actor(s);
     const q = await problem();
     for (let i = 0; i < 3; i++) await judge(s, await submit(s, patient, q.id), 'wrong_answer');
-    await prisma.submission.updateMany({ where: { user_id: patient.user.id }, data: { submitted_at: new Date(Date.now() - 86_400_000) } });
     expect((await call(s, admin, 'post', `/api/admin/problems/${q.id}/rejudge`)).body).toEqual({ requeued: 3 });
     await submit(s, patient, q.id); // does not have to wait for them
     expect(await counters()).toEqual([3, 2]);
@@ -203,6 +202,8 @@ describe('runs', () => {
     expect((await call(s, u, 'get', `/api/runs/${run_id}`)).body).toMatchObject({ id: run_id, mode: 'samples', status: 'queued', cases: [] });
     expect((await call(s, other, 'get', `/api/runs/${run_id}`)).status).toBe(404);
     const job = await s.ctx.queues['run-queue'].getJob(run_id);
+    // The job holds the code. The page about stored data promises 15 minutes at most.
+    expect(job!.opts).toMatchObject({ removeOnComplete: true, removeOnFail: { age: 900 } });
     expect(job!.data).toMatchObject({ runId: run_id, userId: u.user.id, payload: { mode: 'samples', source: 'print(3)' } });
     await s.ctx.redis.set(redisKeys.run(run_id), JSON.stringify({ id: run_id, status: 'done' } as RunResult), 'EX', 60);
     expect((await call(s, u, 'get', `/api/runs/${run_id}`)).body).toMatchObject({ status: 'done' });

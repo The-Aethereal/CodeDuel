@@ -218,6 +218,16 @@ describe('result', () => {
     await judge(s, theirs, 'accepted');
     expect(await view(room.code)).toMatchObject({ phase: 'finished', winner_id: b.user.id, end_reason: 'SOLVED' });
   });
+  it('can be claimed by someone who has solved it, once the judge counts as stuck', async () => {
+    const room = await liveDuel(s, a, b);
+    await prisma.duelRoom.update({ where: { id: room.id }, data: { started_at: new Date(Date.now() - 20 * 60_000) } });
+    const stuck = await submit(s, b, p.id, room.code);
+    await judge(s, await submit(s, a, p.id, room.code), 'accepted');
+    const claim = () => call(s, a, 'post', `/api/duels/${room.code}/claim`);
+    expect((await claim()).status).toBe(409);
+    await prisma.submission.update({ where: { id: stuck }, data: { submitted_at: new Date(Date.now() - 6 * 60_000) } });
+    expect((await claim()).body).toMatchObject({ winner_id: a.user.id });
+  });
   it('can be claimed after a wrong answer, and when the judge never answers', async () => {
     const room = await liveDuel(s, a, b);
     await prisma.duelRoom.update({ where: { id: room.id }, data: { started_at: new Date(Date.now() - 20 * 60_000) } });

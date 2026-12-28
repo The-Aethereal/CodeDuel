@@ -1,5 +1,5 @@
 import { finalizeSubmission, injectTrace, settleDuel } from '@codeduel/server-kit';
-import { QUEUES, type DuelClockJob, type QueueCounts, type RunJob, type SubmissionJob } from '@codeduel/shared';
+import { QUEUES, RUN_TTL_SECONDS, type DuelClockJob, type QueueCounts, type RunJob, type SubmissionJob } from '@codeduel/shared';
 import { Queue, type JobsOptions } from 'bullmq';
 import type { Redis } from 'ioredis';
 import type { Ctx } from '../context';
@@ -17,8 +17,9 @@ const RETRY: JobsOptions = {
 export function createQueues(connection: Redis) {
   return {
     [QUEUES.submissions]: new Queue<SubmissionJob>(QUEUES.submissions, { connection, defaultJobOptions: RETRY }),
-    // Someone is watching a run live; a retry minutes later helps nobody.
-    [QUEUES.runs]: new Queue<RunJob>(QUEUES.runs, { connection, defaultJobOptions: { ...RETRY, attempts: 1 } }),
+    // Someone is watching a run live; a retry minutes later helps nobody. The job holds their code, which is
+    // kept no longer than the result.
+    [QUEUES.runs]: new Queue<RunJob>(QUEUES.runs, { connection, defaultJobOptions: { attempts: 1, removeOnComplete: true, removeOnFail: { age: RUN_TTL_SECONDS } } }),
     [QUEUES.duelClock]: new Queue<DuelClockJob>(QUEUES.duelClock, { connection, defaultJobOptions: { ...RETRY, attempts: 10 } }),
   };
 }

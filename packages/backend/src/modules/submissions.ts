@@ -14,8 +14,6 @@ import { runningDuelOf } from './duelAccess';
 
 /** Counted apart for practice and for the duel, so a practice backlog never keeps a player from submitting in a duel. */
 const MAX_IN_FLIGHT = 3;
-/** Older ones are being judged again on an administrator's request, which is nothing their author has to wait for. */
-const IN_FLIGHT_WINDOW_MS = 3_600_000;
 
 export const submissionSummary = {
   id: true, language: true, status: true, score: true, passed_tests: true, total_tests: true, exec_time_ms: true, memory_used_mb: true,
@@ -64,7 +62,8 @@ async function insertSubmission(user: AuthUser, body: NewSubmission) {
     const [account] = await tx.$queryRaw<{ is_banned: boolean }[]>`SELECT is_banned FROM "User" WHERE id = ${user.id}::uuid FOR UPDATE`;
     if (!account) throw new DomainError('UNAUTHENTICATED', 'This account no longer exists', 401);
     if (account.is_banned) throw new DomainError('BANNED', 'This account is suspended', 403);
-    const inFlight = await tx.submission.count({ where: { user_id: user.id, room_id: roomId, status: { in: [...IN_FLIGHT_STATUSES] }, submitted_at: { gt: new Date(Date.now() - IN_FLIGHT_WINDOW_MS) } } });
+    // Only first judgings. With `judged_at` set it is an administrator's rejudge, which nobody has to wait for.
+    const inFlight = await tx.submission.count({ where: { user_id: user.id, room_id: roomId, status: { in: [...IN_FLIGHT_STATUSES] }, judged_at: null } });
     if (inFlight >= MAX_IN_FLIGHT) throw new DomainError('TOO_MANY_IN_FLIGHT', 'Wait for your earlier submissions to be judged', 429);
     return tx.submission.create({
       data: {

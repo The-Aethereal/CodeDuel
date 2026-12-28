@@ -420,7 +420,7 @@ export function claimDuel(userId: string, code: string, deps: DuelDeps): Promise
       where: {
         room_id: room.id,
         OR: [
-          { status: 'accepted' }, // settled as soon as the submissions before it are judged
+          { user_id: opponent, status: 'accepted' }, // theirs, unless something before it is accepted too
           { user_id: opponent, status: { in: [...IN_FLIGHT_STATUSES] }, submitted_at: { gt: new Date(Date.now() - LIMITS.claimVerdictWaitMs) } },
         ],
       },

@@ -83,7 +83,7 @@ async function resetForRejudge(problemId: string): Promise<string[]> {
       await tx.submissionTestResult.deleteMany({ where: { submission: { problem_id: problemId, room_id: null, status: { notIn: [...IN_FLIGHT_STATUSES] } } } });
       await tx.$executeRaw`
         UPDATE "Submission" SET status = 'queued', score = 0, passed_tests = 0, total_tests = ${_count.test_cases},
-          exec_time_ms = NULL, memory_used_mb = NULL, judge_output = NULL, judged_at = NULL
+          exec_time_ms = NULL, memory_used_mb = NULL, judge_output = NULL -- judged_at stays: it tells a second judging from a first
         WHERE id = ANY(${ids}::uuid[])`;
       await tx.$executeRaw`
         UPDATE "Problem" p SET submissions_count = c.n, accepted_count = c.ac FROM (
