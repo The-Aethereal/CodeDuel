@@ -208,6 +208,7 @@ function Shell({ children }: { children: ReactNode }) {
             <footer className="footer">
               <span>CodeDuel. Compete. Code. Conquer.</span>
               <span className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                <Link href="/fair-play">Fair play</Link>
                 <Link href="/privacy">What we store</Link>
                 <a href={contactHref(site)}>Contact</a>
                 <button type="button" onClick={() => setThemes(true)}>

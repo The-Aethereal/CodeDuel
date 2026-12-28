@@ -1,5 +1,6 @@
 import { LANGUAGE_LIST, LIMITS } from '@codeduel/shared';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { Piste } from '@/components/piste';
 import { HeroSide } from '@/features/landing/hero-side';
 import { LiveNow } from '@/features/landing/live-now';
@@ -68,6 +69,9 @@ export default async function HomePage() {
               </div>
             ))}
           </dl>
+          <p className="fair-link">
+            <Link href="/fair-play">How duels are kept fair</Link>, and what we cannot see.
+          </p>
         </div>
         <div>
           <h2 className="h2">Languages</h2>

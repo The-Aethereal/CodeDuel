@@ -53,6 +53,7 @@ Versions follow [Semantic Versioning](https://semver.org).
 - Report a player from the recap of a finished duel, or a problem from the end of its statement. An administrator answers,
   and you read the answer under Settings, Your data
 - After a wrong answer in practice, the way to the stress test, which looks for a small input that breaks your solution
+- A page on how duels are kept fair, and what cannot be seen, linked from the home page, the arena and the footer
 - Names such as "admin" or "support" can no longer be taken
 - A button of a dialog no longer does nothing when it lies above the divider between two panes
 
