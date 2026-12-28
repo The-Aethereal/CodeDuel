@@ -63,7 +63,7 @@ seconds of life and one shared load per key, so an expiry causes one query. Noth
 the leaderboard's `me` becomes its own query. A finished duel drops its players' profiles. Runs get the priorities
 submissions have, with duels first. Then the judge: prestarted single-use containers and concurrency, only where
 measurement supports them. Queue position is shown while waiting.
-Files: `backend/src/lib/cache.ts` (new), `modules/{users,problems,leaderboard,duels,runs}.ts`, `jobs/queues.ts`,
+Files: `backend/src/lib/readCache.ts` (new), `modules/{users,problems,leaderboard,duels,runs}.ts`, `jobs/queues.ts`,
 `judge-worker/src/{index,judge,sandbox}`, `scripts/load.mjs` (new).
 **Proof.** `scripts/load.mjs` before and after on the same machine; `EXPLAIN` on 1,000 users, 50,000 submissions, 5,000 duels.
 
