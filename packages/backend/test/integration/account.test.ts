@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import type { ApiErrorBody, AuthSession, DuelRecap, DuelView, Profile, SiteInfo } from '@codeduel/shared';
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { RunningServer } from '../../src/server';
 import { actor, call, connect, http, judge, liveDuel, ORIGIN, prisma, problem, reset, start, stopAll, submit, until } from './harness';

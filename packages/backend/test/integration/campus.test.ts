@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashToken, newOpaqueToken } from '../../src/lib/tokens';
 import type { RunningServer } from '../../src/server';

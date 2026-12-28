@@ -4,7 +4,7 @@ import { DomainError } from '@codeduel/server-kit';
 import {
   changePasswordSchema, loginSchema, rooms, signupSchema, updateMeSchema, type AuthSession, type SessionUser,
 } from '@codeduel/shared';
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import { parseCookie } from 'cookie';
 import type { CookieOptions, Request, Response } from 'express';
 import type { Ctx } from '../context';
@@ -14,6 +14,7 @@ import { FieldError } from '../http/errors';
 import { clientIp, enforce, enforceAll, refuseWhenSpent, type RateLimit } from '../http/rateLimit';
 import { ACCESS_TTL_SECONDS, hashToken, newOpaqueToken, signToken } from '../lib/tokens';
 
+/** The native library: it hashes on other threads. In JavaScript every sign-in held up all other requests. */
 export const BCRYPT_COST = 11;
 const REFRESH_COOKIE = 'cd_refresh';
 const REFRESH_TTL_MS = 30 * 86_400_000;

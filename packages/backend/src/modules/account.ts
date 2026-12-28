@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { prisma, type Prisma } from '@codeduel/database';
 import { DomainError, leaveLobbies } from '@codeduel/server-kit';
 import { DELETED_PREFIX, deleteAccountSchema, forgotPasswordSchema, IN_FLIGHT_STATUSES, resetPasswordSchema, rooms, type SiteInfo } from '@codeduel/shared';
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import type { Ctx } from '../context';
 import { assertTrustedOrigin, setBanFlag } from '../http/auth';
 import type { Api } from '../http/endpoint';

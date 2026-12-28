@@ -33,6 +33,7 @@ Versions follow [Semantic Versioning](https://semver.org).
   many programs are before yours
 - Profiles, the leaderboard, problems and live duels are answered from memory for a few seconds. Your own profile and the
   leaderboard after a duel are always up to date
+- Signing in no longer holds up everyone else's requests while a password is checked
 
 ## 2.1.0 (2026-12-24)
 
