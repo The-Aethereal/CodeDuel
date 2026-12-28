@@ -44,6 +44,7 @@ async function liveDuels(ctx: Ctx): Promise<LiveDuel[]> {
 async function finishedRoom<T extends Prisma.DuelRoomInclude>(code: string, include: T) {
   const room = await prisma.duelRoom.findUnique({ where: { code }, include });
   if (!room) throw notFound('Duel');
+  if (room.status === 'CANCELLED') throw new DomainError('ROOM_CLOSED', 'This lobby was closed before a duel began', 409);
   if (room.status !== 'FINISHED' || !room.started_at || !room.ended_at) throw new DomainError('CONFLICT', 'This duel is not finished', 409);
   // A duel resigned during the countdown ends before it starts.
   const elapsed_ms = Math.max(0, room.ended_at.getTime() - room.started_at.getTime());

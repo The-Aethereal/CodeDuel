@@ -129,6 +129,19 @@ describe('authoring', () => {
     expect((await call(s, admin, 'get', base)).status).toBe(404);
   });
 
+  it('keeps a problem in place while a duel is on it', async () => {
+    const [a, b] = [await actor(s), await actor(s)];
+    const p = await problem();
+    const room = await liveDuel(s, a, b);
+    await prisma.duelRoom.update({ where: { id: room.id }, data: { problem_id: p.id } });
+    const hide = () => call(s, admin, 'patch', `/api/admin/problems/${p.id}`, { is_published: false });
+    expect((await hide()).status).toBe(409);
+    expect((await call(s, admin, 'patch', `/api/admin/problems/${p.id}`, { title: 'A clearer title' })).status).toBe(200);
+    expect((await call(s, a, 'get', `/api/problems/${p.slug}`)).status).toBe(200);
+    await call(s, a, 'post', `/api/duels/${room.code}/resign`);
+    expect((await hide()).status).toBe(200);
+  });
+
   it('rejudges practice submissions without double counting or touching duels', async () => {
     const [a, b] = [await actor(s), await actor(s)];
     const p = await problem();

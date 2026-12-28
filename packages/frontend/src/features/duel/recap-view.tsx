@@ -110,6 +110,10 @@ export function RecapView({ code, initial, moment }: { code: string; initial: Du
       <div className="page">
         {status === 404 ? (
           <EmptyState className="recap-missing" title={`There is no duel with the code ${code}`} action={<ButtonLink href="/duels">Go to the arena</ButtonLink>} />
+        ) : error instanceof ApiError && error.code === 'ROOM_CLOSED' ? (
+          <EmptyState className="recap-missing" title="This lobby was closed" action={<ButtonLink href="/duels">Go to the arena</ButtonLink>}>
+            Everyone left before a duel began, so there is nothing to look back on.
+          </EmptyState>
         ) : status === 409 ? (
           <EmptyState className="recap-missing" title="This duel has not finished yet" action={<ButtonLink href={`/duels/${code}`}>Watch it live</ButtonLink>}>
             The recap appears as soon as it ends.

@@ -74,6 +74,43 @@ describe('lobby', () => {
   });
 });
 
+describe('lobbies from more than one device', () => {
+  it('leaves a player with one lobby, whatever arrives together', async () => {
+    const [host, other] = [await actor(s), await actor(s)];
+    const { code } = (await call(s, other, 'post', '/api/duels', { difficulty: 'easy' })).body as DuelView;
+    const made = await Promise.all([
+      ...Array.from({ length: 4 }, () => call(s, host, 'post', '/api/duels', { difficulty: 'easy' })), call(s, host, 'post', '/api/duels/join', { code }),
+    ]);
+    expect(made.filter((r) => r.status < 300)).not.toHaveLength(0);
+    expect(made.every((r) => [200, 201, 409].includes(r.status))).toBe(true);
+    expect(await prisma.duelRoom.count({ where: { status: 'WAITING', participants: { some: { user_id: host.user.id } } } })).toBe(1);
+  });
+  it('does not start against someone who was suspended', async () => {
+    const admin = await actor(s, { role: 'admin' });
+    const code = await lobby(s, a, b, { rated: true });
+    await call(s, admin, 'patch', `/api/admin/users/${b.user.id}`, { is_banned: true });
+    expect((await view(code)).players).toHaveLength(1);
+    expect((await call(s, a, 'post', `/api/duels/${code}/start`)).status).toBe(409);
+    // Suspended in the very moment before the start.
+    const c = await actor(s);
+    const again = await lobby(s, a, c);
+    await prisma.user.update({ where: { id: c.user.id }, data: { is_banned: true } });
+    expect(codeOf(await call(s, a, 'post', `/api/duels/${again}/start`))).toBe('CONFLICT');
+  });
+  it('says that a closed lobby has no recap, and keeps the code of another duel to itself', async () => {
+    const { code } = (await call(s, a, 'post', '/api/duels', { difficulty: 'easy' })).body as DuelView;
+    await call(s, a, 'post', `/api/duels/${code}/leave`);
+    expect(codeOf(await call(s, a, 'get', `/api/duels/${code}/recap`))).toBe('ROOM_CLOSED');
+    const done = await liveDuel(s, a, b);
+    await call(s, a, 'post', `/api/duels/${done.code}/resign`);
+    const secret = await liveDuel(s, b, await actor(s), { allow_spectators: false });
+    await call(s, b, 'post', `/api/duels/${done.code}/rematch`);
+    const busy = await call(s, a, 'post', `/api/duels/${done.code}/rematch`);
+    expect(codeOf(busy)).toBe('ALREADY_IN_DUEL');
+    expect(busy.text).not.toContain(secret.code);
+  });
+});
+
 describe('duel submissions', () => {
   it('are not held up by practice that is waiting to be judged', async () => {
     const other = await problem({ difficulty: 'hard' });

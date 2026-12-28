@@ -47,11 +47,18 @@ async function lockUsers(tx: Tx, ids: string[]) {
 /** Holding the user locks makes "one running duel per player" safe against simultaneous joins. */
 async function assertFree(tx: Tx, userIds: string[]) {
   await lockUsers(tx, userIds);
+  if (await tx.user.count({ where: { id: { in: userIds }, is_banned: true } })) throw new DomainError('CONFLICT', 'A player is unavailable', 409);
   const busy = await tx.duelParticipant.findFirst({
     where: { user_id: { in: userIds }, room: { status: 'ONGOING' } },
-    select: { room: { select: { code: true } } },
+    select: { user_id: true },
   });
-  if (busy) throw new DomainError('ALREADY_IN_DUEL', `A player is already in duel ${busy.room.code}`, 409);
+  if (busy) throw new DomainError('ALREADY_IN_DUEL', userIds.length > 1 ? 'One of you is in another duel' : 'You are already in a duel', 409);
+}
+
+/** `leaveLobbies` runs before the lock, so a second device may have opened or joined one since. */
+async function assertNoLobby(tx: Tx, userId: string) {
+  const open = await tx.duelParticipant.count({ where: { user_id: userId, room: { status: 'WAITING' } } });
+  if (open) throw new DomainError('CONFLICT', 'You already have a lobby open on another device', 409);
 }
 
 function mustExist(room: DuelRoom | null): DuelRoom {
@@ -163,6 +170,7 @@ export async function createLobby(userId: string, opts: LobbyOptions, deps: Duel
   await leaveLobbies(userId, deps);
   const room = await prisma.$transaction(async (tx) => {
     await assertFree(tx, [userId]);
+    await assertNoLobby(tx, userId);
     return insertRoom(tx, { ...opts, creator_id: userId, participants: { create: { user_id: userId, seat: 0 } } });
   });
   return getDuelView({ id: room.id }, deps.redis);
@@ -194,6 +202,7 @@ export async function joinLobby(userId: string, code: string, deps: DuelDeps): P
     if (seats.some((s) => s.user_id === userId)) return;
     if (seats.length >= 2) throw new DomainError('ROOM_FULL', 'That room already has two players', 409);
     await assertFree(tx, [userId]);
+    await assertNoLobby(tx, userId);
     const seat = seats.some((s) => s.seat === 0) ? 1 : 0;
     await tx.duelParticipant.create({ data: { room_id: room.id, user_id: userId, seat } });
   });
@@ -307,8 +316,8 @@ export async function createStartedDuel(
   for (const id of playerIds) await leaveLobbies(id, deps);
   const room = await prisma.$transaction(async (tx) => {
     await assertFree(tx, playerIds);
-    const users = await tx.user.findMany({ where: { id: { in: playerIds } }, select: { rating: true, is_banned: true } });
-    if (users.length !== 2 || users.some((u) => u.is_banned)) throw new DomainError('CONFLICT', 'A player is unavailable', 409);
+    const users = await tx.user.findMany({ where: { id: { in: playerIds } }, select: { rating: true } });
+    if (users.length !== 2) throw new DomainError('CONFLICT', 'A player is unavailable', 409);
     const difficulty = opts.difficulty ?? difficultyForRating((users[0]!.rating + users[1]!.rating) / 2);
     return insertRoom(tx, {
       difficulty,

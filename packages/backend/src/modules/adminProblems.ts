@@ -38,6 +38,13 @@ async function lockProblem(tx: Tx, id: string) {
   return p;
 }
 
+/** The players would lose the statement and could no longer submit. */
+async function assertNoDuelOn(tx: Tx, id: string) {
+  if (await tx.duelRoom.count({ where: { problem_id: id, status: 'ONGOING' } })) {
+    throw new DomainError('CONFLICT', 'A duel is running on this problem. Try again when it is over', 409);
+  }
+}
+
 interface Rules {
   is_published: boolean; checker_type: string;
   checker_source: string | null; checker_language: string | null;
@@ -133,6 +140,7 @@ export function adminProblemRoutes(api: Api, ctx: Ctx): void {
       return prisma.$transaction(async (tx) => {
         const old = await lockProblem(tx, params.id);
         assertConsistent({ ...old, ...data } as Rules, old._count.test_cases);
+        if (old.is_published && data.is_published === false) await assertNoDuelOn(tx, old.id);
         if (data.slug) await assertSlugFree(tx, data.slug, old.id);
         const tags = await tagLinks(tx, tag_ids);
         return toAdminProblem(await tx.problem.update({ where: { id: old.id }, data: { ...data, ...(tags ? { tags: { set: tags } } : {}) }, include }));
@@ -144,8 +152,7 @@ export function adminProblemRoutes(api: Api, ctx: Ctx): void {
     async handler({ params }) {
       await prisma.$transaction(async (tx) => {
         const p = await lockProblem(tx, params.id);
-        const running = await tx.duelRoom.count({ where: { problem_id: p.id, status: 'ONGOING' } });
-        if (running) throw new DomainError('CONFLICT', 'A duel is running on this problem', 409);
+        await assertNoDuelOn(tx, p.id);
         await tx.user.updateMany({ where: { solved: { some: { problem_id: p.id } } }, data: { problems_solved_count: { decrement: 1 } } });
         await tx.problem.delete({ where: { id: p.id } });
       });

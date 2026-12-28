@@ -1,6 +1,6 @@
 import type { Prisma } from '@codeduel/database';
 import { prisma } from '@codeduel/database';
-import { DomainError } from '@codeduel/server-kit';
+import { DomainError, leaveLobbies } from '@codeduel/server-kit';
 import {
   adminUpdateUserSchema, adminUserQuery, idParam, queueActionParam, QUEUES, redisKeys, rooms,
   type AdminOverview, type AdminUser, type Page, type SubmissionStatus,
@@ -106,6 +106,7 @@ export function adminRoutes(api: Api, ctx: Ctx): void {
       if (body.is_banned) {
         await revokeSessions(id);
         await leaveQueue(ctx, id);
+        await leaveLobbies(id, ctx.duel);
         ctx.io.in(rooms.user(id)).disconnectSockets(true);
       }
       return toAdminUser(row);
