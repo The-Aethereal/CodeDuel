@@ -9,8 +9,8 @@ integration (45 s), sandbox (90 s), production build and `npm run e2e` pass. `sc
 
 | PR | Branch | State |
 |---|---|---|
-| 1. Launch blockers | `fix/launch-blockers` | in review |
-| 2. Performance | `perf/launch-load` | not started |
+| 1. Launch blockers | `fix/launch-blockers` | in review: [#19](https://github.com/The-Aethereal/CodeDuel/pull/19), CI green |
+| 2. Performance | `perf/launch-load`, from `fix/launch-blockers` | in progress, pushed, no pull request yet |
 | 3. Ghost duels | `feat/ghost-duels` | not started |
 | 4. First impression and coming back | `feat/first-visit` | not started |
 | 5. Competitors' complaints | `feat/fair-play` | not started |
@@ -67,12 +67,43 @@ Files: `backend/src/lib/cache.ts` (new), `modules/{users,problems,leaderboard,du
 `judge-worker/src/{index,judge,sandbox}`, `scripts/load.mjs` (new).
 **Proof.** `scripts/load.mjs` before and after on the same machine; `EXPLAIN` on 1,000 users, 50,000 submissions, 5,000 duels.
 
-- [ ] Load script and "before" numbers
-- [ ] Public read cache, invalidation, stampede test
-- [ ] Run priorities and place in the queue
-- [ ] Judge improvements that measured better
-- [ ] Slow queries
-- [ ] "After" numbers and the server size they imply
+- [x] Load script and "before" numbers: `scripts/load.mjs`, `scripts/load-data.sql`
+- [x] Public read cache, invalidation, stampede test
+- [x] Run priorities and place in the queue (the place on screen has not been looked at in a browser yet)
+- [x] Passwords hashed off the main thread; a quarter CPU share for sandboxes; one compile container kept ready
+- [ ] Judge concurrency: 2 against 3 on two cores, now that sandboxes yield to the site
+- [ ] What the prestarted container saves on a single submission. Remove it if that is not measurable
+- [ ] Slow queries, with `EXPLAIN` on the launch-sized data. First suspects: the profile, and the ranking of a season
+- [ ] Repeat old against new once more, then the server size, `ARCHITECTURE.md`, the review by a fresh subagent, the pull request
+
+**Measured on 28 December 2026** on a container with 2 cores and 4 GB that runs the production stack, with 1,000 players,
+55,000 submissions and 5,000 duels. Old is PR 1, new is this branch, back to back on a quiet disk, judge concurrency 2.
+
+| Public route alone, 20 connections | Old, requests/s | New |
+|---|---|---|
+| `/users/:username` | 114 | 518 |
+| `/problems?limit=50` | 224 | 695 |
+| `/problems/:slug` | 675 | 911 |
+| `/problems/daily` | 367 | 1,647 |
+| `/leaderboard?season=current` | 262 | 649 |
+| `/leaderboard?season=all` | 190 | 897 |
+| `/duels/live` | 115 | 903 |
+
+| Launch mix: 200 online, 50 duels, 40 submissions at once | Old | New |
+|---|---|---|
+| p95 of page requests | 4.3 to 5.8 s | 0.06 to 0.5 s |
+| Slowest page request | 7.3 s | 1.1 s |
+| Socket round trip in a duel, p95 | 1.7 s | 0.03 s |
+| Verdicts for 40 different C++ programs, median and slowest | 34.7 s, 54.9 s | 37.8 s, 58.5 s |
+| Failed requests | none | none |
+
+Read them with care. An earlier run of the old code had a p95 of 0.3 to 1.9 s, so runs differ by a factor of three or
+more, and one pair of runs is not enough for the pull request. What holds in both comparisons: the site stays usable during
+a burst. **The judge did not get faster.** A new C++ program costs about 1.3 s of CPU (0.75 compiling, 0.55 for two
+containers), so two cores cannot pass about 1.5 a second. More cores are the only real lever.
+
+Turned down: running a program in the container that compiled it. It would save about a fifth of that CPU, but puts
+untrusted code next to what a hostile compilation left behind.
 
 ## PR 3. Ghost duels
 
