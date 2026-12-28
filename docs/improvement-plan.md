@@ -52,8 +52,8 @@ contact the owner (`CONTACT_EMAIL`, hidden until set).
 - [x] Code of older duels locked during a duel
 - [x] Claims wait for verdicts, with a bound
 - [x] Closed seasons stay final; no lost rating or deadlock in the reset
-- [ ] Bug hunt over every area, plus backup restore and rollback
-- [ ] Password reset, account deletion, privacy page, contact
+- [x] Bug hunt over every area, plus backup restore and rollback
+- [x] Password reset, account deletion, privacy page, contact
 - [ ] Reviewed by a fresh subagent, screens checked at 1440 and 390 px, pull request open
 
 ## PR 2. Performance

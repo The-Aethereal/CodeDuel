@@ -32,6 +32,23 @@ Low: a rough edge.
 | 20 | Offering a rematch to someone who is busy shows the room code of their other duel, even a private one | `duels.test.ts`, "keeps the code of another duel" | Low | Fixed |
 | 21 | "Too many requests, try again in 30 s Try again in 30 s." | Any rate limit in the web app | Low | Fixed |
 | 22 | `scripts/build-sprint.mjs` fails on Node 22.12, which `package.json` allowed | `node scripts/build-sprint.mjs` | Low | Fixed: 22.13 |
+| 23 | A backup restored as the deployment guide described leaves newer tables behind, and the next deployment fails | Migrate a copy forward, `pg_restore --clean` an older dump, migrate again | High | Fixed: `deploy/restore.sh` |
+| 24 | A browser that crashes while someone types without a pause loses everything since the last one | Type steadily, crash the tab, open the page again | High | Fixed: saved every 400 ms |
+
+An independent review of the fixes found more, in the fixes themselves. All were confirmed, by a failing test where the
+behaviour can be tested, and corrected before the pull request: signed-in people counted per address on public pages;
+many correct logins at the same moment refused as wrong passwords; refused sign-ups using up the daily allowance; a
+rejudge still blocking recent authors; verdicts written onto an account that was just deleted; a placeholder name that
+could be taken to block a deletion; code of finished runs kept for hours in the queue; a claim that could be refused for
+longer than five minutes; and an unquoted mail setting that would have stopped every later deployment.
+
+No automated test covers 13, 14, 15 and 24 yet, which need a browser. They were checked by script and get their tests
+with the browser suite in pull request 6.
+
+## Known and left alone
+
+- A problem can be hidden in the milliseconds in which a duel starts on it. Closing the gap needs a lock on the problem
+  that verdicts take in the opposite order, and the harm is one duel an administrator interrupted.
 
 ## Checked and found sound
 
@@ -40,6 +57,12 @@ Low: a rough edge.
 - In a browser with two players: lobby to result to rematch, reload during a duel (the draft and the seat are kept), a
   session that ends during a duel, two tabs of one duel, matchmaking while browsing another page.
 - A judge error in a duel, and a verdict that arrives after a resignation.
+- Editing, publishing and rejudging in the admin area, with non-Latin text; the integrity page with a real signal.
+- Watching a duel signed out on a phone; dragging and tapping the replay by touch; stress test, counterexample and
+  custom input; one draft per language.
+- Password reset with a real mail exchange, and account deletion, at both widths.
+- Backup, restore, a file that is not a backup, and a restore that fails half-way, against the production stack.
+- Rolling back: the migrations of 2.1.0 run cleanly on a database that a newer release has changed.
 
 ## Suspicions, not reproduced
 
@@ -47,5 +70,5 @@ Low: a rough edge.
 
 ## Not reached yet
 
-- OAuth with real providers, admin saving and rejudging in the browser, replay dragging on a touchscreen, spectating and
-  stress testing in the browser, restoring a backup, rolling back, browsers other than Chromium, real phones, gVisor, ARM.
+- Sign-in with real providers (tests use a stand-in), browsers other than Chromium, real phones, gVisor and ARM servers.
+- Starting the 2.1.0 images themselves on an upgraded database. Only their migrations were tried.
