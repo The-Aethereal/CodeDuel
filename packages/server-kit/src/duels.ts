@@ -376,11 +376,15 @@ export async function settleDuel(roomId: string, deps: DuelDeps): Promise<'finis
 
 async function afterFinish(roomId: string, deps: DuelDeps) {
   const view = await broadcastDuel({ id: roomId }, deps);
-  const stale = staleAfterDuel(view.players.map((p) => p.username));
-  deps.onStale?.(stale);
-  announceStale(deps.redis, stale);
+  const outdated = staleAfterDuel(view.players.map((p) => p.username));
+  const drop = () => {
+    deps.onStale?.(outdated);
+    announceStale(deps.redis, outdated);
+  };
+  drop();
   duelsFinished.inc({ reason: view.end_reason ?? 'unknown' });
   await deps.onFinished?.(roomId);
+  drop(); // profiles show achievements too
 }
 
 async function concede(code: string, reason: 'RESIGNATION' | 'ABANDONED', pickLoser: (room: DuelRoom, ids: string[], tx: Tx) => Promise<string>, deps: DuelDeps) {

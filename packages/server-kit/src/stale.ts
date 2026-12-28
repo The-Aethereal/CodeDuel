@@ -9,4 +9,4 @@ export const STALE_CHANNEL = 'codeduel:stale';
 export const announceStale = (redis: Redis, prefixes: string[]) => void redis.publish(STALE_CHANNEL, JSON.stringify(prefixes)).catch(() => undefined);
 
 /** Keys of the public reads that a finished duel changes. */
-export const staleAfterDuel = (usernames: string[]) => ['board:', 'live', ...usernames.map((u) => `profile:${u.toLowerCase()}`)];
+export const staleAfterDuel = (usernames: string[]) => ['board:', 'live', ...usernames.map((u) => `profile:${u.toLowerCase()}:`)];

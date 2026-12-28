@@ -59,6 +59,14 @@ describe('read cache', () => {
     expect(await t.cache.get('k', TTL, t.quick)).toBe(2);
     expect(t.loads()).toBe(4);
   });
+  it('does not hold on to what nobody can be served any more', async () => {
+    const t = setup();
+    for (const key of ['a', 'b', 'c']) await t.cache.get(key, TTL, t.quick);
+    expect(t.cache.size).toBe(3);
+    t.pass(2 * TTL);
+    await t.cache.get('d', TTL, t.quick);
+    expect(t.cache.size).toBe(1);
+  });
   it('stays small, dropping what was used longest ago', async () => {
     const t = setup(2);
     for (const key of ['a', 'b', 'a', 'c']) await t.cache.get(key, TTL, t.quick);

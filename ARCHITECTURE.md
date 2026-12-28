@@ -159,7 +159,8 @@ whichever replica holds its socket.
 ## Public reads
 
 Profiles, leaderboards, problems and the list of live duels are the same for everyone who asks, and at a launch most
-requests ask for them. The API keeps these answers in its own memory for 2 to 60 seconds
+requests ask for them. The API keeps these answers in its own memory. They are fresh for 2 to 60 seconds and are never
+served when older than twice that
 ([`readCache.ts`](packages/backend/src/lib/readCache.ts)).
 
 - **Nothing that depends on the caller goes in.** The leaderboard's `me` and the solve states are read apart and added to
@@ -186,11 +187,14 @@ For each test the runner forks, sets limits, runs the program, and measures CPU 
 `wait4`. Then it kills every remaining process and wipes the files the program left. Being PID 1 protects it: the
 kernel drops signals that a container's own processes send to it, so the program cannot kill or stop its judge.
 
-Starting a container takes about a third of a second, so the worker keeps one compile container ready. It serves one
-program like any other and is then removed; only its start happens earlier.
+Starting a container takes about a third of a second, so while it has nothing to compile the worker keeps one compile
+container ready, for the language it compiled last. It serves one program like any other and is then removed; only its
+start happens earlier.
 
 Compilers get about a third of the CPU weight of the other containers. It means nothing on an idle machine. In a burst of
 submissions on a host that also runs the site, pages and live events go first and the compilers take what is left.
+Contestants' programs keep their full weight: they have a limit on wall time, and one that was only kept waiting would be
+stopped for being slow.
 
 ### What a program cannot do
 

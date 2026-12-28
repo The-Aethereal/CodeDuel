@@ -117,8 +117,10 @@ export function problemRoutes(api: Api, ctx: Ctx): void {
         const rows = await prisma.problem.findMany({ where: { id: { in: ids } }, select: problemSummary });
         return { items: inOrder(ids, rows).map((p) => toListItem(p)), total };
       };
-      // A filter by status depends on who asks, and a search text rarely comes twice.
-      const { items, total } = query.status || query.search ? await load() : await ctx.cache.get(`${PROBLEM_KEYS}list:${JSON.stringify(query)}`, TTL_MS, load);
+      // Kept only for what the site itself asks for again and again. A filter by status depends on who asks,
+      // and every other combination would let one visitor fill the memory with copies.
+      const common = !query.status && !query.search && !query.tags && query.page <= 10;
+      const { items, total } = common ? await ctx.cache.get(`${PROBLEM_KEYS}list:${JSON.stringify(query)}`, TTL_MS, load) : await load();
       const states = user ? await solveStates(user.id, items.map((p) => p.id)) : null;
       return { items: items.map((p) => withStatus(p, states)), total, page: query.page, limit: query.limit };
     },
@@ -132,15 +134,15 @@ export function problemRoutes(api: Api, ctx: Ctx): void {
   api.add({
     method: 'get', path: '/api/problems/:slug', auth: 'optional', summary: 'One problem with its samples', returns: 'ProblemDetail', params: slugParam,
     async handler({ params, user }): Promise<ProblemDetail> {
-      const p = await ctx.cache.get(`${PROBLEM_KEYS}one:${params.slug}`, TTL_MS, () => prisma.problem.findUnique({
+      const p = await ctx.cache.get(`${PROBLEM_KEYS}one:${params.slug}`, TTL_MS, async () => (await prisma.problem.findUnique({
         where: { slug: params.slug },
         select: {
           ...problemSummary, is_published: true, description: true, input_format: true, output_format: true, constraints: true,
           time_limit_ms: true, memory_limit_mb: true, checker_type: true, editorial: true,
           test_cases: { where: { is_sample: true }, orderBy: [{ order_index: 'asc' }, { id: 'asc' }] },
         },
-      }));
-      if (!p || !(p.is_published || user?.role === 'admin')) throw notFound('Problem');
+      })) ?? Promise.reject(notFound('Problem'))); // not kept, because it may be created any moment
+      if (!(p.is_published || user?.role === 'admin')) throw notFound('Problem');
       const status = user ? ((await solveStates(user.id, [p.id])).get(p.id) ?? 'unsolved') : undefined;
       return {
         ...toListItem(p, status),

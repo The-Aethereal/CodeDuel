@@ -26,7 +26,7 @@ export class ReadCache {
   /** Oldest use first. */
   private readonly entries = new Map<string, Entry>();
 
-  constructor(private readonly max = 2_000, private readonly now: () => number = Date.now) {}
+  constructor(private readonly max = 500, private readonly now: () => number = Date.now) {}
 
   async get<T>(key: string, ttlMs: number, load: () => Promise<T>): Promise<T> {
     const entry = this.entries.get(key);
@@ -45,11 +45,16 @@ export class ReadCache {
     lookups.inc({ result: 'miss' });
     const fresh: Entry = { freshUntil: 0, staleUntil: 0, loading: null };
     this.entries.set(key, fresh);
+    for (const [k, e] of this.entries) if (e.staleUntil <= at && !e.loading && e !== fresh) this.entries.delete(k);
     for (const oldest of this.entries.keys()) {
       if (this.entries.size <= this.max) break;
       this.entries.delete(oldest);
     }
     return this.renew(key, fresh, ttlMs, load);
+  }
+
+  get size(): number {
+    return this.entries.size;
   }
 
   /** Forgets every key that starts with one of these. A load that is still running keeps its callers but is not stored. */

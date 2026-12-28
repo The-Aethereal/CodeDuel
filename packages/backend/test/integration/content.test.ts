@@ -202,6 +202,15 @@ describe('answers from memory', () => {
       expect([await status(a), await status(b), await status(null)], path).toEqual(['solved', 'unsolved', undefined]);
     }
   });
+  it('keep two accounts apart whose names differ only in case, as some from version 1 do', async () => {
+    const [upper, lower] = [await actor(s, { username: 'Twin_Case' }), await actor(s, { username: 'twin_case' })];
+    for (let i = 0; i < 2; i++) for (const u of [upper, lower]) expect((await read<Profile>(`/api/users/${u.user.username}`)).user.id).toBe(u.user.id);
+  });
+  it('do not keep that something was missing', async () => {
+    expect((await call(s, null, 'get', '/api/problems/soon-here')).status).toBe(404);
+    await problem({ slug: 'soon-here' });
+    expect((await call(s, null, 'get', '/api/problems/soon-here')).status).toBe(200);
+  });
   it('are up to date for whoever changed something', async () => {
     const [u, p] = [await actor(s), await problem()];
     const profile = `/api/users/${u.user.username}`;
