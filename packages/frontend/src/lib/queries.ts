@@ -2,7 +2,7 @@
 
 import type {
   AdminOverview, AdminProblem, AdminTestCase, AdminUser, AuthSession, BulkTestCasesInput, CreateDuelInput, CreateProblemInput,
-  CreateRunInput, CreateSubmissionInput, DailyChallenge, DuelRecap, DuelReplay, DuelView, GhostOffer, IntegrityReport, Leaderboard, LiveDuel,
+  CreateRunInput, CreateSubmissionInput, DailyChallenge, DuelRecap, DuelReplay, DuelView, GettingStarted, GhostOffer, IntegrityReport, Leaderboard, LiveDuel,
   LoginInput, Page, ProblemDetail, ProblemListItem, ProblemListQuery, Profile, QueueCounts, QueueMode, QueueStatus, RunResult,
   Season, SessionUser, SignupInput, StartRunInput, SubmissionDetail, SubmissionListItem, Tag, TestCaseInput, UpdateProblemInput,
 } from '@codeduel/shared';
@@ -18,7 +18,10 @@ const nullOn404 = (e: unknown) => {
   throw e;
 };
 
+export const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 export const keys = {
+  start: ['start'] as const,
   problems: ['problems'] as const,
   submissions: ['submissions'] as const,
   activeDuel: ['duels', 'active'] as const,
@@ -71,8 +74,11 @@ export const useDaily = () => {
   const s = useSession();
   return useQuery({
     queryKey: [...keys.problems, 'daily', viewer(s)],
-    queryFn: ({ signal }) => api<DailyChallenge | null>('/problems/daily', { signal }).catch(nullOn404),
+    // The account knows where a player's day begins. For a visitor the browser says it.
+    queryFn: ({ signal }) => api<DailyChallenge | null>('/problems/daily', { signal, query: s.user ? {} : { tz: browserZone() } }).catch(nullOn404),
     enabled: s.status !== 'loading',
+    // A page left open over midnight shows the new day's problem, not yesterday's.
+    refetchInterval: (q) => (q.state.data ? Math.max(5_000, Date.parse(q.state.data.next_at) - Date.now() + 1_000) : false),
   });
 };
 export const useTags = () =>
@@ -84,6 +90,19 @@ export const useEditorial = (slug: string, enabled: boolean) =>
     enabled,
     staleTime: Infinity,
   });
+
+// ── First days ──────────────────────────────────────────────────────────────────────────────────
+export function useStart() {
+  const s = useSession();
+  return useQuery({ queryKey: [...keys.start, viewer(s)], queryFn: () => api<GettingStarted>('/users/me/start'), enabled: s.status === 'authenticated' });
+}
+export function usePutStartAway() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<GettingStarted>('/users/me/start', { method: 'PATCH', body: { dismissed: true } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.start }),
+  });
+}
 
 // ── Submissions and runs ────────────────────────────────────────────────────────────────────────
 export function useSubmissions(problemId: string | undefined, page = 1, limit = 25) {

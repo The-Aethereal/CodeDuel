@@ -69,6 +69,8 @@
 .sprint-head .lede { margin-top: 12px; }
 .sprint-lower { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 48px clamp(32px, 6vw, 96px); align-items: start; }
 .sprint-lower > :only-child { grid-column: 1 / -1; }
+.sprint-next { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; padding-block: 20px; border-block: 1px solid var(--line); }
+.sprint-next > div { flex: 1 1 300px; }
 .sprint-lower .join { margin-top: 14px; }
 .sprint-lower .hint { margin-top: 10px; min-height: 19px; }
 .sprint-round { border-top: 1px solid var(--line-strong); }

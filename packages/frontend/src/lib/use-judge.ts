@@ -63,6 +63,7 @@ export function useSubmit() {
     void qc.invalidateQueries({ queryKey: [...keys.submissions, 'list'] });
     void qc.invalidateQueries({ queryKey: [...keys.problems, 'list'] });
     void qc.invalidateQueries({ queryKey: [...keys.problems, 'daily'] });
+    void qc.invalidateQueries({ queryKey: keys.start });
   }, [finished, refetch, qc]);
 
   let progress: SubmissionProgress | undefined;

@@ -17,6 +17,7 @@ import { useRun, useSubmit } from '@/lib/use-judge';
 import { useMedia } from '@/lib/use-media';
 import { useSession } from '@/lib/use-session';
 import { useShortcut } from '@/lib/use-shortcut';
+import { NextStep } from '../start/getting-started';
 import { EditorSettings } from './editor-settings';
 import { EditorialTab } from './editorial-tab';
 import { RunPanel, SubmissionPanel } from './run-panel';
@@ -70,7 +71,7 @@ export function Workspace({ problem, duel, header }: { problem: ProblemDetail; d
   const locked = duel ? !duel.running : false;
   const guard = (action: () => void) => () => {
     if (!signedIn) {
-      toast.info('Sign in to run code', 'Your draft stays in this browser while you do.');
+      toast.info('Running code needs an account', 'It is free, and your draft stays in this browser meanwhile.');
       return;
     }
     if (code.trim() === '') {
@@ -129,8 +130,8 @@ export function Workspace({ problem, duel, header }: { problem: ProblemDetail; d
       </Button>
     </>
   ) : status === 'anonymous' ? (
-    <ButtonLink size="sm" variant="primary" href={`/login?next=/problems/${problem.slug}`}>
-      Sign in to run and submit
+    <ButtonLink size="sm" variant="primary" href={`/signup?next=/problems/${problem.slug}`}>
+      Create an account to run it
     </ButtonLink>
   ) : (
     <span className="skeleton h-[30px] w-40" />
@@ -247,16 +248,23 @@ export function Workspace({ problem, duel, header }: { problem: ProblemDetail; d
               <StressPanel scope={scope} problem={problem} language={language} code={code} onUseInput={useInput} />
             ) : (
               <div className="results">
-                <EmptyState title="Sign in to use stress tests">They run on the judge, like submissions do.</EmptyState>
+                <EmptyState title="Stress tests need an account">They run on the judge, like submissions do.</EmptyState>
               </div>
             ))}
           {tab === 'submission' && (
-            <SubmissionPanel
-              {...submit}
-              checker={problem.checker_type}
-              limits={limits}
-              emptyText={duel ? 'The first accepted solution wins. Your opponent sees how many tests you pass, never your code.' : 'Submit judges your code on every test, hidden ones included.'}
-            />
+            <>
+              <SubmissionPanel
+                {...submit}
+                checker={problem.checker_type}
+                limits={limits}
+                emptyText={duel ? 'The first accepted solution wins. Your opponent sees how many tests you pass, never your code.' : 'Submit judges your code on every test, hidden ones included.'}
+              />
+              {!duel && submit.progress?.status === 'accepted' && (
+                <div className="results">
+                  <NextStep />
+                </div>
+              )}
+            </>
           )}
         </div>
       </TabPanel>

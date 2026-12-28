@@ -117,7 +117,7 @@ export function Arena() {
           <section>
             <h2 className="h2">Open a lobby</h2>
             {status === 'anonymous' ? (
-              <p className="muted">Sign in to open a lobby and invite someone.</p>
+              <p className="muted">With an account you can open a lobby and invite someone.</p>
             ) : (
               <CreateForm disabled={blocked || status !== 'authenticated'} />
             )}

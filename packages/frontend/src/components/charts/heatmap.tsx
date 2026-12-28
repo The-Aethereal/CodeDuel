@@ -12,11 +12,11 @@ const HEAD = 20;
 const LEVELS = [0, 34, 56, 78, 100].map((n) => (n === 0 ? 'var(--cell)' : n === 100 ? 'var(--you)' : `color-mix(in oklab, var(--you) ${n}%, var(--cell))`));
 const level = (n: number) => (n === 0 ? 0 : n < 3 ? 1 : n < 6 ? 2 : n < 12 ? 3 : 4);
 
-export function Heatmap({ activity, today }: { activity: Record<string, number>; today: number }) {
+export function Heatmap({ activity, today }: { activity: Record<string, number>; /** The player's own date. */ today: string }) {
   const [ref, width] = useWidth();
   const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
   const { days, months, active } = useMemo(() => {
-    const end = Math.floor(today / DAY) * DAY;
+    const end = Date.parse(today);
     const weekday = (new Date(end).getUTCDay() + 6) % 7;
     const start = end - ((WEEKS - 1) * 7 + weekday) * DAY;
     const list: { date: string; n: number; col: number; row: number }[] = [];

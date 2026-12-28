@@ -2,7 +2,8 @@
 
 import { House, ListBullets, MagnifyingGlass, Medal, Palette, Sword, WifiSlash } from '@phosphor-icons/react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { Suspense } from 'react';
 import { useConnection, useSession } from '@/lib/use-session';
 import { ActivityIndicator } from './activity-bar';
 import { Wordmark } from './logo';
@@ -17,6 +18,23 @@ const LINKS = [
   { href: '/leaderboard', label: 'Leaderboard', short: 'Ladder', shortcut: 'goLeaderboard', icon: Medal },
 ] as const;
 const isCurrent = (path: string, href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`));
+
+/** Both lead back to where the visitor is, or, from one form to the other, to where that one was going to. */
+function AccountLinks({ path }: { path: string }) {
+  const given = useSearchParams().get('next');
+  const next = /^\/(login|signup|forgot|reset|oauth)/.test(path) ? given : path === '/' ? null : path;
+  const to = (form: string) => (next ? `${form}?next=${encodeURIComponent(next)}` : form);
+  return (
+    <>
+      <ButtonLink href={to('/login')} variant="ghost" size="sm">
+        Sign in
+      </ButtonLink>
+      <ButtonLink href={to('/signup')} size="sm">
+        Create account
+      </ButtonLink>
+    </>
+  );
+}
 
 export function TopBar({ openPalette, openThemes }: { openPalette: () => void; openThemes: () => void }) {
   const path = usePathname();
@@ -50,7 +68,8 @@ export function TopBar({ openPalette, openThemes }: { openPalette: () => void; o
           <span>Search or jump to</span>
           <Kbd id="palette" />
         </button>
-        <IconButton label="Choose a theme" shortcut="theme" onClick={openThemes}>
+        {/* A visitor's phone has no room for this and an account button. The footer has it as well. */}
+        <IconButton label="Choose a theme" shortcut="theme" onClick={openThemes} className={session.user ? undefined : 'max-sm:hidden'}>
           <Palette size={18} />
         </IconButton>
         {session.status === 'authenticated' ? (
@@ -58,14 +77,9 @@ export function TopBar({ openPalette, openThemes }: { openPalette: () => void; o
         ) : session.status === 'loading' ? (
           <div aria-hidden className="skeleton h-5 w-24" />
         ) : (
-          <>
-            <ButtonLink href={path === '/' || path === '/signup' ? '/login' : `/login?next=${encodeURIComponent(path)}`} variant="ghost" size="sm">
-              Sign in
-            </ButtonLink>
-            <ButtonLink href="/signup" size="sm" className="max-sm:hidden">
-              Create account
-            </ButtonLink>
-          </>
+          <Suspense>
+            <AccountLinks path={path} />
+          </Suspense>
         )}
       </div>
     </header>

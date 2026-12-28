@@ -2,8 +2,8 @@ import { expect, it } from 'vitest';
 import { compare, dailySeed, deal, decodeChallenge, encodeChallenge, judge, LIMIT_MS, score } from './engine';
 import { puzzles } from './puzzles';
 
-it('deals the same five rounds in every time zone, with one counterexample each', () => {
-  expect(dailySeed(new Date('2026-12-25T02:30:00+05:30'))).toBe(20261224);
+it('deals the same five rounds to everyone on a date, which begins at their own midnight, with one counterexample each', () => {
+  expect(dailySeed(new Date(2026, 11, 25, 0, 1))).toBe(20261225);
   // A v1 challenge must still work across releases.
   expect(deal(20261224).map((r) => [r.title, r.answer])).toEqual([
     ['Positive sum', 1], ['Strict order', 3], ['Longest run', 2], ['Zero-sum slice', 2], ['Inversion count', 1],

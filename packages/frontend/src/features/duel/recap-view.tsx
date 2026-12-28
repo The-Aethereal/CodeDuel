@@ -211,7 +211,7 @@ export function RecapView({ code, initial, moment }: { code: string; initial: Du
         }
         locked={
           signedOut ? (
-            <EmptyState className="code-locked" title="Sign in to read the code" action={<ButtonLink href={`/login?next=${encodeURIComponent(next)}`}>Sign in</ButtonLink>}>
+            <EmptyState className="code-locked" title="Sign in to read the code" action={<div className="actions"><ButtonLink href={`/signup?next=${encodeURIComponent(next)}`}>Create an account</ButtonLink><ButtonLink variant="ghost" href={`/login?next=${encodeURIComponent(next)}`}>Sign in</ButtonLink></div>}>
               Both solutions and the full replay are open to anyone with an account.
             </EmptyState>
           ) : recap.code_locked ? (

@@ -126,9 +126,14 @@ export function Lobby({ view, meId, onView }: { view: DuelView; meId: string | n
             Take the seat
           </Button>
         ) : (
-          <ButtonLink variant="primary" size="lg" href={`/login?next=/duels/${view.code}`}>
-            Sign in to join
-          </ButtonLink>
+          <>
+            <ButtonLink variant="primary" size="lg" href={`/signup?next=/duels/${view.code}`}>
+              Create an account to join
+            </ButtonLink>
+            <ButtonLink variant="ghost" size="lg" href={`/login?next=/duels/${view.code}`}>
+              Sign in
+            </ButtonLink>
+          </>
         )}
         <p role="status">{waiting}</p>
       </div>

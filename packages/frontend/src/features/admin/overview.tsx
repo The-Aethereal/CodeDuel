@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowSquareOut, Pause, Play } from '@phosphor-icons/react';
-import { VERDICT_META, type AdminOverview, type QueueCounts } from '@codeduel/shared';
+import { VERDICT_META, type AdminOverview, type Funnel, type QueueCounts } from '@codeduel/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { HourlyChart } from '@/components/charts/hourly-chart';
 import { PageHeader } from '@/components/page-header';
@@ -15,6 +15,44 @@ import { formatAgo, formatCount, formatPercent, plural } from '@/lib/format';
 import { adminApi, keys, useOverview } from '@/lib/queries';
 
 const QUEUE_NAMES: Record<string, string> = { 'submission-queue': 'Submissions', 'run-queue': 'Runs', 'duel-clock': 'Duel clock' };
+
+/** How far new players get, and whether they come back. Counted from our own tables, nothing else is recorded. */
+function Newcomers({ recent, all }: AdminOverview['funnel']) {
+  const share = (n: number, of: number) => (of ? `${formatCount(n)} (${formatPercent(n, of, 0)})` : '-');
+  const rows: [string, (f: Funnel) => string][] = [
+    ['Signed up', (f) => formatCount(f.signups)],
+    ['Solved a problem', (f) => share(f.solved, f.signups)],
+    ['Finished a duel or a run', (f) => share(f.dueled, f.signups)],
+    ['Solved something on a later day', (f) => share(f.returned, f.signups)],
+    ['Came back the next day', (f) => share(f.next_day.came, f.next_day.of)],
+    ['Came back in the second week', (f) => share(f.after_a_week.came, f.after_a_week.of)],
+  ];
+  return (
+    <>
+      <div className="desk-scroll">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Step</th>
+              <th className="r">Last 30 days</th>
+              <th className="r">Ever</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([label, value]) => (
+              <tr key={label}>
+                <td>{label}</td>
+                <td className="num r whitespace-nowrap">{value(recent)}</td>
+                <td className="num r whitespace-nowrap">{value(all)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="hint">The last two rows count only accounts that can tell: two days or two weeks old, and with their first day on record. Days are the player&rsquo;s own.</p>
+    </>
+  );
+}
 
 function Queues({ queues }: { queues: QueueCounts[] }) {
   const qc = useQueryClient();
@@ -173,6 +211,10 @@ export function Overview() {
           </div>
         ))}
       </dl>
+      <section className="desk-section">
+        <h2 className="h2">New players</h2>
+        <Newcomers recent={data.funnel.recent} all={data.funnel.all} />
+      </section>
       <section className="desk-section">
         <div className="desk-section-head">
           <h2 className="h2">Queues</h2>

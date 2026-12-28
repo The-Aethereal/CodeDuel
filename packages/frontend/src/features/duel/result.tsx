@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowRight } from '@phosphor-icons/react';
-import { shownName, type DuelView, type DuelPlayer } from '@codeduel/shared';
+import { nextTier, shownName, tierFor, type DuelPlayer, type DuelView } from '@codeduel/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -157,6 +157,12 @@ export function ResultSummary({ view, meId, onView }: { view: DuelView; meId: st
                 <span className="result-rating num">{formatRating(p.rating)}</span>
                 <span className="num">{formatDelta(p.rating_change!)}</span>
               </p>
+              {p.id === me?.id && (
+                <p className="hint">
+                  {tierFor(p.rating).name}
+                  {nextTier(p.rating) && `, ${nextTier(p.rating)!.points} points to ${nextTier(p.rating)!.name}`}
+                </p>
+              )}
             </div>
           ))}
         </div>

@@ -288,8 +288,7 @@ export function mountSprint(root: HTMLElement) {
       info.append(friend);
       if (first && new URLSearchParams(location.search).has('challenge')) error.textContent = 'That challenge link is invalid. You can still play today\u2019s sprint.';
     }
-    const date = new Date().toISOString().slice(0, 10);
-    info.append(el('p', 'hint', challenge ? 'Friendly match. Unrated.' : `${date} UTC. Your daily best stays on this device. Unrated.`));
+    info.append(el('p', 'hint', challenge ? 'Friendly match. Unrated.' : 'New bugs every day at midnight. Your daily best stays on this device. Unrated.'));
     page.append(hero, info);
     show('start', page, !first);
   }
@@ -440,7 +439,9 @@ export function mountSprint(root: HTMLElement) {
     const top = el('section', 'sprint-result');
     const head = el('div', 'sprint-head');
     const actions = el('div', 'actions');
-    actions.append(button(mode === 'practice' ? 'New practice set' : 'Play again', () => start(mode, opponent), { variant: 'primary' }),
+    // On the site, and only for visitors: the offline game has nowhere to go, and players know the way.
+    const visitor = /^https?:$/.test(location.protocol) && !readLocal('cd-signed-in');
+    actions.append(button(mode === 'practice' ? 'New practice set' : 'Play again', () => start(mode, opponent), { variant: visitor ? 'secondary' : 'primary' }),
       button('Back to start', () => home()));
     const words = el('div');
     words.append(el('h1', 'display-2', label),
@@ -452,6 +453,20 @@ export function mountSprint(root: HTMLElement) {
     page.append(top);
 
     const lower = el('section', 'sprint-lower');
+    if (visitor) {
+      const offer = el('div', 'sprint-next');
+      const go = el('a', 'btn');
+      go.href = '/signup';
+      go.dataset.variant = 'primary';
+      const face = el('span', 'btn-face');
+      face.append(el('span', 'btn-label', 'Create an account'));
+      go.append(face);
+      const words = el('div');
+      words.append(el('h2', 'h2', 'Now write one yourself'),
+        el('p', 'muted', 'In a duel you write the program, against another player or the recording of one. The first correct one wins. An account is free.'));
+      offer.append(words, go);
+      lower.append(offer);
+    }
     if (timed) {
       const share = el('div');
       const isWeb = location.protocol === 'https:' || location.protocol === 'http:';

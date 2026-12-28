@@ -9,7 +9,7 @@ export default function SignupPage() {
     <>
       <div>
         <h1 className="h1 auth-title">Create your account</h1>
-        <p className="auth-lede">You start at 1200, provisional until you have played a few rated duels.</p>
+        <p className="auth-lede">Free, and done in a minute. Next you solve one easy problem, and then you play your first duel.</p>
       </div>
       <ProviderError />
       <ProviderButtons />
