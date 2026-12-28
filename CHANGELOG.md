@@ -35,6 +35,7 @@ Versions follow [Semantic Versioning](https://semver.org).
   leaderboard after a duel are always up to date
 - Signing in no longer holds up everyone else's requests while a password is checked
 - A burst of submissions no longer slows the whole site down, and a single one starts sooner
+- A profile costs the same however many submissions everyone else has made
 
 ## 2.1.0 (2026-12-24)
 
