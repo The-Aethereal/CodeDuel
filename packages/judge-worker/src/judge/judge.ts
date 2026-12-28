@@ -7,7 +7,8 @@ import { ArtifactCache } from './cache';
 import { clip } from './text';
 import { classify, type ProgramFailure } from './verdict';
 
-const COMPILE = { memoryMb: 1536, workDirMb: 256, cpus: 2, pids: 256, lifetimeS: 60 } as const;
+/** Compiling takes at most half a minute. The rest of its life a container may spend waiting for a program. */
+const COMPILE = { memoryMb: 1536, workDirMb: 256, cpus: 2, pids: 256, lifetimeS: 660 } as const;
 const COMPILE_TIME_MS = 30_000;
 const COMPILE_OUTPUT_BYTES = 16 * 1024;
 const MAX_ARTIFACT_BYTES = 64 * 1024 * 1024;
@@ -116,7 +117,7 @@ export class Judge {
     if (cached) return cached;
 
     const stop = compileDuration.startTimer({ language });
-    const sandbox = await this.host.open({ ...COMPILE, image });
+    const sandbox = await this.host.openPrepared({ ...COMPILE, image });
     try {
       await sandbox.put(runner.source, Buffer.from(source));
       const r = await sandbox.exec({

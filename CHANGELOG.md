@@ -34,6 +34,7 @@ Versions follow [Semantic Versioning](https://semver.org).
 - Profiles, the leaderboard, problems and live duels are answered from memory for a few seconds. Your own profile and the
   leaderboard after a duel are always up to date
 - Signing in no longer holds up everyone else's requests while a password is checked
+- A burst of submissions no longer slows the whole site down, and a single one starts sooner
 
 ## 2.1.0 (2026-12-24)
 

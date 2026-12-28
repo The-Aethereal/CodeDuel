@@ -109,6 +109,11 @@ export class Sandbox {
     }
   }
 
+  /** False once the container has ended or its connection has dropped. */
+  get usable(): boolean {
+    return this.failure === null;
+  }
+
   async put(path: string, data: Buffer, mode = 0o600): Promise<void> {
     this.expect(await this.request(encodePut(path, data, mode), REPLY_GRACE_MS), 'K');
   }

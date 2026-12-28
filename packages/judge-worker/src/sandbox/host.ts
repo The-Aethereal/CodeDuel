@@ -51,6 +51,13 @@ const LABEL = {
 const UID = 10001;
 const MB = 1024 * 1024;
 const START_TIMEOUT_MS = 30_000;
+/**
+ * A quarter of what other containers get when the CPU is short, and all of it when it is not. On a host
+ * that also runs the site, a burst of compilers would otherwise make every page wait.
+ */
+const CPU_SHARES = 256;
+/** A spare is thrown away this long before its runner would end by itself. */
+const SPARE_MARGIN_S = 30;
 /** A worker that just started may not have sent its first heartbeat yet. */
 const ORPHAN_GRACE_S = 60;
 const SECCOMP = JSON.stringify(seccompProfile);
@@ -61,6 +68,8 @@ export class SandboxHost {
   private readonly live = new Set<Sandbox>();
   private readonly images = new Map<ImageName, Promise<Image>>();
   private closed = false;
+  /** One started container nobody has used yet, for the options asked for last. */
+  private spare: { key: string; until: number; sandbox: Promise<Sandbox> } | null = null;
 
   constructor(private readonly opts: HostOptions) {
     // Without options dockerode follows DOCKER_HOST (unix, npipe or tcp) and platform defaults.
@@ -116,6 +125,32 @@ export class SandboxHost {
     } catch (err) {
       throw new Error(`Cannot reach Docker (${(err as Error).message}). Is it running, and is DOCKER_HOST right?`);
     }
+  }
+
+  /**
+   * Like `open`, but hands out a container that is already running when there is one, and starts the next.
+   * That hides a third of a second from whoever submits to an idle judge. Every container still serves
+   * one caller and is then gone; only the starting happens earlier.
+   */
+  async openPrepared(o: SandboxOptions): Promise<Sandbox> {
+    const key = JSON.stringify(o);
+    const ready = this.spare?.key === key && this.spare.until > Date.now() ? this.spare.sandbox : null;
+    if (this.spare && !ready) this.dropSpare();
+    this.spare = null;
+    const sandbox = (await ready?.catch(() => null)) ?? null;
+    const opened = sandbox?.usable ? sandbox : await this.open(o);
+    // After the one that is needed now, so that it never delays anyone.
+    if (!this.spare && !this.closed) {
+      const next = this.open(o);
+      next.catch(() => undefined); // whoever would have used it opens their own
+      this.spare = { key, until: Date.now() + (o.lifetimeS - SPARE_MARGIN_S) * 1000, sandbox: next };
+    }
+    return opened;
+  }
+
+  private dropSpare(): void {
+    void this.spare?.sandbox.then((s) => s.close(), () => undefined);
+    this.spare = null;
   }
 
   async open(o: SandboxOptions): Promise<Sandbox> {
@@ -178,6 +213,7 @@ export class SandboxHost {
         // Equal to Memory means no swap.
         MemorySwap: memory,
         NanoCpus: Math.round(o.cpus * 1e9),
+        CpuShares: CPU_SHARES,
         // One rather than zero: see run_child() in runner.c.
         Ulimits: [{ Name: 'core', Soft: 1, Hard: 1 }],
         // The protocol goes through the attached stream; do not also write it to disk.

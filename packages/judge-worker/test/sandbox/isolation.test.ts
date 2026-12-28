@@ -225,3 +225,31 @@ describe('cleanup', () => {
     }
   });
 });
+
+describe('containers started ahead', () => {
+  const options = { image: 'judge-native', memoryMb: 64, workDirMb: 8, cpus: 1, pids: 16, lifetimeS: 120 } as const;
+  const mark = async (s: Awaited<ReturnType<typeof host.openPrepared>>, name: string) => s.put('mark', Buffer.from(name));
+
+  it('serve one caller each, however many ask together', async () => {
+    const all = [await host.openPrepared(options), ...(await Promise.all([1, 2, 3].map(() => host.openPrepared(options))))];
+    expect(new Set(all).size).toBe(4);
+    for (const [i, s] of all.entries()) {
+      await expect(s.get('mark')).rejects.toThrow(); // nothing of anybody else's
+      await mark(s, String(i));
+    }
+    expect(await Promise.all(all.map(async (s) => (await s.get('mark')).toString()))).toEqual(['0', '1', '2', '3']);
+    await Promise.all(all.map((s) => s.close()));
+  });
+
+  it('are replaced when they have ended before anyone needed them', async () => {
+    const before = new Set((await mine()).split('\n'));
+    const first = await host.openPrepared({ ...options, pids: 17 });
+    await expect.poll(async () => (await mine()).split('\n').filter((id) => id && !before.has(id)).length, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
+    for (const id of (await mine()).split('\n')) if (id && !before.has(id)) await docker('kill', id).catch(() => '');
+    await expect.poll(() => first.usable, { timeout: 15_000 }).toBe(false);
+    const next = await host.openPrepared({ ...options, pids: 17 });
+    await mark(next, 'works');
+    expect((await next.get('mark')).toString()).toBe('works');
+    await next.close();
+  });
+});
