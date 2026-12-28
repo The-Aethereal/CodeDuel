@@ -50,6 +50,7 @@ Versions follow [Semantic Versioning](https://semver.org).
 - The arena says what the ranks and the range are, and how many points are left to the next rank. So does a rated result
 - A profile called the rank of all time "this season"
 - Administrators see how many new players take each step and come back
+- Names such as "admin" or "support" can no longer be taken
 - A button of a dialog no longer does nothing when it lies above the divider between two panes
 
 ## 2.1.0 (2026-12-24)
