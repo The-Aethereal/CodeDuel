@@ -5,7 +5,7 @@
   "license": "MIT",
   "description": "Real-time 1v1 competitive programming: ranked duels, a sandboxed judge and code replay.",
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.13"
   },
   "workspaces": [
     "packages/*"
