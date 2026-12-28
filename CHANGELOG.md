@@ -12,6 +12,8 @@ Versions follow [Semantic Versioning](https://semver.org).
 - Claiming a win waits for the verdict on what the absent player had already submitted, for at most five minutes
 - A duel that runs across the end of a season counts for the new one, so final standings stay final, and a rating won at
   that very moment is no longer lost
+- Practice waiting to be judged no longer keeps a player from submitting in a duel, a rejudge by an administrator does not
+  hold up its authors, and one person can have three runs at a time, so nobody fills the queue for everyone
 
 ## 2.1.0 (2026-12-24)
 

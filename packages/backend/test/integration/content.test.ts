@@ -125,6 +125,13 @@ describe('authoring', () => {
       return [x.submissions_count, x.accepted_count];
     };
     const solved = async () => (await prisma.user.findUniqueOrThrow({ where: { id: c.user.id } })).problems_solved_count;
+    // Three attempts from yesterday, about to be judged again.
+    const patient = await actor(s);
+    const q = await problem();
+    for (let i = 0; i < 3; i++) await judge(s, await submit(s, patient, q.id), 'wrong_answer');
+    await prisma.submission.updateMany({ where: { user_id: patient.user.id }, data: { submitted_at: new Date(Date.now() - 86_400_000) } });
+    expect((await call(s, admin, 'post', `/api/admin/problems/${q.id}/rejudge`)).body).toEqual({ requeued: 3 });
+    await submit(s, patient, q.id); // does not have to wait for them
     expect(await counters()).toEqual([3, 2]);
 
     const res = await call(s, admin, 'post', `/api/admin/problems/${p.id}/rejudge`);
@@ -141,6 +148,19 @@ describe('authoring', () => {
 });
 
 describe('runs', () => {
+  it('leave room for everyone else', async () => {
+    const [u, other] = [await actor(s), await actor(s)];
+    const code = { language: 'python', source: 'x' };
+    const run = (who: Actor) => call(s, who, 'post', '/api/runs', { mode: 'stress', ...code, brute: code, generator: code });
+    const burst = await Promise.all(Array.from({ length: 12 }, () => run(u)));
+    const taken = burst.filter((r) => r.status === 202).map((r) => (r.body as { run_id: string }).run_id);
+    expect(taken.length).toBeLessThanOrEqual(3); // together they may all see each other and back off, never slip past
+    for (let i = taken.length; i < 3; i++) taken.push(((await run(u)).body as { run_id: string }).run_id);
+    expect(codeOf(await run(u))).toBe('TOO_MANY_IN_FLIGHT');
+    expect((await run(other)).status).toBe(202);
+    await s.ctx.redis.set(redisKeys.run(taken[0]!), JSON.stringify({ id: taken[0], status: 'done' } as RunResult), 'EX', 60);
+    expect((await run(u)).status).toBe(202);
+  });
   it('are stored before queueing and visible to their owner only', async () => {
     const [u, other] = [await actor(s), await actor(s)];
     const p = await problem();

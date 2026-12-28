@@ -75,6 +75,14 @@ describe('lobby', () => {
 });
 
 describe('duel submissions', () => {
+  it('are not held up by practice that is waiting to be judged', async () => {
+    const other = await problem({ difficulty: 'hard' });
+    for (let i = 0; i < 3; i++) await submit(s, a, other.id);
+    expect(codeOf(await submitRaw(a, { problem_id: other.id }))).toBe('TOO_MANY_IN_FLIGHT');
+    const { code } = await liveDuel(s, a, b);
+    for (let i = 0; i < 3; i++) await submit(s, a, p.id, code);
+    expect(codeOf(await submitRaw(a, { duel_code: code }))).toBe('TOO_MANY_IN_FLIGHT');
+  });
   it('are refused before the start, without naming the problem', async () => {
     const code = await lobby(s, a, b);
     expect(codeOf(await submitRaw(a, { duel_code: code }))).toBe('DUEL_NOT_RUNNING');
