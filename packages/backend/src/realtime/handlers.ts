@@ -7,6 +7,7 @@ import type { Ctx } from '../context';
 import { authenticateToken } from '../http/auth';
 import { heartbeat } from '../jobs/matchmaker';
 import { consume } from '../lib/redis';
+import { assertStorable } from '../lib/text';
 import { assertCanView } from '../modules/duelAccess';
 import type { IoSocket } from './io';
 import { syncDuel } from './presence';
@@ -43,6 +44,7 @@ async function liveDuelFor(userId: string, code: string) {
 
 async function saveSnapshot(ctx: Ctx, userId: string, raw: unknown) {
   const { code, language, source } = snapshotSchema.parse(raw);
+  assertStorable(source);
   const key = `duel:snap:${code}:${userId}`;
   // Slightly under the client's interval, so timer jitter does not drop every other snapshot. The key
   // is per user, so several tabs share one allowance.

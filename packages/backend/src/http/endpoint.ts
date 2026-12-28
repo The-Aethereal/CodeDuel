@@ -1,6 +1,7 @@
 import express, { type Request, type Response, type Router } from 'express';
 import { z } from 'zod';
 import type { Ctx } from '../context';
+import { assertStorable } from '../lib/text';
 import type { AuthUser } from '../lib/tokens';
 import { resolveUser, type AuthLevel } from './auth';
 import { clientIp, DEFAULT_LIMIT, enforce, GUEST_LIMIT, type RateLimit } from './rateLimit';
@@ -53,6 +54,7 @@ export class Api {
       const query = e.query?.parse(req.query);
       if (e.body) await new Promise<void>((ok, fail) => parseJson(req, res, (err?: unknown) => (err ? fail(err) : ok())));
       const body = e.body?.parse(req.body ?? {});
+      assertStorable([params, query, body]);
       const result = await e.handler({
         user: user as UserFor<A>, body: body as Out<B>, query: query as Out<Q>, params: params as Out<P>, req, res,
       });

@@ -44,6 +44,26 @@ describe('hidden test data', () => {
   });
 });
 
+describe('input that cannot be stored', () => {
+  it('is the sender\'s error, not ours', async () => {
+    const u = await actor(s);
+    const p = await problem();
+    for (const ch of ['\u0000', '\ud800']) {
+      const text = `x${ch}`;
+      const all = await Promise.all([
+        call(s, u, 'post', '/api/submissions', { problem_id: p.id, language: 'cpp', source_code: text }),
+        call(s, u, 'patch', '/api/users/me', { bio: text }),
+        call(s, u, 'post', '/api/runs', { mode: 'custom', language: 'cpp', source: 'x', inputs: [text] }),
+        http(s).post('/api/auth/login').send({ identifier: text, password: 'whatever1' }),
+      ]);
+      expect(all.map((r) => [r.status, codeOf(r)])).toEqual(all.map(() => [400, 'VALIDATION']));
+    }
+    for (const path of ['/api/problems?search=%00', '/api/problems?tags=%00', '/api/users/%00']) expect((await http(s).get(path)).status, path).toBe(400);
+    const fine = 'नमस्ते 你好 🤺';
+    expect((await call(s, u, 'patch', '/api/users/me', { bio: fine })).body).toEqual({ bio: fine });
+  });
+});
+
 describe('problem browsing', () => {
   it('filters, sorts and reports solve state', async () => {
     const u = await actor(s);

@@ -15,6 +15,7 @@ Versions follow [Semantic Versioning](https://semver.org).
 - Practice waiting to be judged no longer keeps a player from submitting in a duel, a rejudge by an administrator does not
   hold up its authors, and one person can have three runs at a time, so nobody fills the queue for everyone
 - The recording of a long duel runs to its end. It used to stop after 40 minutes of typing
+- Text that cannot be stored, such as a NUL character, is refused with a clear message instead of an error on our side
 
 ## 2.1.0 (2026-12-24)
 
