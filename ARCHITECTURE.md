@@ -75,7 +75,8 @@ change only in the transaction that stores it.
 
 "Run" requests (samples, custom input, stress tests) use a separate queue with their own slots, so people
 experimenting do not delay submissions. Their results live in Redis for 15 minutes. In both queues somebody in a duel
-comes first, then practice; stress tests and rejudges come last. While a program waits, its author sees how many the
+comes first, then practice; stress tests and rejudges come last, and even in a duel a stress test lets the opponent's
+samples go first. While a program waits, its author sees how many the
 judge takes before it.
 
 ## Duels

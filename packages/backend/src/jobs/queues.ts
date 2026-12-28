@@ -27,7 +27,7 @@ export type Queues = ReturnType<typeof createQueues>;
 
 /** BullMQ serves jobs without a priority first, then ascending numbers. Someone against a clock never waits behind practice. */
 const PRIORITY = { duel: undefined, practice: 10, rejudge: 100 } as const;
-const RUN_PRIORITY = { duel: undefined, practice: 10, stress: 20 } as const;
+const RUN_PRIORITY = { duel: undefined, duelStress: 5, practice: 10, stress: 20 } as const;
 
 /** `requeue` clears a finished job with the same id first; BullMQ would otherwise ignore the new one. */
 export async function enqueueSubmission(ctx: Ctx, id: string, kind: keyof typeof PRIORITY, requeue = false): Promise<void> {
@@ -52,7 +52,9 @@ export async function jobsAhead(ctx: Ctx, name: typeof QUEUES.submissions | type
   const [wait, prioritized] = [queue.toKey('wait'), queue.toKey('prioritized')];
   try {
     // BullMQ adds on the left and takes from the right; jobs with a priority come after all of those.
-    const [length, place, rank] = await Promise.all([ctx.redis.llen(wait), ctx.redis.lpos(wait, id), ctx.redis.zrank(prioritized, id)]);
+    // Read in one step: a job that arrives in between would make the numbers disagree.
+    const replies = await ctx.redis.multi().llen(wait).lpos(wait, id).zrank(prioritized, id).exec();
+    const [length, place, rank] = replies!.map(([, value]) => value) as [number, number | null, number | null];
     if (place !== null) return length - 1 - place;
     return rank === null ? null : length + rank;
   } catch {

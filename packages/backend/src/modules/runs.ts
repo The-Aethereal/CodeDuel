@@ -54,7 +54,10 @@ export function runRoutes(api: Api, ctx: Ctx): void {
           .exec();
         if (!(await withinShare(ctx, user.id))) throw new DomainError('TOO_MANY_IN_FLIGHT', 'Wait for your earlier runs to finish', 429);
         const duel = await runningDuelOf(user.id);
-        await enqueueRun(ctx, { runId: id, userId: user.id, payload: body }, duel?.live && !duel.over ? 'duel' : body.mode === 'stress' ? 'stress' : 'practice');
+        const inDuel = duel?.live && !duel.over;
+        // A stress test can hold a slot for 45 seconds, so even in a duel it lets the opponent's samples go first.
+        const kind = body.mode === 'stress' ? (inDuel ? 'duelStress' : 'stress') : inDuel ? 'duel' : 'practice';
+        await enqueueRun(ctx, { runId: id, userId: user.id, payload: body }, kind);
       } catch (err) {
         await ctx.redis.srem(activeKey(user.id), id).catch(() => undefined);
         if (err instanceof DomainError) {

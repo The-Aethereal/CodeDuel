@@ -230,7 +230,8 @@ describe('runs', () => {
     expect([await ahead(x, stress), await ahead(y, custom)]).toEqual([1, 0]);
     await liveDuel(s, a, b);
     const [first, second] = [await run(a, { mode: 'custom', inputs: ['1'] }), await run(b, { mode: 'custom', inputs: ['1'] })];
-    expect([await ahead(a, first), await ahead(b, second), await ahead(y, custom), await ahead(x, stress)]).toEqual([0, 1, 2, 3]);
+    const theirStress = await run(a, { mode: 'stress', brute: code, generator: code });
+    expect([await ahead(a, first), await ahead(b, second), await ahead(a, theirStress), await ahead(y, custom), await ahead(x, stress)]).toEqual([0, 1, 2, 3, 4]);
 
     const p = await problem();
     const [one, two] = [await submit(s, x, p.id), await submit(s, y, p.id)];
