@@ -34,6 +34,7 @@ Low: a rough edge.
 | 22 | `scripts/build-sprint.mjs` fails on Node 22.12, which `package.json` allowed | `node scripts/build-sprint.mjs` | Low | Fixed: 22.13 |
 | 23 | A backup restored as the deployment guide described leaves newer tables behind, and the next deployment fails | Migrate a copy forward, `pg_restore --clean` an older dump, migrate again | High | Fixed: `deploy/restore.sh` |
 | 24 | A browser that crashes while someone types without a pause loses everything since the last one | Type steadily, crash the tab, open the page again | High | Fixed: saved every 400 ms |
+| 25 | `deploy.sh` forgets ports given on its first run, so the next deployment publishes the site on 80 and 443 | Deploy with `HTTP_PORT=127.0.0.1:18080`, then run `deploy.sh` again | Medium | Fixed: kept in `deploy/.env` |
 
 An independent review of the fixes found more, in the fixes themselves. All were confirmed, by a failing test where the
 behaviour can be tested, and corrected before the pull request: signed-in people counted per address on public pages;

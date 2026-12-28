@@ -9,7 +9,7 @@ integration (45 s), sandbox (90 s), production build and `npm run e2e` pass. `sc
 
 | PR | Branch | State |
 |---|---|---|
-| 1. Launch blockers | `fix/launch-blockers` | in progress |
+| 1. Launch blockers | `fix/launch-blockers` | in review |
 | 2. Performance | `perf/launch-load` | not started |
 | 3. Ghost duels | `feat/ghost-duels` | not started |
 | 4. First impression and coming back | `feat/first-visit` | not started |
@@ -54,7 +54,7 @@ contact the owner (`CONTACT_EMAIL`, hidden until set).
 - [x] Closed seasons stay final; no lost rating or deadlock in the reset
 - [x] Bug hunt over every area, plus backup restore and rollback
 - [x] Password reset, account deletion, privacy page, contact
-- [ ] Reviewed by a fresh subagent, screens checked at 1440 and 390 px, pull request open
+- [x] Reviewed by a fresh subagent, screens checked at 1440 and 390 px, pull request open
 
 ## PR 2. Performance
 

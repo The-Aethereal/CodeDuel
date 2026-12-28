@@ -28,6 +28,7 @@ Versions follow [Semantic Versioning](https://semver.org).
   failed on them
 - Your code is saved while you type. It used to wait for a pause, so a browser that crashed took everything since the
   last one along
+- `deploy.sh` remembers the ports it was first given instead of moving the site to 80 and 443 on the next run
 
 ## 2.1.0 (2026-12-24)
 
