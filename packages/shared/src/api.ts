@@ -23,6 +23,7 @@ export interface SessionUser {
   id: string; username: string; email: string; role: Role; rating: number; rd: number;
 }
 export interface AuthSession { access_token: string; expires_in: number; user: SessionUser }
+export interface SiteInfo { password_reset: boolean; contact_email: string | null }
 export interface PlayerBrief { id: string; username: string; rating: number; rd: number }
 
 export interface Tag { id: string; name: string }

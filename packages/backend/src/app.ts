@@ -9,6 +9,7 @@ import type { Ctx } from './context';
 import { Api } from './http/endpoint';
 import { errorHandler, notFoundHandler } from './http/errors';
 import { httpDuration } from './metrics';
+import { accountRoutes } from './modules/account';
 import { adminRoutes } from './modules/admin';
 import { adminProblemRoutes } from './modules/adminProblems';
 import { authRoutes } from './modules/auth';
@@ -64,7 +65,7 @@ export function createApp(ctx: Ctx): Express {
   app.use(opsRoutes(ctx));
   const api = new Api(ctx);
   for (const register of [
-    authRoutes, oauthRoutes, userRoutes, problemRoutes, adminProblemRoutes, submissionRoutes, runRoutes, duelRoutes, matchmakingRoutes,
+    authRoutes, oauthRoutes, accountRoutes, userRoutes, problemRoutes, adminProblemRoutes, submissionRoutes, runRoutes, duelRoutes, matchmakingRoutes,
     leaderboardRoutes, adminRoutes,
   ]) {
     register(api, ctx);

@@ -211,6 +211,12 @@ containers that have exited, and every minute the workers remove those whose own
 - **Refresh token:** random, in an `httpOnly` cookie, stored as a hash. Each use replaces it. Presenting one that
   was already replaced means it was copied, and ends all sessions descended from that sign-in. A 10-second grace
   period keeps two tabs that wake up together from triggering this.
+- **Password reset** sends a link that works once, for 30 minutes, and only the newest one does. The token follows the
+  `#`, so it reaches no log; Redis holds its hash. The answer and its timing are the same whether or not the account
+  exists. Without SMTP settings nothing of this is shown.
+- **Deleting an account** erases the person and keeps the row. Rooms, results and season tables refer to it, and deleting
+  it would take the opponents' history along, because a room hangs on its host. The name, address, code, recordings and
+  practice go; a placeholder that is suspended for good stays.
 - **Bans** take effect at once: sessions are revoked, sockets closed, and a flag in Redis covers access tokens
   that are still valid. The admin role is checked against the database on every use.
 - **Rate limits** live in Redis and count against the narrowest identity there is: the user, the session on a refresh,

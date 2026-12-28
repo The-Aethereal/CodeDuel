@@ -21,6 +21,9 @@ Versions follow [Semantic Versioning](https://semver.org).
 - The recap of a closed lobby says so, and "try again in 30 s" is no longer said twice
 - A double click no longer sends something twice. It could open two lobbies, or leave the queue it had just joined
 - Losing the connection shows at once, and a button pressed without one says so instead of sending minutes later
+- Forgot your password? A link by email sets a new one, once the owner has set up SMTP
+- Delete your account under Settings. Your name, email, code and recordings go; your opponents keep their results
+- A page on what is stored, who can see it and for how long, and a way to contact the owner, both in the footer
 
 ## 2.1.0 (2026-12-24)
 

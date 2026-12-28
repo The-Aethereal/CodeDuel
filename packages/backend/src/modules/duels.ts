@@ -77,7 +77,7 @@ async function recap(code: string, userId: string | undefined): Promise<DuelReca
       attempts: subs.length, best_passed: best?.passed_tests ?? 0, total_tests: best?.total_tests ?? 0,
       solved_at_ms: solved ? at(solved.submitted_at) : null,
       best: best ? { language: best.language, status: best.status, exec_time_ms: best.exec_time_ms, memory_used_mb: best.memory_used_mb } : null,
-      source_code: userId && !code_locked ? (best?.source_code ?? null) : null,
+      source_code: userId && !code_locked ? best?.source_code || null : null, // empty once its author has deleted their account
     };
   });
 

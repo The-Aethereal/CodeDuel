@@ -26,6 +26,11 @@ const schema = z.object({
   DISCORD_CLIENT_SECRET: z.string().optional(),
   GITLAB_CLIENT_ID: z.string().optional(),
   GITLAB_CLIENT_SECRET: z.string().optional(),
+  /** For password reset: where to send mail (smtp://user:password@host:587) and as whom. Without both it is not offered. */
+  SMTP_URL: z.string().optional(),
+  MAIL_FROM: z.string().optional(),
+  /** Shown to players who need help. */
+  CONTACT_EMAIL: z.email().optional(),
   /** Multiplies every rate limit. Load and integration tests raise it; the limiter code still runs. */
   RATE_LIMIT_SCALE: z.coerce.number().positive().default(1),
 });

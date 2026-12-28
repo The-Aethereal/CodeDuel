@@ -14,7 +14,7 @@ import { FieldError } from '../http/errors';
 import { clientIp, enforce, type RateLimit } from '../http/rateLimit';
 import { ACCESS_TTL_SECONDS, hashToken, newOpaqueToken, signToken } from '../lib/tokens';
 
-const BCRYPT_COST = 11;
+export const BCRYPT_COST = 11;
 const REFRESH_COOKIE = 'cd_refresh';
 const REFRESH_TTL_MS = 30 * 86_400_000;
 /** Two tabs waking up together both present the same token; within this window that is not theft. */
@@ -49,6 +49,7 @@ export const toSessionUser = (u: Pick<User, keyof typeof sessionSelect>): Sessio
 export const cookieOptions = (ctx: Ctx): CookieOptions => ({
   httpOnly: true, sameSite: 'lax', secure: ctx.config.NODE_ENV === 'production', path: '/api/auth',
 });
+export const forgetRefreshCookie = (ctx: Ctx, res: Response) => res.clearCookie(REFRESH_COOKIE, cookieOptions(ctx));
 const refreshCookie = (req: Request) => parseCookie(req.headers.cookie ?? '')[REFRESH_COOKIE];
 const unauthenticated = (message: string) => new DomainError('UNAUTHENTICATED', message, 401);
 

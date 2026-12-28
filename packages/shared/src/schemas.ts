@@ -79,6 +79,14 @@ export const changePasswordSchema = z.object({
   current_password: z.string().min(1).max(200).optional(),
   new_password: passwordSchema,
 });
+export const forgotPasswordSchema = z.object({ email: z.string().trim().toLowerCase().pipe(z.email('Enter an email address').max(255)) });
+export const resetPasswordSchema = z.object({ token: z.string().regex(/^[\w-]{43}$/, 'This link is not complete'), new_password: passwordSchema });
+export const deleteAccountSchema = z.object({
+  /** Typed out, so that nobody deletes an account by a stray click. */
+  username: z.string().trim().min(1).max(50),
+  /** Left out only by accounts that have no password. */
+  password: z.string().min(1).max(200).optional(),
+});
 export const providerParam = z.object({ provider: z.enum(PROVIDERS.map((p) => p.id)) });
 export const startOAuthSchema = z.object({
   /** A path on this site, never another address. */

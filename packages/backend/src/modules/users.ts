@@ -14,7 +14,7 @@ const RATING_POINTS = 200;
 async function profile(username: string): Promise<Profile> {
   const id = await findUserId('username', username);
   const user = id && (await prisma.user.findUnique({ where: { id } }));
-  if (!user) throw notFound('User');
+  if (!user || user.deleted_at) throw notFound('User');
   const yearAgo = new Date(Date.now() - 365 * 86_400_000);
 
   const [rank, results, [subs], difficulties, days, activity, tags, ratings, recentSubs, recentDuels, achievements] = await Promise.all([

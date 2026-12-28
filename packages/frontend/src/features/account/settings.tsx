@@ -16,6 +16,7 @@ import { api } from '@/lib/api';
 import { setPreferences, usePreferences } from '@/lib/preferences';
 import { keys, useLogout, useProfile } from '@/lib/queries';
 import { useSession } from '@/lib/use-session';
+import { DeleteAccount } from './delete-account';
 import { SignInMethods, useConnectOutcome, useSignInMethods } from './sign-in-methods';
 
 const SECTIONS = [
@@ -25,6 +26,7 @@ const SECTIONS = [
   ['editor', 'Editor'],
   ['sound', 'Sound'],
   ['shortcuts', 'Keyboard shortcuts'],
+  ['data', 'Your data'],
 ] as const;
 
 function Section({ id, note, wide = false, children }: { id: (typeof SECTIONS)[number][0]; note?: string; wide?: boolean; children: ReactNode }) {
@@ -176,7 +178,7 @@ export function Settings() {
       <PageHeader title="Settings" />
       <div className="settings">
         <nav aria-label="Settings" className="settings-nav">
-          {SECTIONS.filter(([id]) => user || id !== 'security').map(([id, title]) => (
+          {SECTIONS.filter(([id]) => user || (id !== 'security' && id !== 'data')).map(([id, title]) => (
             <a key={id} href={`#${id}`}>
               {title}
             </a>
@@ -203,6 +205,11 @@ export function Settings() {
           <Section id="shortcuts" wide>
             <ShortcutList hideAdmin={user?.role !== 'admin'} />
           </Section>
+          {user && (
+            <Section id="data">
+              <DeleteAccount username={user.username} admin={user.role === 'admin'} />
+            </Section>
+          )}
         </div>
       </div>
     </div>
