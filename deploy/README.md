@@ -40,14 +40,18 @@ Each run backs up the database to `deploy/backups/` before migrating. `./deploy/
 nightly backup as well; the newest 14 are kept. The API and
 judge finish the work they have in hand before stopping; players reconnect and recover on their own.
 
-To roll back the code, check out the previous commit and run the script again. Migrations are not
-reversed. If one has to be undone, restore the backup taken just before it:
+To roll back the code, check out the previous release and run the script again. Migrations only add to the database,
+so an older release runs on a newer one, and nothing that players did since is lost. This is the way back from a bad
+release.
+
+To bring the data back as well, restore a backup and deploy again:
 
 ```bash
-cd deploy
-docker compose stop api worker
-docker compose exec -T postgres pg_restore -U codeduel -d codeduel --clean --if-exists < backups/<file>.dump
+./deploy/restore.sh deploy/backups/<file>.dump && ./deploy/deploy.sh
 ```
+
+Everything after that backup is gone from the site. The replaced database is kept under another name until you remove it.
+Do not use `pg_restore --clean` on the running database: it leaves newer tables behind and the next deployment fails.
 
 Copy backups off the host. A disk failure takes both the database and `deploy/backups/` with it.
 
@@ -56,6 +60,14 @@ Copy backups off the host. A disk failure takes both the database and `deploy/ba
 `SITE_ADDRESS` can be a free name such as `203-0-113-7.sslip.io`, which points at the address it contains.
 `./deploy/follow-address.sh --install` keeps the two in step on AWS when the server comes back with a new
 address. Give it a fixed one (an Elastic IP) if links have to survive that.
+
+## Mail and contact
+
+"Forgot your password?" appears once `SMTP_URL` and `MAIL_FROM` are set in `deploy/.env`. Any provider with SMTP works,
+for example `SMTP_URL=smtp://user:password@smtp.example.com:587` and `MAIL_FROM=CodeDuel <duel@example.com>`. Write
+special characters in the password URL-encoded, and set up SPF and DKIM for the sender's domain or the mails end up as
+spam. `CONTACT_EMAIL` is shown in the footer and on the page about stored data; without it they point to the project's
+issues on GitHub. Run `docker compose --env-file .env up -d --wait api` in `deploy/` after a change.
 
 ## Sign-in providers
 

@@ -24,6 +24,8 @@ Versions follow [Semantic Versioning](https://semver.org).
 - Forgot your password? A link by email sets a new one, once the owner has set up SMTP
 - Delete your account under Settings. Your name, email, code and recordings go; your opponents keep their results
 - A page on what is stored, who can see it and for how long, and a way to contact the owner, both in the footer
+- `deploy/restore.sh` puts a backup back. The way described before left newer tables behind, and the next deployment
+  failed on them
 
 ## 2.1.0 (2026-12-24)
 
