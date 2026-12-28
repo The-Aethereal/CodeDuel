@@ -14,6 +14,9 @@
  * Accounts are created through the API first, so start the API with TRUST_PROXY=1 and a high
  * RATE_LIMIT_SCALE, and point it at a database that may fill up with test players. Compare runs only on
  * the same machine with the same settings.
+ *
+ * It leaves hundreds of invented players, duels and submissions behind, so it refuses any address but this
+ * computer's own unless --fill-this-site is given.
  */
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
@@ -21,6 +24,7 @@ import { io } from 'socket.io-client';
 
 const args = process.argv.slice(2);
 const base = (args.find((x) => !x.startsWith('--')) ?? 'http://127.0.0.1:4000').replace(/\/$/, '');
+assert(args.includes('--fill-this-site') || ['localhost', '127.0.0.1', '[::1]'].includes(new URL(base).hostname), `${base} is not on this computer. This would fill it with test players`);
 const option = (name, fallback) => Number(args.find((x) => x.startsWith(`--${name}=`))?.split('=')[1] ?? fallback);
 const [seconds, online, duels, burst, signupsPerHour] = [option('seconds', 60), option('online', 200), option('duels', 50), option('burst', 40), option('signups', 1000)];
 assert(duels * 2 <= online && burst <= online, 'more duellists or submitters than people online');
@@ -65,22 +69,29 @@ async function signup(i, quiet) {
 
 // ── Each public route alone ─────────────────────────────────────────────────────────────────────
 if (option('routes', 0)) {
-  const [{ slug }] = (await api('', '/api/problems?limit=1', { quiet: true })).items;
-  const [{ username }] = (await api('', '/api/leaderboard?season=all&limit=1', { quiet: true })).items;
+  const slugs = (await api('', '/api/problems?limit=100', { quiet: true })).items.map((p) => p.slug);
+  const names = (await api('', '/api/leaderboard?season=all&limit=100', { quiet: true })).items.map((p) => p.username);
+  const some = (list) => list[Math.floor(Math.random() * list.length)];
   console.log('| Route | Requests/s | p50 ms | p95 ms |\n|---|---|---|---|');
-  for (const path of [`/users/${username}`, '/problems?limit=50', `/problems/${slug}`, '/problems/daily', '/leaderboard?season=current', '/leaderboard?season=all', '/duels/live']) {
+  // One popular address, then the same route with a different one each time, which a cache helps far less.
+  const routes = {
+    '/users/:username, one': () => `/users/${names[0]}`, '/users/:username, any of 100': () => `/users/${some(names)}`,
+    '/problems/:slug, one': () => `/problems/${slugs[0]}`, '/problems/:slug, any of 100': () => `/problems/${some(slugs)}`,
+    ...Object.fromEntries(['/problems?limit=50', '/problems/daily', '/leaderboard?season=current', '/leaderboard?season=all', '/duels/live'].map((p) => [p, () => p])),
+  };
+  for (const [name, path] of Object.entries(routes)) {
     const [list, until] = [[], performance.now() + option('routes', 0) * 1000];
     await Promise.all(Array.from({ length: 20 }, async () => {
       while (performance.now() < until) {
         const at = performance.now();
-        const res = await fetch(`${base}/api${path}`);
+        const res = await fetch(`${base}/api${path()}`);
         await res.arrayBuffer();
-        assert.equal(res.status, 200, path);
+        assert.equal(res.status, 200, name);
         list.push(performance.now() - at);
       }
     }));
     list.sort((a, b) => a - b);
-    console.log(`| ${path.replace(username, ':username').replace(slug, ':slug')} | ${Math.round(list.length / option('routes', 0))} | ${list[Math.floor(list.length * 0.5)].toFixed(0)} | ${list[Math.floor(list.length * 0.95)].toFixed(0)} |`);
+    console.log(`| ${name} | ${Math.round(list.length / option('routes', 0))} | ${list[Math.floor(list.length * 0.5)].toFixed(0)} | ${list[Math.floor(list.length * 0.95)].toFixed(0)} |`);
   }
   process.exit(0);
 }
@@ -106,6 +117,8 @@ if (option('single', 0)) {
 // ── Before the clock starts ─────────────────────────────────────────────────────────────────────
 console.log(`Preparing ${online} players and ${duels} duels on ${base}`);
 const problems = (await api('', '/api/problems?limit=100', { quiet: true })).items;
+/** Players with a history, from the loaded data. The new ones have none, which would make profiles look cheap. */
+const known = (await api('', '/api/leaderboard?season=all&limit=100', { quiet: true })).items.map((p) => p.username);
 const players = [];
 await each(Array.from({ length: online }), 12, async (_, i) => { const p = await signup(i, true); if (p) players.push(p); });
 assert.equal(players.length, online, `only ${players.length} accounts could be created: ${JSON.stringify([...failures])}`);
@@ -150,8 +163,8 @@ for (const p of players) {
       () => get('GET /problems/:slug', `/api/problems/${pick(problems).slug}`),
       () => get('GET /problems/daily', '/api/problems/daily'),
       () => get('GET /leaderboard', '/api/leaderboard?season=current'),
+      () => get('GET /users/:username', `/api/users/${pick(known)}`),
       () => get('GET /users/:username', `/api/users/${pick(players).username}`),
-      () => get('GET /users/:username', `/api/users/${players[0].username}`),
     ])());
   }
 }
@@ -159,6 +172,12 @@ let joined = online;
 if (signupsPerHour) every(3_600_000 / signupsPerHour, () => signup(joined++, false));
 
 const verdicts = [];
+const outcomes = {};
+// A class signs in: everyone's password is checked at the same moment.
+work.push((async () => {
+  await sleep((seconds * 1000) * 2 / 3);
+  await Promise.all(players.slice(0, burst).map((p) => api('POST /auth/login, all at once', '/api/auth/login', { method: 'POST', ip: p.ip, body: { identifier: p.username, password: 'correct horse battery' } })));
+})());
 work.push((async () => {
   await sleep((seconds * 1000) / 3);
   await Promise.all(players.slice(-burst).map(async (p, i) => {
@@ -169,7 +188,10 @@ work.push((async () => {
       ? await Promise.race([new Promise((r) => p.verdicts.set(sent.submission_id, r)), sleep(180_000).then(() => 'none')])
       : p.early[sent.submission_id];
     if (done === 'none' || done === 'system_error') note(failures, `verdict ${done}`, sent.submission_id);
-    else verdicts.push(performance.now() - at);
+    else {
+      verdicts.push(performance.now() - at);
+      outcomes[done] = (outcomes[done] ?? 0) + 1;
+    }
   }));
 })());
 await Promise.all(work);
@@ -181,7 +203,7 @@ console.log(`\n| Route | Requests | p50 ms | p95 ms | max ms |\n|---|---|---|---
 for (const [route, list] of [...times].sort()) console.log(row(route, list));
 console.log(row('Socket round trip in a duel', late));
 console.log(`\n| | Submissions | p50 s | p95 s | max s |\n|---|---|---|---|---|\n${row(`Verdicts for ${burst} different C++ programs at once`, verdicts, 1000, 1)}`);
-console.log(`\nFailures: ${failures.size ? '' : 'none'}`);
+console.log(`\nVerdicts: ${JSON.stringify(outcomes)}. The programs are wrong but quick, so a time or compile error here means a starved judge.\n\nFailures: ${failures.size ? '' : 'none'}`);
 for (const [what, list] of failures) console.log(`- ${what}: ${list.length} times, for example ${list[0]}`);
 for (const p of players) p.socket.disconnect();
 process.exit(failures.size ? 1 : 0);

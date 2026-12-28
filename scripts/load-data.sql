@@ -3,6 +3,12 @@
 --
 --   docker compose exec -T postgres psql -U codeduel -d codeduel_load < scripts/load-data.sql
 \set ON_ERROR_STOP on
+BEGIN; -- all of it or nothing
+DO $$ BEGIN
+  IF current_database() <> 'codeduel_load' THEN
+    RAISE EXCEPTION 'This fills a database with invented players. It only runs in one called codeduel_load, not in %', current_database();
+  END IF;
+END $$;
 SELECT setseed(0.42);
 CREATE TEMP TABLE p ON COMMIT PRESERVE ROWS AS SELECT id, difficulty, row_number() OVER (ORDER BY id) AS n, (SELECT count(*)::int FROM test_cases t WHERE t.problem_id = "Problem".id) AS tests FROM "Problem" WHERE is_published;
 CREATE TEMP TABLE u ON COMMIT PRESERVE ROWS AS SELECT gen_random_uuid() AS id, n FROM generate_series(1, 1000) n;
@@ -42,5 +48,6 @@ SELECT d.id, u.id, f * 4000, 'cpp', repeat('// typing' || chr(10), 1 + f) FROM d
 INSERT INTO season_standings (season_id, user_id, rating, peak_rating, wins, losses)
 SELECT (SELECT id FROM seasons WHERE is_active LIMIT 1), "User".id, rating, peak_rating, 5, 5 FROM "User" JOIN u ON u.id = "User".id ON CONFLICT DO NOTHING;
 UPDATE "Problem" SET submissions_count = c.n, accepted_count = c.ac FROM (SELECT problem_id, count(*)::int AS n, count(*) FILTER (WHERE status = 'accepted')::int AS ac FROM "Submission" GROUP BY 1) c WHERE c.problem_id = "Problem".id;
+COMMIT;
 ANALYZE;
 SELECT (SELECT count(*) FROM "User") AS users, (SELECT count(*) FROM "Submission") AS submissions, (SELECT count(*) FROM duel_rooms) AS duels, (SELECT count(*) FROM submission_test_results) AS results, pg_size_pretty(pg_database_size(current_database())) AS size;
