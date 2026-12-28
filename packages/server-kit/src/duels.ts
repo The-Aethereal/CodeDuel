@@ -368,12 +368,12 @@ async function afterFinish(roomId: string, deps: DuelDeps) {
   await deps.onFinished?.(roomId);
 }
 
-async function concede(code: string, reason: 'RESIGNATION' | 'ABANDONED', pickLoser: (room: DuelRoom, ids: string[]) => Promise<string>, deps: DuelDeps) {
+async function concede(code: string, reason: 'RESIGNATION' | 'ABANDONED', pickLoser: (room: DuelRoom, ids: string[], tx: Tx) => Promise<string>, deps: DuelDeps) {
   const id = await prisma.$transaction(async (tx) => {
     const room = mustExist(await lockRoom(tx, { code }));
     if (room.status !== 'ONGOING') throw new DomainError('DUEL_NOT_RUNNING', 'This duel is not running', 409);
     const ids = (await tx.duelParticipant.findMany({ where: { room_id: room.id } })).map((p) => p.user_id);
-    const loser = await pickLoser(room, ids);
+    const loser = await pickLoser(room, ids, tx);
     const winner = ids.find((i) => i !== loser) ?? null;
     if (reason === 'RESIGNATION') await tx.duelEvent.create({ data: { room_id: room.id, user_id: loser, type: 'resigned' } });
     await finish(tx, room, winner, reason);
@@ -391,9 +391,14 @@ export function resignDuel(userId: string, code: string, deps: DuelDeps): Promis
   }, deps);
 }
 
-/** Lets a player take the win once the opponent has been gone for `LIMITS.claimAfterMs`. */
+/**
+ * Lets a player take the win once the opponent has been gone for `LIMITS.claimAfterMs`.
+ *
+ * Leaving does not undo a submission, so the claim has to wait while one could still decide the duel,
+ * as `settleDuel` does. The wait is bounded: a judge that never answers must not hold a player here.
+ */
 export function claimDuel(userId: string, code: string, deps: DuelDeps): Promise<void> {
-  return concede(code, 'ABANDONED', async (room, ids) => {
+  return concede(code, 'ABANDONED', async (room, ids, tx) => {
     if (!ids.includes(userId)) throw notPlaying();
     const opponent = ids.find((i) => i !== userId)!;
     const seen = (await getPresence(deps.redis, room.id)).get(opponent);
@@ -402,6 +407,17 @@ export function claimDuel(userId: string, code: string, deps: DuelDeps): Promise
     if (Date.now() - Math.max(goneSince, room.started_at!.getTime()) < LIMITS.claimAfterMs) {
       throw new DomainError('CONFLICT', 'Your opponent is still here, or has not been gone long enough', 409);
     }
+    const deciding = await tx.submission.findFirst({
+      where: {
+        room_id: room.id,
+        OR: [
+          { status: 'accepted' }, // settled as soon as the submissions before it are judged
+          { user_id: opponent, status: { in: [...IN_FLIGHT_STATUSES] }, submitted_at: { gt: new Date(Date.now() - LIMITS.claimVerdictWaitMs) } },
+        ],
+      },
+      select: { id: true },
+    });
+    if (deciding) throw new DomainError('CONFLICT', 'A submission is still being judged. If it does not decide the duel, you can claim the win', 409);
     return opponent;
   }, deps);
 }

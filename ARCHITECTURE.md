@@ -107,7 +107,9 @@ in flight, those are judged first; without an accepted one the duel is a draw.
 shortest round trip, so both players see the countdown end together.
 
 **Leaving.** Presence is recorded when a player's last socket in the room closes. After 90 seconds the other
-player may claim the win. It is an offer and not automatic, since the opponent may be about to reconnect.
+player may claim the win. It is an offer and not automatic, since the opponent may be about to reconnect. Leaving does
+not undo a submission: while one of the absent player’s is being judged the claim is refused, for at most five minutes,
+so that a stuck judge cannot hold anyone.
 
 **Choosing the problem.** A random published one of the right difficulty that neither player has solved,
 preferably one they have not met in a duel. If they have solved everything, one they have not seen for a while.

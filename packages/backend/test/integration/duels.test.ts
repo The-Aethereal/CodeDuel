@@ -162,6 +162,26 @@ describe('result', () => {
     expect((await claim()).body).toMatchObject({ winner_id: a.user.id, end_reason: 'ABANDONED' });
     expect(await prisma.duelEvent.findMany({ where: { room_id: room.id } })).toMatchObject([{ type: 'disconnected', user_id: b.user.id }]);
   });
+  it('waits for the verdict on what an absent player had already submitted', async () => {
+    const room = await liveDuel(s, a, b);
+    const theirs = await submit(s, b, p.id, room.code);
+    await prisma.duelRoom.update({ where: { id: room.id }, data: { started_at: new Date(Date.now() - 95_000) } });
+    const claim = () => call(s, a, 'post', `/api/duels/${room.code}/claim`);
+    const early = await claim();
+    expect([early.status, codeOf(early)]).toEqual([409, 'CONFLICT']);
+    expect((early.body as ApiErrorBody).error.message).toMatch(/being judged/);
+    await judge(s, theirs, 'accepted');
+    expect(await view(room.code)).toMatchObject({ phase: 'finished', winner_id: b.user.id, end_reason: 'SOLVED' });
+  });
+  it('can be claimed after a wrong answer, and when the judge never answers', async () => {
+    const room = await liveDuel(s, a, b);
+    await prisma.duelRoom.update({ where: { id: room.id }, data: { started_at: new Date(Date.now() - 20 * 60_000) } });
+    await judge(s, await submit(s, b, p.id, room.code), 'wrong_answer');
+    const stuck = await submit(s, b, p.id, room.code);
+    expect((await call(s, a, 'post', `/api/duels/${room.code}/claim`)).status).toBe(409);
+    await prisma.submission.update({ where: { id: stuck }, data: { submitted_at: new Date(Date.now() - 6 * 60_000) } });
+    expect((await call(s, a, 'post', `/api/duels/${room.code}/claim`)).body).toMatchObject({ winner_id: a.user.id, end_reason: 'ABANDONED' });
+  });
 });
 
 describe('rematch', () => {

@@ -16,6 +16,8 @@ export const LIMITS = {
   countdownMs: 5_000,
   matchCountdownMs: 10_000,
   claimAfterMs: 90_000,
+  /** How long a claim waits for the verdict on what the absent player had submitted. Past this the judge counts as stuck. */
+  claimVerdictWaitMs: 5 * 60_000,
   ratedPairPerDay: 3,
 } as const;
 
