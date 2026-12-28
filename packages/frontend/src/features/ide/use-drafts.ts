@@ -6,7 +6,9 @@ import { loadDraft, saveDraft } from '@/lib/drafts';
 
 const never = () => () => {};
 
-/** One buffer per language, written to localStorage shortly after you stop typing. */
+const SAVE_MS = 400;
+
+/** One buffer per language, written to localStorage while you type, so a crash costs less than a second of it. */
 export function useDrafts(scope: string, language: LanguageId) {
   const [buffers, setBuffers] = useState<Partial<Record<LanguageId, string>>>({});
   const code = buffers[language] ?? loadDraft(scope, language);
@@ -14,7 +16,10 @@ export function useDrafts(scope: string, language: LanguageId) {
   const hydrated = useSyncExternalStore(never, () => true, () => false);
   const dirty = useRef(new Map<LanguageId, string>());
 
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const flush = useCallback(() => {
+    clearTimeout(timer.current);
+    timer.current = undefined;
     for (const [lang, source] of dirty.current) saveDraft(scope, lang, source);
     dirty.current.clear();
   }, [scope]);
@@ -27,9 +32,8 @@ export function useDrafts(scope: string, language: LanguageId) {
     [language],
   );
   useEffect(() => {
-    if (dirty.current.size === 0) return;
-    const t = setTimeout(flush, 400);
-    return () => clearTimeout(t);
+    // Not started again by every key: someone who types without a pause would never be saved.
+    if (dirty.current.size > 0) timer.current ??= setTimeout(flush, SAVE_MS);
   }, [buffers, flush]);
   useEffect(() => {
     window.addEventListener('pagehide', flush);

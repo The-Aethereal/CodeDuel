@@ -26,6 +26,8 @@ Versions follow [Semantic Versioning](https://semver.org).
 - A page on what is stored, who can see it and for how long, and a way to contact the owner, both in the footer
 - `deploy/restore.sh` puts a backup back. The way described before left newer tables behind, and the next deployment
   failed on them
+- Your code is saved while you type. It used to wait for a pause, so a browser that crashed took everything since the
+  last one along
 
 ## 2.1.0 (2026-12-24)
 
