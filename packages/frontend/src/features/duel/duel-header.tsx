@@ -15,6 +15,7 @@ import { formatClock, plural } from '@/lib/format';
 import { duelAction } from '@/lib/queries';
 import type { ConnectionState } from '@/lib/realtime';
 import { useServerNow } from '@/lib/use-now';
+import { useOnline } from '@/lib/use-online';
 import { RecordingNotice } from './recording-notice';
 
 export const isJudging = (p: DuelPlayer | undefined) =>
@@ -116,6 +117,7 @@ export function Bout({ view, left, right, now, meId, link = false, tools }: { vi
 
 export function DuelHeader({ view, meId, connection, onView, outcome }: { view: DuelView; meId: string; connection: ConnectionState; onView: (v: DuelView) => void; outcome?: ReactNode }) {
   const now = useServerNow(250);
+  const online = useOnline();
   const [dialog, setDialog] = useState<'resign' | 'info' | null>(null);
   const me = view.players.find((p) => p.id === meId);
   const opp = view.players.find((p) => p.id !== meId);
@@ -154,8 +156,10 @@ export function DuelHeader({ view, meId, connection, onView, outcome }: { view: 
       />
       {connection !== 'online' ? (
         <p role="status" className="bout-note">
-          <WifiSlash size={16} aria-hidden /> <span className="strong">Reconnecting.</span>
-          <span className="muted">Keep coding: your draft is saved and submissions still work. The scores catch up when you are back.</span>
+          <WifiSlash size={16} aria-hidden /> <span className="strong">{online ? 'Reconnecting.' : 'You are offline.'}</span>
+          <span className="muted">
+            {online ? 'Keep coding: your draft is saved and submissions still work. The scores catch up when you are back.' : 'Keep coding: your draft is saved in this browser. You can submit again as soon as you have a connection.'}
+          </span>
         </p>
       ) : solver ? (
         <p role="status" className="bout-note">
