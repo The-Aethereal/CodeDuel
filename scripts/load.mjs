@@ -5,6 +5,7 @@
  *   node scripts/load.mjs http://127.0.0.1:4000 [--seconds=60] [--online=200] [--duels=50] [--burst=40]
  *
  *   node scripts/load.mjs http://127.0.0.1:4000 --routes=4     each public route alone, 20 connections, 4 s
+ *   node scripts/load.mjs http://127.0.0.1:4000 --single=10    ten new C++ programs, one after the other
  *
  * The mix: people sign up at a rate of 1,000 an hour from four addresses; 200 are online, each asking for
  * what the web app asks for at its own intervals; 100 of them sit in 50 live duels and send their editor
@@ -54,6 +55,8 @@ async function each(items, width, fn) {
   const queue = [...items.entries()];
   await Promise.all(Array.from({ length: width }, async () => { for (let next; (next = queue.shift()); ) await fn(next[1], next[0]); }));
 }
+/** Never the same twice, so the judge has to compile it. */
+const program = (i) => `#include <bits/stdc++.h>\nint main(){ long long a=${i}, s=0; std::map<long long,int> m; for(long long x; std::cin>>x;) m[x+a]++, s+=x; std::cout<<s+${Date.now()}<<"\\n"; }`;
 async function signup(i, quiet) {
   const username = `load_${run}_${i}`;
   const s = await api('POST /auth/signup', '/api/auth/signup', { method: 'POST', ip: addresses[i % 4], quiet, body: { username, email: `${username}@example.com`, password: 'correct horse battery' } });
@@ -79,6 +82,24 @@ if (option('routes', 0)) {
     list.sort((a, b) => a - b);
     console.log(`| ${path.replace(username, ':username').replace(slug, ':slug')} | ${Math.round(list.length / option('routes', 0))} | ${list[Math.floor(list.length * 0.5)].toFixed(0)} | ${list[Math.floor(list.length * 0.95)].toFixed(0)} |`);
   }
+  process.exit(0);
+}
+
+// ── One submission at a time, on a judge with nothing else to do ────────────────────────────────
+if (option('single', 0)) {
+  const [{ id }] = (await api('', '/api/problems?difficulty=easy&limit=1&sort=title', { quiet: true })).items;
+  const { token } = await signup(0, true);
+  const list = [];
+  for (let i = 0; i < option('single', 0); i++) {
+    await sleep(2_000);
+    const at = performance.now();
+    const { submission_id } = await api('', '/api/submissions', { method: 'POST', token, quiet: true, body: { problem_id: id, language: 'cpp', source_code: program(i) } });
+    let s;
+    do { await sleep(15); s = await api('', `/api/submissions/${submission_id}`, { token, quiet: true }); } while (['pending', 'queued', 'running'].includes(s.status));
+    list.push(performance.now() - at);
+  }
+  list.sort((a, b) => a - b);
+  console.log(`One new C++ program, idle judge, ${list.length} times: median ${(list[Math.floor(list.length / 2)] / 1000).toFixed(2)} s, ${(list[0] / 1000).toFixed(2)} to ${(list.at(-1) / 1000).toFixed(2)} s`);
   process.exit(0);
 }
 
@@ -141,9 +162,8 @@ const verdicts = [];
 work.push((async () => {
   await sleep((seconds * 1000) / 3);
   await Promise.all(players.slice(-burst).map(async (p, i) => {
-    const source = `#include <bits/stdc++.h>\nint main(){ long long a=${i}, s=0; std::map<long long,int> m; for(long long x; std::cin>>x;) m[x+a]++, s+=x; std::cout<<s+${Date.now() % 1000}<<"\\n"; }`;
     const at = performance.now();
-    const sent = await api('POST /submissions', '/api/submissions', { method: 'POST', token: p.token, ip: p.ip, body: { problem_id: problems[i % problems.length].id, language: 'cpp', source_code: source } });
+    const sent = await api('POST /submissions', '/api/submissions', { method: 'POST', token: p.token, ip: p.ip, body: { problem_id: problems[i % problems.length].id, language: 'cpp', source_code: program(i) } });
     if (!sent) return;
     const done = ['pending', 'queued', 'running', undefined].includes(p.early?.[sent.submission_id])
       ? await Promise.race([new Promise((r) => p.verdicts.set(sent.submission_id, r)), sleep(180_000).then(() => 'none')])
