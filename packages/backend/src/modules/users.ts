@@ -5,6 +5,7 @@ import type { Ctx } from '../context';
 import type { Api } from '../http/endpoint';
 import { notFound } from '../http/errors';
 import { findUserId } from './auth';
+import { racedProblemOf } from './duelAccess';
 import { rankOf } from './leaderboard';
 import { submissionSummary, toSubmissionItem } from './submissions';
 
@@ -86,15 +87,31 @@ async function profile(username: string): Promise<Profile> {
 const profileKey = (username: string) => `profile:${username.toLowerCase()}:`;
 const PROFILE_TTL_MS = 5_000;
 
+/**
+ * A profile says when its owner solved things. To someone racing a recording that would be the end of the
+ * race told in advance, so what belongs to their problem is left out for them until the run is over.
+ */
+async function withoutProblem(p: Profile, problemId: string): Promise<Profile> {
+  const codes = [...p.recent_duels, ...p.rating_history].map((d) => d.code).concat(p.recent_submissions.flatMap((s) => s.duel_code ?? []));
+  const [problem, rooms] = await Promise.all([
+    prisma.problem.findUnique({ where: { id: problemId }, select: { slug: true } }),
+    prisma.duelRoom.findMany({ where: { code: { in: codes }, problem_id: problemId }, select: { code: true } }),
+  ]);
+  const other = (d: { code: string }) => !rooms.some((r) => r.code === d.code);
+  return { ...p, recent_submissions: p.recent_submissions.filter((s) => s.problem.slug !== problem?.slug), recent_duels: p.recent_duels.filter(other), rating_history: p.rating_history.filter(other) };
+}
+
 export function userRoutes(api: Api, ctx: Ctx): void {
   api.add({
     method: 'get', path: '/api/users/:username', auth: 'optional', summary: 'Public profile', returns: 'Profile', params: usernameParam,
-    handler({ params: { username }, user }) {
+    async handler({ params: { username }, user }) {
       // Accounts from version 1 may differ only in case, and an exact match goes first. So the spelling belongs to the key.
       const key = profileKey(username);
       // The same answer for everyone. But someone who has just finished a duel looks at their own page to see it there.
       if (user?.username.toLowerCase() === username.toLowerCase()) ctx.cache.drop(key);
-      return ctx.cache.get(key + username, PROFILE_TTL_MS, () => profile(username));
+      const found = await ctx.cache.get(key + username, PROFILE_TTL_MS, () => profile(username));
+      const raced = user && (await racedProblemOf(user.id));
+      return raced ? withoutProblem(found, raced) : found;
     },
   });
 }

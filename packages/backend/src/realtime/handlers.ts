@@ -38,7 +38,7 @@ async function liveDuelFor(userId: string, code: string) {
   const now = new Date();
   return prisma.duelRoom.findFirst({
     where: { code, status: 'ONGOING', started_at: { lte: now }, ends_at: { gt: now }, participants: { some: { user_id: userId } } },
-    select: { id: true, started_at: true },
+    select: { id: true, started_at: true, solo: true },
   });
 }
 
@@ -69,7 +69,8 @@ async function saveIntegrity(ctx: Ctx, userId: string, raw: unknown) {
   const { code, kind, amount } = integritySchema.parse(raw);
   if (!(await consume(ctx.redis, `integrity:${userId}`, 60, 60_000)).ok) return;
   const room = await liveDuelFor(userId, code);
-  if (room) await prisma.integritySignal.create({ data: { room_id: room.id, user_id: userId, kind, amount } });
+  // Nobody has to be protected from someone who races a recording.
+  if (room && !room.solo) await prisma.integritySignal.create({ data: { room_id: room.id, user_id: userId, kind, amount } });
 }
 
 export function attachRealtime(ctx: Ctx): void {

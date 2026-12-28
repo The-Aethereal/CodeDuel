@@ -1,9 +1,10 @@
 import { prisma } from '@codeduel/database';
-import { broadcastDuel, ensureSeason, settleDuel } from '@codeduel/server-kit';
+import { broadcastDuel, ensureSeason, playGhost, settleDuel } from '@codeduel/server-kit';
 import { QUEUES } from '@codeduel/shared';
 import type { Ctx } from '../context';
 import { withLock } from '../lib/redis';
 import { syncDuel } from '../realtime/presence';
+import { rescheduleGhost } from './duelClock';
 import { enqueueSubmission, failSubmission } from './queues';
 
 const SWEEP_MS = 30_000;
@@ -16,10 +17,14 @@ const ago = (ms: number) => new Date(Date.now() - ms);
 
 /** Ends duels whose clock job was lost, and corrects presence after a replica died with sockets open. */
 async function sweepDuels(ctx: Ctx) {
-  const running = await prisma.duelRoom.findMany({ where: { status: 'ONGOING' }, select: { id: true, code: true, ends_at: true } });
+  const running = await prisma.duelRoom.findMany({ where: { status: 'ONGOING' }, select: { id: true, code: true, ends_at: true, ghost_room_id: true } });
   for (const room of running) {
     if (room.ends_at! < new Date()) await settleDuel(room.id, ctx.duel);
-    else await syncDuel(ctx, room.code);
+    else {
+      await syncDuel(ctx, room.code);
+      const next = room.ghost_room_id && (await playGhost(room.id, ctx.duel));
+      if (next) await rescheduleGhost(ctx.queues, room.id, next);
+    }
   }
 }
 

@@ -19,6 +19,10 @@ export const LIMITS = {
   /** How long a claim waits for the verdict on what the absent player had submitted. Past this the judge counts as stuck. */
   claimVerdictWaitMs: 5 * 60_000,
   ratedPairPerDay: 3,
+  /** Length of a run without a recording. */
+  soloMins: 30,
+  /** How long someone waits in the queue before a recording is offered to them. */
+  ghostOfferAfterMs: 20_000,
 } as const;
 
 const bytes = (max: number, what: string) =>
@@ -199,6 +203,15 @@ export const createDuelSchema = z.object({
   allow_spectators: z.boolean().default(true),
 });
 export const joinDuelSchema = z.object({ code: roomCodeSchema });
+/** The player says what they want and gets that or an error, never the other kind instead. */
+export const startGhostSchema = z.union([
+  /** Race your own recording in this duel or run. */
+  z.object({ own: roomCodeSchema }),
+  /** Race somebody else's, which the server picks, or run against the clock. */
+  z.object({ recording: z.boolean() }),
+]);
+export type StartRunInput = z.output<typeof startGhostSchema>;
+export const recordingSettingsSchema = z.object({ ghosts_allowed: z.boolean() });
 export const joinQueueSchema = z.object({ mode: z.enum(['ranked', 'casual']) });
 export const leaderboardQuery = z.object({
   /** `all` for the all-time ladder, otherwise a season number; defaults to the running season. */

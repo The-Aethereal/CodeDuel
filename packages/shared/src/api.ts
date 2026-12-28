@@ -91,7 +91,13 @@ export type DuelStatus = 'WAITING' | 'ONGOING' | 'FINISHED' | 'CANCELLED';
 /** `countdown` is an ONGOING duel whose start time has not arrived; the problem is still secret. */
 export type DuelPhase = 'lobby' | 'countdown' | 'live' | 'finished' | 'cancelled';
 export type DuelEndReason = 'SOLVED' | 'TIMEOUT' | 'RESIGNATION' | 'ABANDONED' | 'CANCELLED';
+/** Stands for a player's id wherever a recording takes the second seat. It may be a recording of yourself. */
+export const GHOST_ID = 'ghost';
+/** The name to show for a player. A recording never goes by the bare name of the person in it, who may even be the reader. */
+export const shownName = (p: { username: string; ghost: object | null }) => (p.ghost && p.username !== 'A recording' ? `${p.username} (recording)` : p.username);
 export interface DuelPlayer extends PlayerBrief {
+  /** Set when this is a recording, not a person who is here. Name and date are withheld during the countdown, because they would lead to the problem. */
+  ghost: { recorded_at: string | null } | null;
   seat: number; is_host: boolean; connected: boolean;
   /** When the player's last connection dropped, or null while connected. */
   disconnected_at: string | null;
@@ -102,6 +108,8 @@ export interface DuelPlayer extends PlayerBrief {
 export interface DuelView {
   id: string; code: string; phase: DuelPhase; status: DuelStatus; difficulty: Difficulty; duration_mins: number;
   rated: boolean; source: 'LOBBY' | 'MATCHMAKING'; allow_spectators: boolean;
+  /** One person, alone or against a recording. */
+  solo: boolean;
   /** Withheld until the countdown ends. */
   problem: { id: string; slug: string; title: string } | null;
   players: DuelPlayer[]; spectators: number;
@@ -121,7 +129,11 @@ export interface DuelTimelineEvent {
   type: 'started' | 'submitted' | 'judged' | 'disconnected' | 'reconnected' | 'resigned' | 'finished';
   status?: SubmissionStatus; passed_tests?: number; total_tests?: number;
 }
+/** What a run would be right now. The problem and whose recording it is stay secret until it starts. */
+export interface GhostOffer { recording: boolean; difficulty: Difficulty }
+export interface RecordingSettings { ghosts_allowed: boolean }
 export interface DuelRecapPlayer extends PlayerBrief {
+  ghost: { recorded_at: string } | null;
   is_winner: boolean; result: 'win' | 'loss' | 'tie'; rating_before: number; rating_after: number; rating_change: number;
   attempts: number; best_passed: number; total_tests: number; solved_at_ms: number | null;
   best: { language: LanguageId; status: SubmissionStatus; exec_time_ms: number | null; memory_used_mb: number | null } | null;
@@ -129,7 +141,7 @@ export interface DuelRecapPlayer extends PlayerBrief {
   source_code: string | null;
 }
 export interface DuelRecap {
-  code: string; problem: { slug: string; title: string; difficulty: Difficulty } | null; rated: boolean;
+  code: string; problem: { slug: string; title: string; difficulty: Difficulty } | null; rated: boolean; solo: boolean;
   duration_mins: number; elapsed_ms: number; started_at: string; ended_at: string;
   end_reason: DuelEndReason; winner_id: string | null; players: DuelRecapPlayer[]; timeline: DuelTimelineEvent[];
   has_replay: boolean;
