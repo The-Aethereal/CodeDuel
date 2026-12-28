@@ -74,7 +74,52 @@ describe('lobby', () => {
   });
 });
 
+describe('lobbies from more than one device', () => {
+  it('leaves a player with one lobby, whatever arrives together', async () => {
+    const [host, other] = [await actor(s), await actor(s)];
+    const { code } = (await call(s, other, 'post', '/api/duels', { difficulty: 'easy' })).body as DuelView;
+    const made = await Promise.all([
+      ...Array.from({ length: 4 }, () => call(s, host, 'post', '/api/duels', { difficulty: 'easy' })), call(s, host, 'post', '/api/duels/join', { code }),
+    ]);
+    expect(made.filter((r) => r.status < 300)).not.toHaveLength(0);
+    expect(made.every((r) => [200, 201, 409].includes(r.status))).toBe(true);
+    expect(await prisma.duelRoom.count({ where: { status: 'WAITING', participants: { some: { user_id: host.user.id } } } })).toBe(1);
+  });
+  it('does not start against someone who was suspended', async () => {
+    const admin = await actor(s, { role: 'admin' });
+    const code = await lobby(s, a, b, { rated: true });
+    await call(s, admin, 'patch', `/api/admin/users/${b.user.id}`, { is_banned: true });
+    expect((await view(code)).players).toHaveLength(1);
+    expect((await call(s, a, 'post', `/api/duels/${code}/start`)).status).toBe(409);
+    // Suspended in the very moment before the start.
+    const c = await actor(s);
+    const again = await lobby(s, a, c);
+    await prisma.user.update({ where: { id: c.user.id }, data: { is_banned: true } });
+    expect(codeOf(await call(s, a, 'post', `/api/duels/${again}/start`))).toBe('CONFLICT');
+  });
+  it('says that a closed lobby has no recap, and keeps the code of another duel to itself', async () => {
+    const { code } = (await call(s, a, 'post', '/api/duels', { difficulty: 'easy' })).body as DuelView;
+    await call(s, a, 'post', `/api/duels/${code}/leave`);
+    expect(codeOf(await call(s, a, 'get', `/api/duels/${code}/recap`))).toBe('ROOM_CLOSED');
+    const done = await liveDuel(s, a, b);
+    await call(s, a, 'post', `/api/duels/${done.code}/resign`);
+    const secret = await liveDuel(s, b, await actor(s), { allow_spectators: false });
+    await call(s, b, 'post', `/api/duels/${done.code}/rematch`);
+    const busy = await call(s, a, 'post', `/api/duels/${done.code}/rematch`);
+    expect(codeOf(busy)).toBe('ALREADY_IN_DUEL');
+    expect(busy.text).not.toContain(secret.code);
+  });
+});
+
 describe('duel submissions', () => {
+  it('are not held up by practice that is waiting to be judged', async () => {
+    const other = await problem({ difficulty: 'hard' });
+    for (let i = 0; i < 3; i++) await submit(s, a, other.id);
+    expect(codeOf(await submitRaw(a, { problem_id: other.id }))).toBe('TOO_MANY_IN_FLIGHT');
+    const { code } = await liveDuel(s, a, b);
+    for (let i = 0; i < 3; i++) await submit(s, a, p.id, code);
+    expect(codeOf(await submitRaw(a, { duel_code: code }))).toBe('TOO_MANY_IN_FLIGHT');
+  });
   it('are refused before the start, without naming the problem', async () => {
     const code = await lobby(s, a, b);
     expect(codeOf(await submitRaw(a, { duel_code: code }))).toBe('DUEL_NOT_RUNNING');
@@ -162,6 +207,36 @@ describe('result', () => {
     expect((await claim()).body).toMatchObject({ winner_id: a.user.id, end_reason: 'ABANDONED' });
     expect(await prisma.duelEvent.findMany({ where: { room_id: room.id } })).toMatchObject([{ type: 'disconnected', user_id: b.user.id }]);
   });
+  it('waits for the verdict on what an absent player had already submitted', async () => {
+    const room = await liveDuel(s, a, b);
+    const theirs = await submit(s, b, p.id, room.code);
+    await prisma.duelRoom.update({ where: { id: room.id }, data: { started_at: new Date(Date.now() - 95_000) } });
+    const claim = () => call(s, a, 'post', `/api/duels/${room.code}/claim`);
+    const early = await claim();
+    expect([early.status, codeOf(early)]).toEqual([409, 'CONFLICT']);
+    expect((early.body as ApiErrorBody).error.message).toMatch(/being judged/);
+    await judge(s, theirs, 'accepted');
+    expect(await view(room.code)).toMatchObject({ phase: 'finished', winner_id: b.user.id, end_reason: 'SOLVED' });
+  });
+  it('can be claimed by someone who has solved it, once the judge counts as stuck', async () => {
+    const room = await liveDuel(s, a, b);
+    await prisma.duelRoom.update({ where: { id: room.id }, data: { started_at: new Date(Date.now() - 20 * 60_000) } });
+    const stuck = await submit(s, b, p.id, room.code);
+    await judge(s, await submit(s, a, p.id, room.code), 'accepted');
+    const claim = () => call(s, a, 'post', `/api/duels/${room.code}/claim`);
+    expect((await claim()).status).toBe(409);
+    await prisma.submission.update({ where: { id: stuck }, data: { submitted_at: new Date(Date.now() - 6 * 60_000) } });
+    expect((await claim()).body).toMatchObject({ winner_id: a.user.id });
+  });
+  it('can be claimed after a wrong answer, and when the judge never answers', async () => {
+    const room = await liveDuel(s, a, b);
+    await prisma.duelRoom.update({ where: { id: room.id }, data: { started_at: new Date(Date.now() - 20 * 60_000) } });
+    await judge(s, await submit(s, b, p.id, room.code), 'wrong_answer');
+    const stuck = await submit(s, b, p.id, room.code);
+    expect((await call(s, a, 'post', `/api/duels/${room.code}/claim`)).status).toBe(409);
+    await prisma.submission.update({ where: { id: stuck }, data: { submitted_at: new Date(Date.now() - 6 * 60_000) } });
+    expect((await call(s, a, 'post', `/api/duels/${room.code}/claim`)).body).toMatchObject({ winner_id: a.user.id, end_reason: 'ABANDONED' });
+  });
 });
 
 describe('rematch', () => {
@@ -180,6 +255,36 @@ describe('rematch', () => {
     expect(codes.filter((c) => c !== null).every((c) => c === code)).toBe(true);
     expect(await prisma.duelRoom.count({ where: { creator_id: { in: [a.user.id, b.user.id] }, status: 'ONGOING' } })).toBe(1);
     expect(await view(code)).toMatchObject({ phase: 'countdown', problem: null });
+  });
+});
+
+describe('code of older duels', () => {
+  it('is locked for a player who is duelling on the same problem, and entirely during the countdown', async () => {
+    const [x, y] = [await actor(s), await actor(s)];
+    const old = await liveDuel(s, x, y);
+    await prisma.duelSnapshot.create({ data: { room_id: old.id, user_id: x.user.id, at_ms: 1, language: 'cpp', source: 'the answer' } });
+    await judge(s, await submit(s, x, p.id, old.code), 'accepted');
+    const other = await problem({ difficulty: 'hard' });
+    const elsewhere = await liveDuel(s, x, y, { difficulty: 'hard' });
+    await prisma.duelRoom.update({ where: { id: elsewhere.id }, data: { problem_id: other.id } });
+    await judge(s, await submit(s, x, other.id, elsewhere.code), 'accepted');
+    const read = async (code: string, who: Actor) => {
+      const recap = (await call(s, who, 'get', `/api/duels/${code}/recap`)).body as DuelRecap;
+      const replay = await call(s, who, 'get', `/api/duels/${code}/replay`);
+      return { code: recap.players.map((q) => q.source_code), locked: recap.code_locked, replay: codeOf(replay) ?? replay.status };
+    };
+    const open = { code: ['int main(){}', null], locked: false, replay: 200 };
+    const shut = { code: [null, null], locked: true, replay: 'LOCKED' };
+    expect(await read(old.code, a)).toEqual(open);
+
+    const code = await lobby(s, a, b);
+    await call(s, a, 'post', `/api/duels/${code}/start`);
+    expect([await read(old.code, a), await read(elsewhere.code, a)]).toEqual([shut, shut]);
+    await prisma.duelRoom.update({ where: { code }, data: { started_at: new Date(Date.now() - 1000), problem_id: p.id } });
+    expect([await read(old.code, a), await read(elsewhere.code, a)]).toEqual([shut, open]);
+    expect(await read(old.code, x)).toEqual(open); // nobody else is affected
+    await call(s, a, 'post', `/api/duels/${code}/resign`);
+    expect(await read(old.code, a)).toEqual(open);
   });
 });
 

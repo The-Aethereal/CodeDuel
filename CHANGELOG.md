@@ -2,6 +2,34 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+- Hundreds of people behind one address, such as a college or a hostel, can sign up, sign in and reload. Limits per
+  address now count new accounts, wrong passwords and unknown sessions, not every request. `RATE_LIMIT_SCALE` can be
+  set in production
+- During a duel, recaps and replays of older duels no longer show code for the same problem, and none at all during the
+  countdown, as editorials already did
+- Claiming a win waits for the verdict on what the absent player had already submitted, for at most five minutes
+- A duel that runs across the end of a season counts for the new one, so final standings stay final, and a rating won at
+  that very moment is no longer lost
+- Practice waiting to be judged no longer keeps a player from submitting in a duel, a rejudge by an administrator does not
+  hold up its authors, and one person can have three runs at a time, so nobody fills the queue for everyone
+- The recording of a long duel runs to its end. It used to stop after 40 minutes of typing
+- Text that cannot be stored, such as a NUL character, is refused with a clear message instead of an error on our side
+- A player has one lobby at most, even from two devices at once. A duel cannot start against a suspended player, and a
+  problem cannot be hidden while a duel is on it
+- The recap of a closed lobby says so, and "try again in 30 s" is no longer said twice
+- A double click no longer sends something twice. It could open two lobbies, or leave the queue it had just joined
+- Losing the connection shows at once, and a button pressed without one says so instead of sending minutes later
+- Forgot your password? A link by email sets a new one, once the owner has set up SMTP
+- Delete your account under Settings. Your name, email, code and recordings go; your opponents keep their results
+- A page on what is stored, who can see it and for how long, and a way to contact the owner, both in the footer
+- `deploy/restore.sh` puts a backup back. The way described before left newer tables behind, and the next deployment
+  failed on them
+- Your code is saved while you type. It used to wait for a pause, so a browser that crashed took everything since the
+  last one along
+- `deploy.sh` remembers the ports it was first given instead of moving the site to 80 and 443 on the next run
+
 ## 2.1.0 (2026-12-24)
 
 A new interface for the whole site, in six themes.

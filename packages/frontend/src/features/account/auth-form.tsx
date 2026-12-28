@@ -11,6 +11,7 @@ import { InlineError } from '@/components/ui/states';
 import { ApiError } from '@/lib/api';
 import { safeNext } from '@/lib/format';
 import { useAuthMutation } from '@/lib/queries';
+import { useSite } from '@/lib/site';
 import { useSession } from '@/lib/use-session';
 import { useAuthProgress } from './auth-scene';
 
@@ -48,6 +49,7 @@ export function AuthForm({ kind }: { kind: 'login' | 'signup' }) {
     if (status === 'authenticated') router.replace(safeNext(next));
   }, [status, next, router]);
 
+  const canReset = useSite()?.password_reset;
   const other = kind === 'login' ? 'signup' : 'login';
   return (
     <form
@@ -93,6 +95,11 @@ export function AuthForm({ kind }: { kind: 'login' | 'signup' }) {
       <Button type="submit" variant="primary" size="lg" pending={auth.isPending || status === 'authenticated'}>
         {kind === 'login' ? 'Sign in' : 'Create account'}
       </Button>
+      {kind === 'login' && canReset && (
+        <p className="auth-other">
+          <Link href="/forgot">Forgot your password?</Link>
+        </p>
+      )}
       <p className="auth-other">
         {kind === 'login' ? 'New here?' : 'Already have an account?'}{' '}
         <Link href={`/${other}${next ? `?next=${encodeURIComponent(next)}` : ''}`}>

@@ -95,7 +95,8 @@ the clock. There is no moment at which a job has to run for a duel to begin.
 running duel per player", "two players per room" and "one result per duel" hold under simultaneous requests.
 
 **The problem is secret until the start.** Until then the API's view of the room contains no problem, and all
-editorials are locked for both players. Locking only the right one would give it away.
+editorials, and the code in recaps and replays of older duels, are locked for both players. Locking only the right ones
+would give the problem away. Once the duel is live only its own problem stays locked.
 
 **The first to submit wins, not the first to be judged.** `submitted_at` is taken under the room lock. When an
 accepted solution comes in while the opponent has an earlier submission still being judged, the duel waits for
@@ -106,7 +107,9 @@ in flight, those are judged first; without an accepted one the duel is a draw.
 shortest round trip, so both players see the countdown end together.
 
 **Leaving.** Presence is recorded when a player's last socket in the room closes. After 90 seconds the other
-player may claim the win. It is an offer and not automatic, since the opponent may be about to reconnect.
+player may claim the win. It is an offer and not automatic, since the opponent may be about to reconnect. Leaving does
+not undo a submission: while one of the absent player’s is being judged the claim is refused, for at most five minutes,
+so that a stuck judge cannot hold anyone.
 
 **Choosing the problem.** A random published one of the right difficulty that neither player has solved,
 preferably one they have not met in a duel. If they have solved everything, one they have not seen for a while.
@@ -129,7 +132,9 @@ a fresh join. Leaving the queue cannot cancel a duel that the matchmaker has alr
 Ratings use Glicko-2, starting at 1200 with a deviation of 350. Elo with a fixed K moves a newcomer and a
 veteran by the same amount; Glicko-2 moves uncertain ratings quickly and settled ones slowly. The deviation
 grows while a player is inactive. Every quarter a new season pulls ratings part of the way to the middle and
-raises the deviation. Casual duels, and rated ones beyond three a day between the same pair, change nothing.
+raises the deviation. A result counts for the season that is open when the duel ends. Finishing a duel holds a share lock
+on that season’s row and closing it needs the exclusive one, so the reset sees every earlier result, later ones land in
+the new season, and closed standings never change. Casual duels, and rated ones beyond three a day between the same pair, change nothing.
 
 ## Realtime
 
@@ -206,10 +211,20 @@ containers that have exited, and every minute the workers remove those whose own
 - **Refresh token:** random, in an `httpOnly` cookie, stored as a hash. Each use replaces it. Presenting one that
   was already replaced means it was copied, and ends all sessions descended from that sign-in. A 10-second grace
   period keeps two tabs that wake up together from triggering this.
+- **Password reset** sends a link that works once, for 30 minutes, and only the newest one does. The token follows the
+  `#`, so it reaches no log; Redis holds its hash. The answer and its timing are the same whether or not the account
+  exists. Without SMTP settings nothing of this is shown.
+- **Deleting an account** erases the person and keeps the row. Rooms, results and season tables refer to it, and deleting
+  it would take the opponents' history along, because a room hangs on its host. The name, address, code, recordings and
+  practice go; a placeholder that is suspended for good stays.
 - **Bans** take effect at once: sessions are revoked, sockets closed, and a flag in Redis covers access tokens
   that are still valid. The admin role is checked against the database on every use.
-- **Rate limits** count per user, or per address when signed out, in Redis. If Redis is down they let requests
-  through: an outage should not lock everyone out.
+- **Rate limits** live in Redis and count against the narrowest identity there is: the user, the session on a refresh,
+  the account and address on a wrong password. A campus shares a few addresses between hundreds of people, so per address
+  we count only what an attacker needs many of (new accounts, wrong passwords, unknown sessions) and what costs CPU, with
+  a high ceiling on everything else. A hit is taken first and given back when the outcome does not count, so parallel
+  requests cannot slip past. Locking an account after failures from anywhere was turned down: it would let anyone lock
+  anyone out. If Redis is down requests pass: an outage should not lock everyone out.
 - **The duel's code** is checked on joining: private duels admit only their players.
 
 ## Integrity signals

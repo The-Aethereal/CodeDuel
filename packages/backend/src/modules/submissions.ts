@@ -12,6 +12,7 @@ import { enqueueSubmission, failSubmission } from '../jobs/queues';
 import type { AuthUser } from '../lib/tokens';
 import { runningDuelOf } from './duelAccess';
 
+/** Counted apart for practice and for the duel, so a practice backlog never keeps a player from submitting in a duel. */
 const MAX_IN_FLIGHT = 3;
 
 export const submissionSummary = {
@@ -61,7 +62,8 @@ async function insertSubmission(user: AuthUser, body: NewSubmission) {
     const [account] = await tx.$queryRaw<{ is_banned: boolean }[]>`SELECT is_banned FROM "User" WHERE id = ${user.id}::uuid FOR UPDATE`;
     if (!account) throw new DomainError('UNAUTHENTICATED', 'This account no longer exists', 401);
     if (account.is_banned) throw new DomainError('BANNED', 'This account is suspended', 403);
-    const inFlight = await tx.submission.count({ where: { user_id: user.id, status: { in: [...IN_FLIGHT_STATUSES] } } });
+    // Only first judgings. With `judged_at` set it is an administrator's rejudge, which nobody has to wait for.
+    const inFlight = await tx.submission.count({ where: { user_id: user.id, room_id: roomId, status: { in: [...IN_FLIGHT_STATUSES] }, judged_at: null } });
     if (inFlight >= MAX_IN_FLIGHT) throw new DomainError('TOO_MANY_IN_FLIGHT', 'Wait for your earlier submissions to be judged', 429);
     return tx.submission.create({
       data: {

@@ -12,7 +12,7 @@ import { assertTrustedOrigin } from '../http/auth';
 import type { Api } from '../http/endpoint';
 import { authorizeUrl, enabledProviders, fetchProfile } from '../lib/oauth';
 import { newOpaqueToken } from '../lib/tokens';
-import { cookieOptions, createAccount, findUserId, issueRefreshToken, openSession } from './auth';
+import { cookieOptions, createAccount, findUserId, issueRefreshToken, openSession, withinSignupLimit } from './auth';
 
 /** Ties the round trip to one browser, so nobody can be signed in to someone else's account by a link. */
 const STATE_COOKIE = 'cd_oauth';
@@ -62,7 +62,7 @@ export function oauthRoutes(api: Api, ctx: Ctx): void {
 
   api.add({
     method: 'post', path: '/api/auth/oauth/:provider/start', auth: 'optional', summary: 'Begin signing in with, or connecting, a provider',
-    returns: '{ url: string }', limit: { name: 'oauth', limit: 30, windowSeconds: 300 }, params: providerParam, body: startOAuthSchema,
+    returns: '{ url: string }', limit: { name: 'oauth', limit: 600, windowSeconds: 300 }, params: providerParam, body: startOAuthSchema,
     async handler({ params: { provider }, body, user, req, res }) {
       assertTrustedOrigin(ctx, req);
       if (!enabled.includes(provider)) throw new DomainError('NOT_FOUND', 'This way of signing in is not set up', 404);
@@ -77,7 +77,7 @@ export function oauthRoutes(api: Api, ctx: Ctx): void {
 
   api.add({
     method: 'get', path: '/api/auth/oauth/:provider/callback', auth: 'public', summary: 'Where providers send the browser back to; answers with a redirect',
-    limit: { name: 'oauth-callback', limit: 30, windowSeconds: 300 }, params: providerParam, query: oauthCallbackQuery,
+    limit: { name: 'oauth-callback', limit: 600, windowSeconds: 300 }, params: providerParam, query: oauthCallbackQuery,
     async handler({ params: { provider }, query, req, res }) {
       let state: State | null = null;
       const back = async (): Promise<string> => {
@@ -94,6 +94,8 @@ export function oauthRoutes(api: Api, ctx: Ctx): void {
           where: { provider_subject: { provider, subject: profile.subject } }, include: { user: true },
         });
         if (state.link) {
+          // Minutes may have passed at the provider. Nothing is added to an account closed in the meantime.
+          if (!(await prisma.user.count({ where: { id: state.link, is_banned: false } }))) throw new Refused('banned');
           if (known && known.user_id !== state.link) throw new Refused('in_use');
           if (!known) {
             const label = profile.email ?? profile.name;
@@ -142,16 +144,16 @@ export function oauthRoutes(api: Api, ctx: Ctx): void {
 
   api.add({
     method: 'post', path: '/api/auth/oauth/finish', auth: 'public', summary: 'Create the account under the chosen username', returns: 'AuthSession', status: 201,
-    limit: { name: 'signup', limit: 10, windowSeconds: 3600 }, body: finishOAuthSchema,
+    limit: { name: 'oauth-finish', limit: 600, windowSeconds: 300 }, body: finishOAuthSchema,
     async handler({ body, req, res }) {
       assertTrustedOrigin(ctx, req);
       const [id, p] = await pending(req);
-      const { user, token } = await prisma
-        .$transaction(async (tx) => {
+      const { user, token } = await withinSignupLimit(ctx, req, res, () =>
+        prisma.$transaction(async (tx) => {
           const user = await createAccount(tx, { email: p.email, username: body.username, password_hash: null });
           await tx.identity.create({ data: { user_id: user.id, provider: p.provider, subject: p.subject, label: p.email } });
           return { user, token: await issueRefreshToken(tx, user.id, randomUUID(), req) };
-        });
+        }));
       await redis.del(pendingKey(id));
       res.clearCookie(PENDING_COOKIE, cookieOptions(ctx));
       return openSession(ctx, res, user, token);

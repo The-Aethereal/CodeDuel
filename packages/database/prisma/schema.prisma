@@ -80,6 +80,8 @@ model User {
   avatar_url    String?
   bio           String?   @db.VarChar(280)
   is_banned     Boolean   @default(false)
+  /// The owner erased the account. The row stays without anything personal, because duels refer to it.
+  deleted_at    DateTime? @db.Timestamptz
   created_at    DateTime  @default(now()) @db.Timestamptz
   updated_at    DateTime  @default(now()) @updatedAt @db.Timestamptz
 

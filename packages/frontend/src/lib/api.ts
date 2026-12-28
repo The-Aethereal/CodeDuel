@@ -65,7 +65,6 @@ export async function api<T = void>(path: string, options: Options = {}): Promis
 /** One sentence a person can act on, whatever was thrown. */
 export function describeError(e: unknown): string {
   if (e instanceof ApiError) {
-    if (e.code === 'RATE_LIMITED' && e.retryAfter) return `${e.message} Try again in ${e.retryAfter} s.`;
     const detail = e.details[0];
     return detail && e.code === 'VALIDATION' ? `${detail.path ? `${detail.path}: ` : ''}${detail.message}` : e.message;
   }

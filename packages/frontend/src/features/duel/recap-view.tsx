@@ -99,7 +99,7 @@ export function RecapView({ code, initial, moment }: { code: string; initial: Du
   const { data, error, refetch } = useRecap(code, initial);
   const meId = session.user?.id;
   const recap = useMemo(() => data && { ...data, players: youFirst(data.players, meId) }, [data, meId]);
-  const replay = useReplay(code, signedIn && !!recap?.has_replay);
+  const replay = useReplay(code, signedIn && !!recap?.has_replay && !recap.code_locked);
   const mine = !!recap?.players.some((p) => p.id === session.user?.id);
   // Only the players can ask for a rematch, so only they need the room's live state.
   const room = useQuery({ queryKey: keys.duel(code), queryFn: () => fetchDuel(code), enabled: mine, refetchInterval: 5_000 });
@@ -110,6 +110,10 @@ export function RecapView({ code, initial, moment }: { code: string; initial: Du
       <div className="page">
         {status === 404 ? (
           <EmptyState className="recap-missing" title={`There is no duel with the code ${code}`} action={<ButtonLink href="/duels">Go to the arena</ButtonLink>} />
+        ) : error instanceof ApiError && error.code === 'ROOM_CLOSED' ? (
+          <EmptyState className="recap-missing" title="This lobby was closed" action={<ButtonLink href="/duels">Go to the arena</ButtonLink>}>
+            Everyone left before a duel began, so there is nothing to look back on.
+          </EmptyState>
         ) : status === 409 ? (
           <EmptyState className="recap-missing" title="This duel has not finished yet" action={<ButtonLink href={`/duels/${code}`}>Watch it live</ButtonLink>}>
             The recap appears as soon as it ends.
@@ -174,6 +178,8 @@ export function RecapView({ code, initial, moment }: { code: string; initial: Du
             <p className="muted">No replay was recorded for this duel.</p>
           ) : signedOut ? (
             <p className="muted">Sign in to replay both editors, in step with the score.</p>
+          ) : recap.code_locked ? (
+            <p className="muted">The replay is locked while your duel is running.</p>
           ) : replay.error ? (
             <>
               <InlineError error={replay.error} />
@@ -191,6 +197,10 @@ export function RecapView({ code, initial, moment }: { code: string; initial: Du
           signedOut ? (
             <EmptyState className="code-locked" title="Sign in to read the code" action={<ButtonLink href={`/login?next=${encodeURIComponent(next)}`}>Sign in</ButtonLink>}>
               Both solutions and the full replay are open to anyone with an account.
+            </EmptyState>
+          ) : recap.code_locked ? (
+            <EmptyState className="code-locked" title="Locked while you duel" action={<ButtonLink href="/duels">Go to the arena</ButtonLink>}>
+              This code could give your problem away. It opens again as soon as your duel is over.
             </EmptyState>
           ) : codeless ? (
             <Skeleton className="h-96" />

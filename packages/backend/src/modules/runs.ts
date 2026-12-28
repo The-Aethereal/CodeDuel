@@ -9,6 +9,21 @@ import { enqueueRun } from '../jobs/queues';
 
 /** Kept beside the result rather than in it: the result is what the judge overwrites and clients see. */
 const ownerKey = (id: string) => `${redisKeys.run(id)}:owner`;
+const activeKey = (userId: string) => `runs:of:${userId}`;
+/** Runs share a few slots and a stress test can hold one for 45 seconds, so nobody gets to fill the queue. */
+const MAX_ACTIVE = 3;
+
+/** Whether this run is within its owner's share. It has been added already, so parallel requests see each other. */
+async function withinShare(ctx: Ctx, userId: string): Promise<boolean> {
+  const ids = await ctx.redis.smembers(activeKey(userId));
+  const stored = await ctx.redis.mget(ids.map(redisKeys.run));
+  const over = ids.filter((_, i) => {
+    const raw = stored[i];
+    return !raw || ['done', 'failed'].includes((JSON.parse(raw) as RunResult).status);
+  });
+  if (over.length) await ctx.redis.srem(activeKey(userId), ...over);
+  return ids.length - over.length <= MAX_ACTIVE;
+}
 
 export function runRoutes(api: Api, ctx: Ctx): void {
   api.add({
@@ -33,9 +48,17 @@ export function runRoutes(api: Api, ctx: Ctx): void {
           .multi()
           .set(redisKeys.run(id), JSON.stringify(initial), 'EX', RUN_TTL_SECONDS)
           .set(ownerKey(id), user.id, 'EX', RUN_TTL_SECONDS)
+          .sadd(activeKey(user.id), id)
+          .expire(activeKey(user.id), RUN_TTL_SECONDS)
           .exec();
+        if (!(await withinShare(ctx, user.id))) throw new DomainError('TOO_MANY_IN_FLIGHT', 'Wait for your earlier runs to finish', 429);
         await enqueueRun(ctx, { runId: id, userId: user.id, payload: body });
       } catch (err) {
+        await ctx.redis.srem(activeKey(user.id), id).catch(() => undefined);
+        if (err instanceof DomainError) {
+          await ctx.redis.del(redisKeys.run(id), ownerKey(id));
+          throw err;
+        }
         ctx.log.error({ err, run: id }, 'could not enqueue run');
         await ctx.redis.del(redisKeys.run(id), ownerKey(id)).catch(() => undefined);
         throw new DomainError('UNAVAILABLE', 'The judge is unavailable right now, please try again', 503);

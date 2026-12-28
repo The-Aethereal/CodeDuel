@@ -41,6 +41,16 @@ export async function resolveUser(ctx: Ctx, req: Request, level: AuthLevel): Pro
   return user;
 }
 
+/** Who a request on a public route comes from, for counting only. A bad token there is nobody's business. */
+export function claimedUserId(ctx: Ctx, req: Request): string | null {
+  const token = /^Bearer (\S+)$/i.exec(req.headers.authorization ?? '')?.[1];
+  try {
+    return token ? verifyToken(ctx.config, token).id : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Browsers always send Origin on cross-site POSTs, so its absence means a non-browser client. */
 export function assertTrustedOrigin(ctx: Ctx, req: Request): void {
   const origin = req.headers.origin;

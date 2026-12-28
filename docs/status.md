@@ -164,11 +164,11 @@ Nothing here is urgent.
 
 ## Not verified
 
-- The rollback above has not been tried. Restoring a backup was tested once, on the first deployment.
+- The rollback above has not been tried with the old images. The old migrations run on a newer database, and
+  `deploy/restore.sh` was rehearsed against the production stack on 28 December 2026.
 - gVisor, ARM servers and Discord or GitLab sign-in with real keys.
 - Real phones and browsers other than Chromium ones. Phone layouts were checked at emulated widths.
-- Since the redesign: saving, deleting and rejudging in the admin area, and dragging the replay on a touchscreen.
-- The integrity page with real signals in it.
+- Deleting a problem in the admin area since the redesign. The rest of it was checked, see [bug-hunt.md](bug-hunt.md).
 
 ## Traps already found
 

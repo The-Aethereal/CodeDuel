@@ -35,7 +35,7 @@ This runs each built-in Python snippet and compares its examples with independen
 
 ## Quick start
 
-You need Node.js 22.12 or newer and Docker.
+You need Node.js 22.13 or newer and Docker.
 
 ```bash
 git clone https://github.com/The-Aethereal/CodeDuel.git

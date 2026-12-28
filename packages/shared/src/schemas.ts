@@ -16,6 +16,8 @@ export const LIMITS = {
   countdownMs: 5_000,
   matchCountdownMs: 10_000,
   claimAfterMs: 90_000,
+  /** How long a claim waits for the verdict on what the absent player had submitted. Past this the judge counts as stuck. */
+  claimVerdictWaitMs: 5 * 60_000,
   ratedPairPerDay: 3,
 } as const;
 
@@ -45,12 +47,15 @@ export const roomCodeSchema = z
   .toUpperCase()
   .regex(/^[A-Z0-9]{4,8}$/, 'Room codes are 6 letters or digits');
 export const codeParam = z.object({ code: roomCodeSchema });
+/** Names of erased accounts. Nobody else may look like one. */
+export const DELETED_PREFIX = 'deleted_';
 export const usernameSchema = z
   .string()
   .trim()
   .min(3, 'At least 3 characters')
   .max(20, 'At most 20 characters')
-  .regex(/^[A-Za-z0-9_]+$/, 'Letters, digits and underscores only');
+  .regex(/^[A-Za-z0-9_]+$/, 'Letters, digits and underscores only')
+  .refine((s) => !s.toLowerCase().startsWith(DELETED_PREFIX), { message: 'Names of deleted accounts look like this. Choose another' });
 export const usernameParam = z.object({ username: z.string().min(1).max(50) });
 export const passwordSchema = z
   .string()
@@ -76,6 +81,14 @@ export const changePasswordSchema = z.object({
   /** Left out only by accounts that have no password yet. */
   current_password: z.string().min(1).max(200).optional(),
   new_password: passwordSchema,
+});
+export const forgotPasswordSchema = z.object({ email: z.string().trim().toLowerCase().pipe(z.email('Enter an email address').max(255)) });
+export const resetPasswordSchema = z.object({ token: z.string().regex(/^[\w-]{43}$/, 'This link is not complete'), new_password: passwordSchema });
+export const deleteAccountSchema = z.object({
+  /** Typed out, so that nobody deletes an account by a stray click. */
+  username: z.string().trim().min(1).max(50),
+  /** Left out only by accounts that have no password. */
+  password: z.string().min(1).max(200).optional(),
 });
 export const providerParam = z.object({ provider: z.enum(PROVIDERS.map((p) => p.id)) });
 export const startOAuthSchema = z.object({

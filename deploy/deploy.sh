@@ -31,6 +31,10 @@ if [[ ! -f .env ]]; then
       -e "s|^JWT_SECRET=.*|JWT_SECRET=$(secret 48)|" -e "s|^METRICS_TOKEN=.*|METRICS_TOKEN=$(secret 24)|" \
       -e "s|^GRAFANA_PASSWORD=.*|GRAFANA_PASSWORD=$(secret 12)|" -e "s|^SEED_ADMIN_PASSWORD=.*|SEED_ADMIN_PASSWORD=$(secret 12)|" \
       .env.example > .env
+  # Remembered, or the next run without them would publish the site on ports 80 and 443.
+  for name in HTTP_PORT HTTPS_PORT; do
+    if [[ -n "${!name:-}" ]]; then echo "$name=${!name}" >> .env; fi
+  done
   say "Created deploy/.env with generated secrets. Keep a copy somewhere safe."
 fi
 

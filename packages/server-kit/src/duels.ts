@@ -9,7 +9,7 @@ import { DomainError } from './errors';
 import { duelsFinished } from './metrics';
 import { getPresence, getRematchOffers, getSpectators, offerRematch } from './presence';
 import type { Publish } from './publisher';
-import { ensureSeason } from './seasons';
+import { ensureSeason, holdSeason } from './seasons';
 
 type Tx = Prisma.TransactionClient;
 /** Holds `rematch_code` while the rematch is being created; never shown to clients. */
@@ -27,8 +27,8 @@ export interface DuelDeps {
 const now = () => new Date();
 
 // ── Locking ─────────────────────────────────────────────────────────────────────────────────────
-// Order is always room, then users by id. Every transition goes through the room lock, so two of
-// them can never interleave.
+// Order is always room, then season, then users by id. Every transition goes through the room lock, so
+// two of them can never interleave.
 
 async function lockRoom(tx: Tx, where: { id: string } | { code: string }): Promise<DuelRoom | null> {
   const rows =
@@ -47,11 +47,18 @@ async function lockUsers(tx: Tx, ids: string[]) {
 /** Holding the user locks makes "one running duel per player" safe against simultaneous joins. */
 async function assertFree(tx: Tx, userIds: string[]) {
   await lockUsers(tx, userIds);
+  if (await tx.user.count({ where: { id: { in: userIds }, is_banned: true } })) throw new DomainError('CONFLICT', 'A player is unavailable', 409);
   const busy = await tx.duelParticipant.findFirst({
     where: { user_id: { in: userIds }, room: { status: 'ONGOING' } },
-    select: { room: { select: { code: true } } },
+    select: { user_id: true },
   });
-  if (busy) throw new DomainError('ALREADY_IN_DUEL', `A player is already in duel ${busy.room.code}`, 409);
+  if (busy) throw new DomainError('ALREADY_IN_DUEL', userIds.length > 1 ? 'One of you is in another duel' : 'You are already in a duel', 409);
+}
+
+/** `leaveLobbies` runs before the lock, so a second device may have opened or joined one since. */
+async function assertNoLobby(tx: Tx, userId: string) {
+  const open = await tx.duelParticipant.count({ where: { user_id: userId, room: { status: 'WAITING' } } });
+  if (open) throw new DomainError('CONFLICT', 'You already have a lobby open on another device', 409);
 }
 
 function mustExist(room: DuelRoom | null): DuelRoom {
@@ -163,6 +170,7 @@ export async function createLobby(userId: string, opts: LobbyOptions, deps: Duel
   await leaveLobbies(userId, deps);
   const room = await prisma.$transaction(async (tx) => {
     await assertFree(tx, [userId]);
+    await assertNoLobby(tx, userId);
     return insertRoom(tx, { ...opts, creator_id: userId, participants: { create: { user_id: userId, seat: 0 } } });
   });
   return getDuelView({ id: room.id }, deps.redis);
@@ -194,6 +202,7 @@ export async function joinLobby(userId: string, code: string, deps: DuelDeps): P
     if (seats.some((s) => s.user_id === userId)) return;
     if (seats.length >= 2) throw new DomainError('ROOM_FULL', 'That room already has two players', 409);
     await assertFree(tx, [userId]);
+    await assertNoLobby(tx, userId);
     const seat = seats.some((s) => s.seat === 0) ? 1 : 0;
     await tx.duelParticipant.create({ data: { room_id: room.id, user_id: userId, seat } });
   });
@@ -307,8 +316,8 @@ export async function createStartedDuel(
   for (const id of playerIds) await leaveLobbies(id, deps);
   const room = await prisma.$transaction(async (tx) => {
     await assertFree(tx, playerIds);
-    const users = await tx.user.findMany({ where: { id: { in: playerIds } }, select: { rating: true, is_banned: true } });
-    if (users.length !== 2 || users.some((u) => u.is_banned)) throw new DomainError('CONFLICT', 'A player is unavailable', 409);
+    const users = await tx.user.findMany({ where: { id: { in: playerIds } }, select: { rating: true } });
+    if (users.length !== 2) throw new DomainError('CONFLICT', 'A player is unavailable', 409);
     const difficulty = opts.difficulty ?? difficultyForRating((users[0]!.rating + users[1]!.rating) / 2);
     return insertRoom(tx, {
       difficulty,
@@ -368,12 +377,12 @@ async function afterFinish(roomId: string, deps: DuelDeps) {
   await deps.onFinished?.(roomId);
 }
 
-async function concede(code: string, reason: 'RESIGNATION' | 'ABANDONED', pickLoser: (room: DuelRoom, ids: string[]) => Promise<string>, deps: DuelDeps) {
+async function concede(code: string, reason: 'RESIGNATION' | 'ABANDONED', pickLoser: (room: DuelRoom, ids: string[], tx: Tx) => Promise<string>, deps: DuelDeps) {
   const id = await prisma.$transaction(async (tx) => {
     const room = mustExist(await lockRoom(tx, { code }));
     if (room.status !== 'ONGOING') throw new DomainError('DUEL_NOT_RUNNING', 'This duel is not running', 409);
     const ids = (await tx.duelParticipant.findMany({ where: { room_id: room.id } })).map((p) => p.user_id);
-    const loser = await pickLoser(room, ids);
+    const loser = await pickLoser(room, ids, tx);
     const winner = ids.find((i) => i !== loser) ?? null;
     if (reason === 'RESIGNATION') await tx.duelEvent.create({ data: { room_id: room.id, user_id: loser, type: 'resigned' } });
     await finish(tx, room, winner, reason);
@@ -391,9 +400,14 @@ export function resignDuel(userId: string, code: string, deps: DuelDeps): Promis
   }, deps);
 }
 
-/** Lets a player take the win once the opponent has been gone for `LIMITS.claimAfterMs`. */
+/**
+ * Lets a player take the win once the opponent has been gone for `LIMITS.claimAfterMs`.
+ *
+ * Leaving does not undo a submission, so the claim has to wait while one could still decide the duel,
+ * as `settleDuel` does. The wait is bounded: a judge that never answers must not hold a player here.
+ */
 export function claimDuel(userId: string, code: string, deps: DuelDeps): Promise<void> {
-  return concede(code, 'ABANDONED', async (room, ids) => {
+  return concede(code, 'ABANDONED', async (room, ids, tx) => {
     if (!ids.includes(userId)) throw notPlaying();
     const opponent = ids.find((i) => i !== userId)!;
     const seen = (await getPresence(deps.redis, room.id)).get(opponent);
@@ -402,6 +416,17 @@ export function claimDuel(userId: string, code: string, deps: DuelDeps): Promise
     if (Date.now() - Math.max(goneSince, room.started_at!.getTime()) < LIMITS.claimAfterMs) {
       throw new DomainError('CONFLICT', 'Your opponent is still here, or has not been gone long enough', 409);
     }
+    const deciding = await tx.submission.findFirst({
+      where: {
+        room_id: room.id,
+        OR: [
+          { user_id: opponent, status: 'accepted' }, // theirs, unless something before it is accepted too
+          { user_id: opponent, status: { in: [...IN_FLIGHT_STATUSES] }, submitted_at: { gt: new Date(Date.now() - LIMITS.claimVerdictWaitMs) } },
+        ],
+      },
+      select: { id: true },
+    });
+    if (deciding) throw new DomainError('CONFLICT', 'A submission is still being judged. If it does not decide the duel, you can claim the win', 409);
     return opponent;
   }, deps);
 }
@@ -441,6 +466,8 @@ async function finish(tx: Tx, room: DuelRoom, winnerId: string | null, reason: D
     data: { status: 'FINISHED', winner_id: winnerId, end_reason: reason, ended_at: endedAt },
   });
   if (players.length !== 2) return;
+  // The season that is open now, not the one the duel began in: closed standings are final.
+  const season_id = await holdSeason(tx);
   const ids = players.map((p) => p.user_id) as [string, string];
   await lockUsers(tx, ids);
   const users = await tx.user.findMany({ where: { id: { in: ids } } });
@@ -460,7 +487,7 @@ async function finish(tx: Tx, room: DuelRoom, winnerId: string | null, reason: D
     const newRating = Math.round(next.rating);
     await tx.matchHistory.create({
       data: {
-        user_id: user.id, opponent_id: other.id, room_id: room.id, season_id: room.season_id, result, rated: room.rated,
+        user_id: user.id, opponent_id: other.id, room_id: room.id, season_id, result, rated: room.rated,
         elo_change: newRating - Math.round(user.rating), new_elo: newRating, created_at: endedAt,
       },
     });
@@ -470,14 +497,14 @@ async function finish(tx: Tx, room: DuelRoom, winnerId: string | null, reason: D
       where: { id: user.id },
       data: { rating: next.rating, rating_deviation: next.rd, volatility: next.vol, peak_rating: peak, last_rated_at: endedAt },
     });
-    if (!room.season_id) continue;
+    if (!season_id) continue;
     const tally = { wins: +(result === 'win'), losses: +(result === 'loss'), draws: +(result === 'tie') };
     const standing = await tx.seasonStanding.findUnique({
-      where: { season_id_user_id: { season_id: room.season_id, user_id: user.id } },
+      where: { season_id_user_id: { season_id, user_id: user.id } },
     });
     await tx.seasonStanding.upsert({
-      where: { season_id_user_id: { season_id: room.season_id, user_id: user.id } },
-      create: { season_id: room.season_id, user_id: user.id, rating: next.rating, peak_rating: next.rating, ...tally },
+      where: { season_id_user_id: { season_id, user_id: user.id } },
+      create: { season_id, user_id: user.id, rating: next.rating, peak_rating: next.rating, ...tally },
       update: {
         rating: next.rating,
         peak_rating: Math.max(standing?.peak_rating ?? 0, next.rating),

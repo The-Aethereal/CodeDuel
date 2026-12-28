@@ -11,7 +11,7 @@ import { Apart } from './apart';
 
 /** Real activity or nothing: when the API is quiet or away, the page simply has one section less. */
 export function LiveNow({ initial, top }: { initial: LiveDuel[] | null; top: Leaderboard | null }) {
-  const live = useLiveDuels(initial).data ?? [];
+  const live = useLiveDuels(initial, 15_000).data ?? [];
   const players = top?.items ?? [];
   if (live.length === 0 && players.length === 0) return null;
   return (

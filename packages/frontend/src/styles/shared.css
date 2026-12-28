@@ -196,7 +196,8 @@ button.account:hover, button.account[aria-expanded='true'] { background: var(--h
 .account .name { max-width: 132px; }
 main:focus { outline: none; }
 .footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; padding: 18px var(--gutter); border-top: var(--bw) solid var(--line); font-size: 14px; color: var(--muted); }
-.footer button:hover { color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
+.link { color: var(--you-ink); text-decoration: underline; text-underline-offset: 3px; }
+.footer :is(a, button):hover { color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
 .page { flex: 1; }
 .page-head { justify-content: space-between; align-items: end; }
 .page-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 24px; }
@@ -255,7 +256,7 @@ fieldset.field .label { margin-bottom: 7px; }
 }
 .page-head { margin-bottom: clamp(20px, 2.4vw, 34px); }
 .home-link { display: flex; align-items: center; min-height: 32px; }
-.footer button { min-height: 24px; }
+.footer :is(a, button) { display: inline-flex; align-items: center; min-height: 24px; }
 /* Whatever a theme does to single-line fields, a text area keeps reading type and its own height. */
 [data-theme] textarea.input-area { height: auto; font-family: var(--font-ui); min-height: 88px; font-size: 15px; font-weight: 400; letter-spacing: 0; text-transform: none; line-height: 1.5; }
 [data-theme] textarea.input-area.font-mono { font: 400 14px / 1.55 var(--font-code); }

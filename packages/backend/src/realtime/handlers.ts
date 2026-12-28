@@ -7,6 +7,7 @@ import type { Ctx } from '../context';
 import { authenticateToken } from '../http/auth';
 import { heartbeat } from '../jobs/matchmaker';
 import { consume } from '../lib/redis';
+import { assertStorable } from '../lib/text';
 import { assertCanView } from '../modules/duelAccess';
 import type { IoSocket } from './io';
 import { syncDuel } from './presence';
@@ -43,6 +44,7 @@ async function liveDuelFor(userId: string, code: string) {
 
 async function saveSnapshot(ctx: Ctx, userId: string, raw: unknown) {
   const { code, language, source } = snapshotSchema.parse(raw);
+  assertStorable(source);
   const key = `duel:snap:${code}:${userId}`;
   // Slightly under the client's interval, so timer jitter does not drop every other snapshot. The key
   // is per user, so several tabs share one allowance.
@@ -51,7 +53,12 @@ async function saveSnapshot(ctx: Ctx, userId: string, raw: unknown) {
   if ((await ctx.redis.get(`${key}:last`)) === digest) return;
   const room = await liveDuelFor(userId, code);
   if (!room) return;
-  if ((await prisma.duelSnapshot.count({ where: { room_id: room.id, user_id: userId } })) >= LIMITS.snapshotsPerPlayer) return;
+  if ((await prisma.duelSnapshot.count({ where: { room_id: room.id, user_id: userId } })) >= LIMITS.snapshotsPerPlayer) {
+    // Drop every other frame rather than the rest of the duel: the end is what people want to see.
+    await prisma.$executeRaw`DELETE FROM duel_snapshots WHERE id IN (
+      SELECT id FROM (SELECT id, row_number() OVER (ORDER BY at_ms, id) AS n FROM duel_snapshots
+        WHERE room_id = ${room.id}::uuid AND user_id = ${userId}::uuid) f WHERE n % 2 = 0)`;
+  }
   await prisma.duelSnapshot.create({
     data: { room_id: room.id, user_id: userId, language, source, at_ms: Date.now() - room.started_at!.getTime() },
   });

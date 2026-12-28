@@ -3,6 +3,7 @@
 import { IconContext } from '@phosphor-icons/react';
 import { ACHIEVEMENTS } from '@codeduel/shared';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ApiError } from '@/lib/api';
@@ -11,6 +12,7 @@ import { getPreferences, useTheme } from '@/lib/preferences';
 import { THEMES } from '@/lib/themes';
 import { keys, useQueueStatus } from '@/lib/queries';
 import { followSession, getSocket } from '@/lib/realtime';
+import { contactHref, useSite } from '@/lib/site';
 import { useSession } from '@/lib/use-session';
 import { useShortcut } from '@/lib/use-shortcut';
 import { CommandPalette } from './command-palette';
@@ -29,6 +31,9 @@ const makeClient = () =>
         retry: (count, e) =>
           count < 2 && (!(e instanceof ApiError) || e.status === 0 || e.status >= 500),
       },
+      // Fail at once without a connection. By default the click is kept and sent when the connection is
+      // back, which could be a resignation from minutes ago, and nothing on screen says so.
+      mutations: { networkMode: 'always' },
     },
   });
 
@@ -133,6 +138,7 @@ function Shell({ children }: { children: ReactNode }) {
   const [sheet, setSheet] = useState(false);
   const [themes, setThemes] = useState(false);
   const { theme } = useTheme();
+  const site = useSite();
   const main = useRef<HTMLElement>(null);
   useShortcut('palette', () => {
     setSheet(false);
@@ -169,7 +175,9 @@ function Shell({ children }: { children: ReactNode }) {
           <>
             <footer className="footer">
               <span>CodeDuel. Compete. Code. Conquer.</span>
-              <span className="flex gap-5">
+              <span className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                <Link href="/privacy">What we store</Link>
+                <a href={contactHref(site)}>Contact</a>
                 <button type="button" onClick={() => setThemes(true)}>
                   Theme: {THEMES[theme].name}
                 </button>

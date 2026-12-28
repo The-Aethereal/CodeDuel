@@ -1,6 +1,6 @@
 import type { Prisma } from '@codeduel/database';
 import { prisma } from '@codeduel/database';
-import { DomainError } from '@codeduel/server-kit';
+import { DomainError, leaveLobbies } from '@codeduel/server-kit';
 import {
   adminUpdateUserSchema, adminUserQuery, idParam, queueActionParam, QUEUES, redisKeys, rooms,
   type AdminOverview, type AdminUser, type Page, type SubmissionStatus,
@@ -99,13 +99,16 @@ export function adminRoutes(api: Api, ctx: Ctx): void {
       if (id === user.id && (body.role === 'participant' || body.is_banned)) {
         throw new DomainError('FORBIDDEN', 'You cannot demote or suspend yourself', 403);
       }
-      if (!(await prisma.user.count({ where: { id } }))) throw notFound('User');
+      const target = await prisma.user.findUnique({ where: { id }, select: { deleted_at: true } });
+      if (!target) throw notFound('User');
+      if (target.deleted_at) throw new DomainError('CONFLICT', 'The owner has deleted this account', 409);
       const row = await prisma.user.update({ where: { id }, data: body, include: userInclude });
       ctx.log.info({ admin: user.id, target: id, change: body }, 'user updated by admin');
       if (body.is_banned !== undefined) await setBanFlag(ctx, id, body.is_banned);
       if (body.is_banned) {
         await revokeSessions(id);
         await leaveQueue(ctx, id);
+        await leaveLobbies(id, ctx.duel);
         ctx.io.in(rooms.user(id)).disconnectSockets(true);
       }
       return toAdminUser(row);

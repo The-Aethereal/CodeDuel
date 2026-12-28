@@ -54,7 +54,7 @@ function CodePane({ player, side, showing, frames, at, score, tabbed }: { player
         {source && <CopyButton text={source} label={`Copy ${player.username}'s code`} />}
       </header>
       {missing ? (
-        <p className="p-4 text-muted">{best ? `${player.username} did not submit anything.` : `Nothing was recorded for ${player.username}.`}</p>
+        <p className="p-4 text-muted">{best ? (player.best ? `${player.username} has deleted their account, and their code with it.` : `${player.username} did not submit anything.`) : `Nothing was recorded for ${player.username}.`}</p>
       ) : (
         <CodeEditor
           className="flex-1"

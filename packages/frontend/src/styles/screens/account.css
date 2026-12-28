@@ -38,6 +38,19 @@
 .settings-facts { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px 16px; }
 .settings-facts dt { color: var(--muted); }
 .settings-facts dd { font-weight: 500; overflow-wrap: anywhere; }
+.stored .table td { vertical-align: top; padding-block: 12px; white-space: normal; }
+.stored .table th:first-child { width: 52%; }
+.stored-text.prose { padding-inline: 0; }
+.stored-text .h2 { margin-top: 32px; }
+.stored-text a { color: var(--you-ink); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 640px) {
+  .stored .table thead { display: none; }
+  .stored .table :is(tbody, tr, td) { display: block; width: auto; height: auto; }
+  .stored .table tr { padding-block: 14px; border-bottom: 1px solid var(--line-strong); }
+  .stored .table td { padding: 0; border: 0; }
+  .stored .table td:first-child { font-weight: 500; margin-bottom: 6px; }
+  .stored .table td[data-label]::before { content: attr(data-label) ': '; color: var(--muted); }
+}
 .methods li { display: flex; align-items: center; gap: 14px; min-height: 60px; padding-block: 9px; border-top: 1px solid var(--line-strong); }
 .methods li:last-child { border-bottom: 1px solid var(--line-strong); }
 

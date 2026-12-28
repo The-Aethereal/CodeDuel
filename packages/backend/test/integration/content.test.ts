@@ -44,6 +44,26 @@ describe('hidden test data', () => {
   });
 });
 
+describe('input that cannot be stored', () => {
+  it('is the sender\'s error, not ours', async () => {
+    const u = await actor(s);
+    const p = await problem();
+    for (const ch of ['\u0000', '\ud800']) {
+      const text = `x${ch}`;
+      const all = await Promise.all([
+        call(s, u, 'post', '/api/submissions', { problem_id: p.id, language: 'cpp', source_code: text }),
+        call(s, u, 'patch', '/api/users/me', { bio: text }),
+        call(s, u, 'post', '/api/runs', { mode: 'custom', language: 'cpp', source: 'x', inputs: [text] }),
+        http(s).post('/api/auth/login').send({ identifier: text, password: 'whatever1' }),
+      ]);
+      expect(all.map((r) => [r.status, codeOf(r)])).toEqual(all.map(() => [400, 'VALIDATION']));
+    }
+    for (const path of ['/api/problems?search=%00', '/api/problems?tags=%00', '/api/users/%00']) expect((await http(s).get(path)).status, path).toBe(400);
+    const fine = 'नमस्ते 你好 🤺';
+    expect((await call(s, u, 'patch', '/api/users/me', { bio: fine })).body).toEqual({ bio: fine });
+  });
+});
+
 describe('problem browsing', () => {
   it('filters, sorts and reports solve state', async () => {
     const u = await actor(s);
@@ -109,6 +129,19 @@ describe('authoring', () => {
     expect((await call(s, admin, 'get', base)).status).toBe(404);
   });
 
+  it('keeps a problem in place while a duel is on it', async () => {
+    const [a, b] = [await actor(s), await actor(s)];
+    const p = await problem();
+    const room = await liveDuel(s, a, b);
+    await prisma.duelRoom.update({ where: { id: room.id }, data: { problem_id: p.id } });
+    const hide = () => call(s, admin, 'patch', `/api/admin/problems/${p.id}`, { is_published: false });
+    expect((await hide()).status).toBe(409);
+    expect((await call(s, admin, 'patch', `/api/admin/problems/${p.id}`, { title: 'A clearer title' })).status).toBe(200);
+    expect((await call(s, a, 'get', `/api/problems/${p.slug}`)).status).toBe(200);
+    await call(s, a, 'post', `/api/duels/${room.code}/resign`);
+    expect((await hide()).status).toBe(200);
+  });
+
   it('rejudges practice submissions without double counting or touching duels', async () => {
     const [a, b] = [await actor(s), await actor(s)];
     const p = await problem();
@@ -125,6 +158,12 @@ describe('authoring', () => {
       return [x.submissions_count, x.accepted_count];
     };
     const solved = async () => (await prisma.user.findUniqueOrThrow({ where: { id: c.user.id } })).problems_solved_count;
+    // Three attempts from a moment ago, about to be judged again.
+    const patient = await actor(s);
+    const q = await problem();
+    for (let i = 0; i < 3; i++) await judge(s, await submit(s, patient, q.id), 'wrong_answer');
+    expect((await call(s, admin, 'post', `/api/admin/problems/${q.id}/rejudge`)).body).toEqual({ requeued: 3 });
+    await submit(s, patient, q.id); // does not have to wait for them
     expect(await counters()).toEqual([3, 2]);
 
     const res = await call(s, admin, 'post', `/api/admin/problems/${p.id}/rejudge`);
@@ -141,6 +180,19 @@ describe('authoring', () => {
 });
 
 describe('runs', () => {
+  it('leave room for everyone else', async () => {
+    const [u, other] = [await actor(s), await actor(s)];
+    const code = { language: 'python', source: 'x' };
+    const run = (who: Actor) => call(s, who, 'post', '/api/runs', { mode: 'stress', ...code, brute: code, generator: code });
+    const burst = await Promise.all(Array.from({ length: 12 }, () => run(u)));
+    const taken = burst.filter((r) => r.status === 202).map((r) => (r.body as { run_id: string }).run_id);
+    expect(taken.length).toBeLessThanOrEqual(3); // together they may all see each other and back off, never slip past
+    for (let i = taken.length; i < 3; i++) taken.push(((await run(u)).body as { run_id: string }).run_id);
+    expect(codeOf(await run(u))).toBe('TOO_MANY_IN_FLIGHT');
+    expect((await run(other)).status).toBe(202);
+    await s.ctx.redis.set(redisKeys.run(taken[0]!), JSON.stringify({ id: taken[0], status: 'done' } as RunResult), 'EX', 60);
+    expect((await run(u)).status).toBe(202);
+  });
   it('are stored before queueing and visible to their owner only', async () => {
     const [u, other] = [await actor(s), await actor(s)];
     const p = await problem();
@@ -150,6 +202,8 @@ describe('runs', () => {
     expect((await call(s, u, 'get', `/api/runs/${run_id}`)).body).toMatchObject({ id: run_id, mode: 'samples', status: 'queued', cases: [] });
     expect((await call(s, other, 'get', `/api/runs/${run_id}`)).status).toBe(404);
     const job = await s.ctx.queues['run-queue'].getJob(run_id);
+    // The job holds the code. The page about stored data promises 15 minutes at most.
+    expect(job!.opts).toMatchObject({ removeOnComplete: true, removeOnFail: { age: 900 } });
     expect(job!.data).toMatchObject({ runId: run_id, userId: u.user.id, payload: { mode: 'samples', source: 'print(3)' } });
     await s.ctx.redis.set(redisKeys.run(run_id), JSON.stringify({ id: run_id, status: 'done' } as RunResult), 'EX', 60);
     expect((await call(s, u, 'get', `/api/runs/${run_id}`)).body).toMatchObject({ status: 'done' });

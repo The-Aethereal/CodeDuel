@@ -26,6 +26,21 @@ it('rejects invalid tokens, accepts none', async () => {
   expect(await joinRoom(guest, { evil: true } as never)).toMatchObject({ ok: false });
 });
 
+it('records a long duel to the end, thinning what came before', async () => {
+  const [a, b] = [await actor(s), await actor(s)];
+  const room = await liveDuel(s, a, b, { duration_mins: 60 });
+  await prisma.duelRoom.update({ where: { id: room.id }, data: { started_at: new Date(Date.now() - 41 * 60_000), ends_at: new Date(Date.now() + 19 * 60_000) } });
+  const frame = (user_id: string) => (_: unknown, i: number) => ({ room_id: room.id, user_id, at_ms: i * 4_000, language: 'cpp' as const, source: `v${i}` });
+  await prisma.duelSnapshot.createMany({ data: [...Array.from({ length: 600 }, frame(a.user.id)), ...Array.from({ length: 10 }, frame(b.user.id))] });
+  const socket = await connect(s, a);
+  await joinRoom(socket, room.code);
+  socket.emit('duel:snapshot', { code: room.code, language: 'cpp', source: 'the end' });
+  await until(() => prisma.duelSnapshot.count({ where: { room_id: room.id, source: 'the end' } }));
+  const mine = await prisma.duelSnapshot.findMany({ where: { room_id: room.id, user_id: a.user.id }, orderBy: { at_ms: 'asc' } });
+  expect([mine.length, mine[0]!.source, mine[1]!.source, mine.at(-1)!.source]).toEqual([301, 'v0', 'v2', 'the end']);
+  expect(await prisma.duelSnapshot.count({ where: { room_id: room.id, user_id: b.user.id } })).toBe(10);
+});
+
 it('delivers user events on whichever replica holds the socket', async () => {
   const a = await actor(s);
   const socket = await connect(s2, a);

@@ -8,7 +8,7 @@ import type { z } from 'zod';
 import type { Ctx } from '../context';
 import type { Api } from '../http/endpoint';
 import { FieldError, notFound } from '../http/errors';
-import { runningDuelOf } from './duelAccess';
+import { solutionLocked } from './duelAccess';
 
 export const problemSummary = {
   id: true, slug: true, title: true, difficulty: true, submissions_count: true, accepted_count: true,
@@ -144,11 +144,7 @@ export function problemRoutes(api: Api, _ctx: Ctx): void {
     async handler({ params, user }) {
       const p = await prisma.problem.findUnique({ where: { slug: params.slug }, select: { id: true, is_published: true, editorial: true } });
       if (!p || !(p.is_published || user?.role === 'admin')) throw notFound('Problem');
-      const duel = user && (await runningDuelOf(user.id));
-      // During the countdown every editorial is locked. Locking only the right one would reveal it.
-      if (duel && (!duel.live || duel.problem_id === p.id)) {
-        throw new DomainError('LOCKED', 'Editorials are locked while your duel is running', 403);
-      }
+      if (await solutionLocked(user?.id, p.id)) throw new DomainError('LOCKED', 'Editorials are locked while your duel is running', 403);
       if (!p.editorial) throw notFound('Editorial');
       return { content: p.editorial };
     },

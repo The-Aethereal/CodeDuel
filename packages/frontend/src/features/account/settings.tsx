@@ -2,7 +2,7 @@
 
 import { changePasswordSchema, updateMeSchema } from '@codeduel/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { ThemePicker } from '@/components/theme-picker';
 import { ShortcutList } from '@/components/shortcuts-sheet';
@@ -16,6 +16,7 @@ import { api } from '@/lib/api';
 import { setPreferences, usePreferences } from '@/lib/preferences';
 import { keys, useLogout, useProfile } from '@/lib/queries';
 import { useSession } from '@/lib/use-session';
+import { DeleteAccount } from './delete-account';
 import { SignInMethods, useConnectOutcome, useSignInMethods } from './sign-in-methods';
 
 const SECTIONS = [
@@ -25,6 +26,7 @@ const SECTIONS = [
   ['editor', 'Editor'],
   ['sound', 'Sound'],
   ['shortcuts', 'Keyboard shortcuts'],
+  ['data', 'Your data'],
 ] as const;
 
 function Section({ id, note, wide = false, children }: { id: (typeof SECTIONS)[number][0]; note?: string; wide?: boolean; children: ReactNode }) {
@@ -169,14 +171,18 @@ function Security() {
 
 export function Settings() {
   const prefs = usePreferences();
-  const { user } = useSession();
+  const { user, status } = useSession();
   useConnectOutcome();
+  useEffect(() => {
+    // Some sections appear only once the session is known, after the browser has looked for the address's #.
+    if (status === 'authenticated' && window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+  }, [status]);
   return (
     <div className="page">
       <PageHeader title="Settings" />
       <div className="settings">
         <nav aria-label="Settings" className="settings-nav">
-          {SECTIONS.filter(([id]) => user || id !== 'security').map(([id, title]) => (
+          {SECTIONS.filter(([id]) => user || (id !== 'security' && id !== 'data')).map(([id, title]) => (
             <a key={id} href={`#${id}`}>
               {title}
             </a>
@@ -203,6 +209,11 @@ export function Settings() {
           <Section id="shortcuts" wide>
             <ShortcutList hideAdmin={user?.role !== 'admin'} />
           </Section>
+          {user && (
+            <Section id="data">
+              <DeleteAccount username={user.username} admin={user.role === 'admin'} />
+            </Section>
+          )}
         </div>
       </div>
     </div>
