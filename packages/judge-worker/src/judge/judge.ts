@@ -8,7 +8,7 @@ import { clip } from './text';
 import { classify, type ProgramFailure } from './verdict';
 
 /** Compiling takes at most half a minute. The rest of its life a container may spend waiting for a program. */
-const COMPILE = { memoryMb: 1536, workDirMb: 256, cpus: 2, pids: 256, lifetimeS: 660 } as const;
+const COMPILE = { memoryMb: 1536, workDirMb: 256, cpus: 2, pids: 256, lifetimeS: 660, yields: true } as const;
 const COMPILE_TIME_MS = 30_000;
 const COMPILE_OUTPUT_BYTES = 16 * 1024;
 const MAX_ARTIFACT_BYTES = 64 * 1024 * 1024;
@@ -78,10 +78,19 @@ export class Program {
 }
 
 export class Judge {
+  private compiling = 0;
+  /** What was compiled last is the best guess for what comes next. */
+  private likely = RUNNERS.cpp.compile.image;
+
   constructor(
     readonly host: SandboxHost,
     private readonly cache: ArtifactCache,
   ) {}
+
+  /** Keeps a compile container ready while there is nothing to compile. In a burst every bit of CPU goes to the work itself. */
+  async warmUp(): Promise<void> {
+    if (this.compiling === 0) await this.host.prepareSpare({ ...COMPILE, image: this.likely });
+  }
 
   /** Compiles (or finds in the cache) and loads a program. Throws `CompileError`. */
   async prepare(code: Source, limits: RunLimits, lifetimeS = 300): Promise<Program> {
@@ -117,8 +126,10 @@ export class Judge {
     if (cached) return cached;
 
     const stop = compileDuration.startTimer({ language });
-    const sandbox = await this.host.openPrepared({ ...COMPILE, image });
+    this.compiling++;
+    let sandbox: Sandbox | undefined;
     try {
+      sandbox = await this.host.openPrepared({ ...COMPILE, image });
       await sandbox.put(runner.source, Buffer.from(source));
       const r = await sandbox.exec({
         argv,
@@ -134,6 +145,8 @@ export class Judge {
       });
       if (r.spawnErrno) throw new SandboxError(`Cannot start the ${language} compiler (errno ${r.spawnErrno})`);
       if (r.outOfMemory) throw new CompileError('The compiler ran out of memory');
+      // Compilers give way to the site. One that hardly got to run says nothing about the program: try again.
+      if (r.wallLimitHit && r.cpuMs < COMPILE_TIME_MS / 2) throw new SandboxError(`The ${language} compiler was starved of CPU`);
       if (r.cpuLimitHit || r.wallLimitHit) throw new CompileError('Compilation took too long');
       // The exit code alone decides; warnings are not errors.
       if (r.exitCode !== 0) {
@@ -149,7 +162,10 @@ export class Judge {
       throw err;
     } finally {
       stop();
-      void sandbox.close();
+      void sandbox?.close();
+      this.compiling--;
+      this.likely = image;
+      void this.warmUp();
     }
   }
 }

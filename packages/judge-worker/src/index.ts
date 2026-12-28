@@ -109,7 +109,8 @@ try {
   process.exit(1);
 }
 await reap().catch((err: unknown) => log.warn({ err }, 'initial reap failed'));
-const stopTimers = [every((WORKER_TTL_SECONDS * 1000) / 3, 'heartbeat', heartbeat), every(REAP_INTERVAL_MS, 'reap', reap)];
+const stopTimers = [every((WORKER_TTL_SECONDS * 1000) / 3, 'heartbeat', heartbeat), every(REAP_INTERVAL_MS, 'reap', reap), every(REAP_INTERVAL_MS, 'warm-up', () => judge.warmUp())];
+void judge.warmUp();
 
 const workers = [
   startWorker<SubmissionJob>(

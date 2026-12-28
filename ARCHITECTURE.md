@@ -188,7 +188,7 @@ kernel drops signals that a container's own processes send to it, so the program
 Starting a container takes about a third of a second, so the worker keeps one compile container ready. It serves one
 program like any other and is then removed; only its start happens earlier.
 
-Sandboxes get a quarter of the CPU weight of the other containers. It means nothing on an idle machine. In a burst of
+Compilers get about a third of the CPU weight of the other containers. It means nothing on an idle machine. In a burst of
 submissions on a host that also runs the site, pages and live events go first and the compilers take what is left.
 
 ### What a program cannot do
