@@ -9,7 +9,7 @@ import { DomainError } from './errors';
 import { duelsFinished } from './metrics';
 import { getPresence, getRematchOffers, getSpectators, offerRematch } from './presence';
 import type { Publish } from './publisher';
-import { ensureSeason } from './seasons';
+import { ensureSeason, holdSeason } from './seasons';
 
 type Tx = Prisma.TransactionClient;
 /** Holds `rematch_code` while the rematch is being created; never shown to clients. */
@@ -27,8 +27,8 @@ export interface DuelDeps {
 const now = () => new Date();
 
 // ── Locking ─────────────────────────────────────────────────────────────────────────────────────
-// Order is always room, then users by id. Every transition goes through the room lock, so two of
-// them can never interleave.
+// Order is always room, then season, then users by id. Every transition goes through the room lock, so
+// two of them can never interleave.
 
 async function lockRoom(tx: Tx, where: { id: string } | { code: string }): Promise<DuelRoom | null> {
   const rows =
@@ -457,6 +457,8 @@ async function finish(tx: Tx, room: DuelRoom, winnerId: string | null, reason: D
     data: { status: 'FINISHED', winner_id: winnerId, end_reason: reason, ended_at: endedAt },
   });
   if (players.length !== 2) return;
+  // The season that is open now, not the one the duel began in: closed standings are final.
+  const season_id = await holdSeason(tx);
   const ids = players.map((p) => p.user_id) as [string, string];
   await lockUsers(tx, ids);
   const users = await tx.user.findMany({ where: { id: { in: ids } } });
@@ -476,7 +478,7 @@ async function finish(tx: Tx, room: DuelRoom, winnerId: string | null, reason: D
     const newRating = Math.round(next.rating);
     await tx.matchHistory.create({
       data: {
-        user_id: user.id, opponent_id: other.id, room_id: room.id, season_id: room.season_id, result, rated: room.rated,
+        user_id: user.id, opponent_id: other.id, room_id: room.id, season_id, result, rated: room.rated,
         elo_change: newRating - Math.round(user.rating), new_elo: newRating, created_at: endedAt,
       },
     });
@@ -486,14 +488,14 @@ async function finish(tx: Tx, room: DuelRoom, winnerId: string | null, reason: D
       where: { id: user.id },
       data: { rating: next.rating, rating_deviation: next.rd, volatility: next.vol, peak_rating: peak, last_rated_at: endedAt },
     });
-    if (!room.season_id) continue;
+    if (!season_id) continue;
     const tally = { wins: +(result === 'win'), losses: +(result === 'loss'), draws: +(result === 'tie') };
     const standing = await tx.seasonStanding.findUnique({
-      where: { season_id_user_id: { season_id: room.season_id, user_id: user.id } },
+      where: { season_id_user_id: { season_id, user_id: user.id } },
     });
     await tx.seasonStanding.upsert({
-      where: { season_id_user_id: { season_id: room.season_id, user_id: user.id } },
-      create: { season_id: room.season_id, user_id: user.id, rating: next.rating, peak_rating: next.rating, ...tally },
+      where: { season_id_user_id: { season_id, user_id: user.id } },
+      create: { season_id, user_id: user.id, rating: next.rating, peak_rating: next.rating, ...tally },
       update: {
         rating: next.rating,
         peak_rating: Math.max(standing?.peak_rating ?? 0, next.rating),

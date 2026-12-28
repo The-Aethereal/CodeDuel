@@ -10,6 +10,8 @@ Versions follow [Semantic Versioning](https://semver.org).
 - During a duel, recaps and replays of older duels no longer show code for the same problem, and none at all during the
   countdown, as editorials already did
 - Claiming a win waits for the verdict on what the absent player had already submitted, for at most five minutes
+- A duel that runs across the end of a season counts for the new one, so final standings stay final, and a rating won at
+  that very moment is no longer lost
 
 ## 2.1.0 (2026-12-24)
 

@@ -132,7 +132,9 @@ a fresh join. Leaving the queue cannot cancel a duel that the matchmaker has alr
 Ratings use Glicko-2, starting at 1200 with a deviation of 350. Elo with a fixed K moves a newcomer and a
 veteran by the same amount; Glicko-2 moves uncertain ratings quickly and settled ones slowly. The deviation
 grows while a player is inactive. Every quarter a new season pulls ratings part of the way to the middle and
-raises the deviation. Casual duels, and rated ones beyond three a day between the same pair, change nothing.
+raises the deviation. A result counts for the season that is open when the duel ends. Finishing a duel holds a share lock
+on that season’s row and closing it needs the exclusive one, so the reset sees every earlier result, later ones land in
+the new season, and closed standings never change. Casual duels, and rated ones beyond three a day between the same pair, change nothing.
 
 ## Realtime
 
