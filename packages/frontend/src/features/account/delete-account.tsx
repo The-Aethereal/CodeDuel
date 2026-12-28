@@ -29,6 +29,7 @@ export function DeleteAccount({ username, admin }: { username: string; admin: bo
       router.replace('/');
     },
   });
+  if (methods.error) return <InlineError error={methods.error} />;
   if (!methods.data) return <Skeleton className="h-20" />;
   const needsPassword = methods.data.has_password;
   const wrong = remove.error instanceof ApiError ? remove.error.details : [];

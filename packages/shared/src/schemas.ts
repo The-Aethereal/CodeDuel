@@ -47,12 +47,15 @@ export const roomCodeSchema = z
   .toUpperCase()
   .regex(/^[A-Z0-9]{4,8}$/, 'Room codes are 6 letters or digits');
 export const codeParam = z.object({ code: roomCodeSchema });
+/** Names of erased accounts. Nobody else may look like one. */
+export const DELETED_PREFIX = 'deleted_';
 export const usernameSchema = z
   .string()
   .trim()
   .min(3, 'At least 3 characters')
   .max(20, 'At most 20 characters')
-  .regex(/^[A-Za-z0-9_]+$/, 'Letters, digits and underscores only');
+  .regex(/^[A-Za-z0-9_]+$/, 'Letters, digits and underscores only')
+  .refine((s) => !s.toLowerCase().startsWith(DELETED_PREFIX), { message: 'Names of deleted accounts look like this. Choose another' });
 export const usernameParam = z.object({ username: z.string().min(1).max(50) });
 export const passwordSchema = z
   .string()

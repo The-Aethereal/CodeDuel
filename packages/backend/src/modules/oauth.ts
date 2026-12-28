@@ -94,6 +94,8 @@ export function oauthRoutes(api: Api, ctx: Ctx): void {
           where: { provider_subject: { provider, subject: profile.subject } }, include: { user: true },
         });
         if (state.link) {
+          // Minutes may have passed at the provider. Nothing is added to an account closed in the meantime.
+          if (!(await prisma.user.count({ where: { id: state.link, is_banned: false } }))) throw new Refused('banned');
           if (known && known.user_id !== state.link) throw new Refused('in_use');
           if (!known) {
             const label = profile.email ?? profile.name;

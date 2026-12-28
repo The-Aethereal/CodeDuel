@@ -15,7 +15,7 @@ const ROWS: [what: string, who: string, long: string][] = [
   ['Code you submit in a duel', 'Anyone signed in, once the duel is over', 'Until you delete your account'],
   [`Your editor during a duel, every ${LIMITS.snapshotIntervalMs / 1000} seconds`, 'Anyone signed in, once the duel is over', 'Until you delete your account'],
   ['In a duel: the size of large pastes, time away from the tab, a second tab. Never the text you paste', 'Administrators', 'Until you delete your account'],
-  ['Code you only run', 'You', '15 minutes'],
+  ['Code you only run', 'You, and the administrators while it runs', '15 minutes'],
   ['Which browser you signed in with, for each session', 'Nobody, unless we look into a stolen session', '30 days after you last used it'],
   ['Your network address, in the web server’s log and to slow down attacks', 'Whoever runs the server', 'Until the log is full and starts over; one day for the limits'],
 ];
@@ -49,7 +49,7 @@ export default function PrivacyPage() {
         <p>There are no advertisements, no analytics services and no trackers. We do not sell or share what is stored here. The only cookies keep you signed in. Your drafts, theme and editor settings stay in your browser.</p>
         <h2 className="h2">Removing it</h2>
         <p>
-          You can delete your account under <a href="/settings#data">Settings, Your data</a>. Your name, email, code and recordings are removed at once. A finished duel also belongs to your opponent, so its result stays, without your name. Copies in the server&rsquo;s backups disappear as newer backups replace them; the 14 most recent are kept.
+          When you are signed in, you can delete your account under <a href="/settings#data">Settings, Your data</a>. Your name, email, code and recordings are removed at once; a page that was just looked at may show your name for another minute. A finished duel also belongs to your opponent, so its result stays, without your name. Copies in the server&rsquo;s backups disappear as newer backups replace them; the 14 most recent are kept.
         </p>
         <h2 className="h2">Questions</h2>
         <ContactLine />

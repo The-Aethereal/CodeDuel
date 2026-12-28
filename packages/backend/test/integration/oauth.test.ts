@@ -171,6 +171,15 @@ describe('connected accounts', () => {
     expect((await methods(a)).providers[0]!.connected_as).toBeNull();
   });
 
+  it('connects nothing to an account that was closed on the way', async () => {
+    const a = await actor(s);
+    reply['openidconnect.googleapis.com/v1/userinfo'] = google({ sub: 'g-late', email: 'late@example.test' });
+    const b = await begin('google', { link: true }, a.token);
+    await prisma.user.update({ where: { id: a.user.id }, data: { is_banned: true } });
+    expect(String((await callback('google', b.state, b.cookie)).headers.location)).toContain('error=banned');
+    expect(await prisma.identity.count({ where: { user_id: a.user.id } })).toBe(0);
+  });
+
   it('will not remove the last way in, until a password is set', async () => {
     const a = await actor(s, { password_hash: null });
     await prisma.identity.create({ data: { user_id: a.user.id, provider: 'google', subject: 'g-only', label: 'only' } });

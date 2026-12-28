@@ -2,7 +2,7 @@
 
 import { changePasswordSchema, updateMeSchema } from '@codeduel/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { ThemePicker } from '@/components/theme-picker';
 import { ShortcutList } from '@/components/shortcuts-sheet';
@@ -171,8 +171,12 @@ function Security() {
 
 export function Settings() {
   const prefs = usePreferences();
-  const { user } = useSession();
+  const { user, status } = useSession();
   useConnectOutcome();
+  useEffect(() => {
+    // Some sections appear only once the session is known, after the browser has looked for the address's #.
+    if (status === 'authenticated' && window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+  }, [status]);
   return (
     <div className="page">
       <PageHeader title="Settings" />

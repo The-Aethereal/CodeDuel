@@ -1,7 +1,7 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { prisma, type Prisma } from '@codeduel/database';
 import { DomainError, leaveLobbies } from '@codeduel/server-kit';
-import { deleteAccountSchema, forgotPasswordSchema, resetPasswordSchema, rooms, type SiteInfo } from '@codeduel/shared';
+import { DELETED_PREFIX, deleteAccountSchema, forgotPasswordSchema, IN_FLIGHT_STATUSES, resetPasswordSchema, rooms, type SiteInfo } from '@codeduel/shared';
 import bcrypt from 'bcryptjs';
 import type { Ctx } from '../context';
 import { assertTrustedOrigin, setBanFlag } from '../http/auth';
@@ -24,13 +24,17 @@ const latestKey = (userId: string) => `reset:of:${userId}`;
  * the row, so it stays as a nameless placeholder: everything personal and everything they wrote goes.
  */
 async function eraseAccount(tx: Prisma.TransactionClient, id: string): Promise<void> {
+  const inFlight = [...IN_FLIGHT_STATUSES];
+  // A verdict locks its submission and then the user. Taking them in that order here too avoids a deadlock.
+  await tx.$queryRaw`SELECT id FROM "Submission" WHERE user_id = ${id}::uuid AND status::text = ANY(${inFlight}) ORDER BY id FOR UPDATE`;
   // The lock every duel start takes, so nobody is erased out of a duel that is just beginning.
   await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${id}::uuid FOR UPDATE`;
   if (await tx.duelParticipant.count({ where: { user_id: id, room: { status: { in: ['ONGOING', 'WAITING'] } } } })) {
     throw new DomainError('CONFLICT', 'Finish or resign your duel first', 409);
   }
   const mine = { user_id: id };
-  await tx.submission.deleteMany({ where: { ...mine, room_id: null } });
+  // What is still being judged goes as well, or the judge would write its results onto the erased account.
+  await tx.submission.deleteMany({ where: { ...mine, OR: [{ room_id: null }, { status: { in: inFlight } }] } });
   await tx.submissionTestResult.deleteMany({ where: { submission: mine } });
   await tx.submission.updateMany({ where: mine, data: { source_code: '', judge_output: null } });
   await tx.duelSnapshot.deleteMany({ where: mine });
@@ -43,7 +47,7 @@ async function eraseAccount(tx: Prisma.TransactionClient, id: string): Promise<v
   await tx.user.update({
     where: { id },
     data: {
-      username: `deleted_${id.replaceAll('-', '').slice(0, 12)}`, email: `${id}@deleted.invalid`, password_hash: null, bio: null, avatar_url: null,
+      username: DELETED_PREFIX + randomBytes(6).toString('hex'), email: `${id}@deleted.invalid`, password_hash: null, bio: null, avatar_url: null,
       problems_solved_count: 0, deleted_at: new Date(),
       // Closes every door a suspended account is kept from: sign-in, duels, the queue and the leaderboard.
       is_banned: true,
@@ -84,7 +88,9 @@ export function accountRoutes(api: Api, ctx: Ctx): void {
             `The link works once, for ${RESET_TTL_MINUTES} minutes. If this was not you, ignore this mail: your password has not changed.`,
           ].join('\n'),
         });
-      })().catch((err: unknown) => ctx.log.error({ err }, 'could not send a password reset'));
+      })().catch((err: { code?: string; responseCode?: number; name?: string }) =>
+        // Not the whole error: a mail server's answer repeats the address, which has no place in a log.
+        ctx.log.error({ code: err.code ?? err.name, response: err.responseCode }, 'could not send a password reset'));
     },
   });
 
@@ -103,6 +109,8 @@ export function accountRoutes(api: Api, ctx: Ctx): void {
       await revokeSessions(id);
       ctx.io.in(rooms.user(id)).disconnectSockets(true);
       const user = await prisma.user.findUniqueOrThrow({ where: { id } });
+      // Sign-up does not check addresses. Whoever took this one first may have connected a sign-in of their own.
+      await prisma.identity.deleteMany({ where: { user_id: id, NOT: { label: { equals: user.email, mode: 'insensitive' } } } });
       ctx.log.info({ ip: clientIp(req), user: id }, 'password reset');
       return openSession(ctx, res, user, await issueRefreshToken(prisma, id, randomUUID(), req));
     },

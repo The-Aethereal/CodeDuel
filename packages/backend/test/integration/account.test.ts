@@ -84,7 +84,39 @@ describe('a forgotten password', () => {
   });
 });
 
+describe('taking an address back', () => {
+  it('cuts off whoever registered it first and connected their own sign-in', async () => {
+    const { user } = await actor(s, { password_hash });
+    await prisma.identity.createMany({ data: [
+      { user_id: user.id, provider: 'google', subject: 'g-squatter', label: 'squatter@example.test' }, { user_id: user.id, provider: 'github', subject: 'h-owner', label: user.email },
+    ] });
+    await post('/api/auth/password/forgot', { email: user.email });
+    expect((await post('/api/auth/password/reset', { token: await linkTo(user.email), new_password: 'mine again now' })).status).toBe(200);
+    expect(await prisma.identity.findMany({ where: { user_id: user.id }, select: { provider: true } })).toEqual([{ provider: 'github' }]);
+  });
+});
+
 describe('deleting an account', () => {
+  it('takes along what is still being judged', async () => {
+    const [a, b] = [await actor(s, { password_hash: null }), await actor(s)];
+    const p = await problem({ difficulty: 'hard' });
+    const room = await liveDuel(s, a, b, { difficulty: 'hard' });
+    await prisma.duelRoom.update({ where: { id: room.id }, data: { problem_id: p.id } });
+    const pending = [await submit(s, a, p.id, room.code), await submit(s, a, (await problem()).id)];
+    await call(s, a, 'post', `/api/duels/${room.code}/resign`);
+    expect((await call(s, a, 'delete', '/api/users/me', { username: a.user.username })).status).toBe(204);
+    // The judge comes back with a verdict and finds nothing to write to.
+    for (const id of pending) await expect(judge(s, id, 'accepted')).rejects.toThrow();
+    expect(await prisma.solvedProblem.count({ where: { user_id: a.user.id } })).toBe(0);
+    expect(await prisma.submission.count({ where: { user_id: a.user.id } })).toBe(0);
+  });
+  it('cannot be blocked by someone who takes the placeholder’s name', async () => {
+    const a = await actor(s, { password_hash: null });
+    const name = `deleted_${a.user.id.replaceAll('-', '').slice(0, 12)}`;
+    expect((await post('/api/auth/signup', { username: name, email: 'squat@example.test', password: 'correct horse' })).status).toBe(400);
+    await actor(s, { username: name });
+    expect((await call(s, a, 'delete', '/api/users/me', { username: a.user.username })).status).toBe(204);
+  });
   it('erases the person and leaves the opponent’s history whole', async () => {
     const [a, b] = [await actor(s, { password_hash, bio: 'my story' }), await actor(s)];
     const p = await problem();
