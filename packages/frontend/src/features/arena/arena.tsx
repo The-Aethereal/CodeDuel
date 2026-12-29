@@ -72,6 +72,9 @@ export function Arena() {
         Two people, one problem. The first accepted solution wins. If time runs out, it is a draw.
       </PageHeader>
       <ResumeBanner />
+      <p className="fair-link arena-fair">
+        Only real people are in this queue. <Link href="/fair-play">How duels are kept fair</Link>
+      </p>
       <section aria-label="Find an opponent">
         <QueuePanel blocked={blocked} />
       </section>
@@ -117,7 +120,7 @@ export function Arena() {
           <section>
             <h2 className="h2">Open a lobby</h2>
             {status === 'anonymous' ? (
-              <p className="muted">Sign in to open a lobby and invite someone.</p>
+              <p className="muted">With an account you can open a lobby and invite someone.</p>
             ) : (
               <CreateForm disabled={blocked || status !== 'authenticated'} />
             )}

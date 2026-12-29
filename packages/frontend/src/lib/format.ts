@@ -47,6 +47,13 @@ export function formatAgo(iso: string, now = Date.now()): string {
   }
   return 'just now';
 }
+/** When something opens, in the reader's own time: how long until then, and the day and hour it is. */
+export function formatOpening(at: number, now: number): string {
+  const minutes = Math.max(1, Math.round((at - now) / 60_000));
+  const part = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', o).format(new Date(at));
+  const left = minutes < 90 ? plural(minutes, 'minute') : plural(Math.round(minutes / 60), 'hour');
+  return `${part({ weekday: 'long' })} at ${part({ hour: '2-digit', minute: '2-digit' })} your time, in ${left}`;
+}
 // Fixed locale and zone keep server and client markup identical.
 const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 export const formatDate = (iso: string) => date.format(new Date(iso));

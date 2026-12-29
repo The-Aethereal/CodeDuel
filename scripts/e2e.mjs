@@ -8,6 +8,8 @@
  * One account may submit 12 times a minute, so the default sample of 24 takes about a minute and
  * `all` takes about 25 for 300 problems.
  *
+ * Works only on this computer, so that no real player ever meets these two.
+ *
  * Needs SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD to read reference solutions.
  */
 import assert from 'node:assert/strict';
@@ -17,6 +19,8 @@ import { io } from 'socket.io-client';
 
 const args = process.argv.slice(2);
 const base = (args.find((x) => !x.startsWith('--')) ?? 'http://localhost:4000').replace(/\/$/, '');
+// It puts two scripted players into the ranked queue. On a real site one of them could be paired with a person.
+assert(['localhost', '127.0.0.1', '[::1]'].includes(new URL(base).hostname), `${base} is not on this computer. Its queue is for real people only`);
 const wanted = args.find((x) => x.startsWith('--references='))?.split('=')[1] ?? '24';
 const sampleSize = wanted === 'all' ? Infinity : Number(wanted);
 assert(sampleSize >= 0, `--references must be a number or "all", not "${wanted}"`);

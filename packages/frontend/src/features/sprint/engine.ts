@@ -14,7 +14,7 @@ export interface Challenge {
 }
 
 export function dailySeed(now = new Date()) {
-  return Number(now.toISOString().slice(0, 10).replaceAll('-', ''));
+  return now.getFullYear() * 10_000 + (now.getMonth() + 1) * 100 + now.getDate();
 }
 
 /** Stable shuffle for sharing. Each group of four supplies one round. */

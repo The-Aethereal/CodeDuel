@@ -13,6 +13,7 @@
 @import '../styles/screens/profile.css' layer(components);
 @import '../styles/screens/account.css' layer(components);
 @import '../styles/screens/admin.css' layer(components);
+@import '../styles/screens/start.css' layer(components);
 @import '../styles/themes/apparatus.css' layer(components);
 @import '../styles/themes/enamel.css' layer(components);
 @import '../styles/themes/treatise.css' layer(components);

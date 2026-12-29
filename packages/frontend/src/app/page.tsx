@@ -2,9 +2,10 @@ import { LANGUAGE_LIST, LIMITS } from '@codeduel/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Piste } from '@/components/piste';
-import { ButtonLink } from '@/components/ui/button';
+import { HeroSide } from '@/features/landing/hero-side';
 import { LiveNow } from '@/features/landing/live-now';
 import { Stage } from '@/features/landing/stage';
+import { GettingStarted } from '@/features/start/getting-started';
 import { getLiveDuels, getTopPlayers } from '@/lib/server-api';
 
 export const metadata: Metadata = { title: { absolute: 'CodeDuel: live 1v1 programming duels' } };
@@ -26,26 +27,16 @@ export default async function HomePage() {
   const [live, top] = await Promise.all([getLiveDuels(), getTopPlayers()]);
   return (
     <div className="home">
+      <section className="start-wrap">
+        <GettingStarted />
+      </section>
       <section className="hero">
         <h1 className="display">
           <span>One problem. </span>
           <span>Two people. </span>
           <span>First solve wins.</span>
         </h1>
-        <div className="hero-side">
-          <p className="lede">CodeDuel pairs you with someone at your level and starts the clock. Write the solution before they do.</p>
-          <div className="actions">
-            <ButtonLink href="/duels" variant="primary" size="lg">
-              Find an opponent
-            </ButtonLink>
-            <ButtonLink href="/problems" size="lg">
-              Practise alone
-            </ButtonLink>
-          </div>
-          <p className="hero-aside">
-            <Link href="/sprint">Play Bug Sprint</Link> Five quick puzzles. No account needed.
-          </p>
-        </div>
+        <HeroSide />
         <Stage />
       </section>
 
@@ -78,6 +69,9 @@ export default async function HomePage() {
               </div>
             ))}
           </dl>
+          <p className="fair-link">
+            <Link href="/fair-play">How duels are kept fair</Link>, and what we cannot see.
+          </p>
         </div>
         <div>
           <h2 className="h2">Languages</h2>

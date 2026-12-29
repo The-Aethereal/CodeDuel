@@ -122,7 +122,7 @@ function ProfileSkeleton() {
 const RESULT = { win: 'Won', loss: 'Lost', tie: 'Drew' } as const;
 
 export function ProfileView({ username }: { username: string }) {
-  const { data: p, error, refetch, dataUpdatedAt } = useProfile(username);
+  const { data: p, error, refetch } = useProfile(username);
   const me = useSession().user;
   if (error && !p) {
     return (
@@ -187,10 +187,10 @@ export function ProfileView({ username }: { username: string }) {
       )}
 
       <dl className="figures">
-        <Figure label="Rank" value={p.rank ?? '\u2013'} note="this season" />
+        <Figure label="Rank" value={p.rank ?? '\u2013'} note="of all time" />
         <Figure label="Peak" value={formatRating(p.peak_rating)} note={tierFor(p.peak_rating).name} />
         <Figure label="Solved" value={solved} note={p.stats.submissions > 0 ? `${Math.round(p.stats.accuracy * 100)}% of ${formatCount(p.stats.submissions)} accepted` : undefined} />
-        <Figure label="Streak" value={p.stats.streak} note={`best ${plural(p.stats.best_streak, 'day')}`} />
+        <Figure label="Streak" value={p.stats.streak} note={`best ${plural(p.stats.best_streak, 'day')}. One missed day is forgiven`} />
       </dl>
 
       <div className="profile-grid">
@@ -207,7 +207,7 @@ export function ProfileView({ username }: { username: string }) {
           </section>
           <section>
             <h2 className="h2">Activity</h2>
-            <Heatmap activity={p.activity} today={dataUpdatedAt} />
+            <Heatmap activity={p.activity} today={p.today} />
           </section>
           <section>
             <h2 className="h2">Tags</h2>

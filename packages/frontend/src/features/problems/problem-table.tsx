@@ -12,7 +12,8 @@ import { Pagination } from '@/components/ui/pagination';
 import { EmptyState, ErrorState, Skeleton, SkeletonRows } from '@/components/ui/states';
 import { DifficultyLabel } from '@/components/verdict';
 import { formatCount, formatPercent, plural } from '@/lib/format';
-import { useDaily, useProblems, useTags } from '@/lib/queries';
+import { useDaily, useProblems, useStart, useTags } from '@/lib/queries';
+import { GettingStarted } from '../start/getting-started';
 import { useSession } from '@/lib/use-session';
 import { useShortcut } from '@/lib/use-shortcut';
 
@@ -29,6 +30,10 @@ function SolveGlyph({ state }: { state: SolveState | undefined }) {
 /** The one thing on this page that changes every day, so it is the one thing that is large. */
 function Daily() {
   const { data, error } = useDaily();
+  const signedIn = useSession().status === 'authenticated';
+  const start = useStart().data;
+  // While somebody is still taking their first steps, those come first.
+  const quiet = start?.show && start.steps.some((s) => s.id !== 'return' && !s.done_at);
   if (error && !data) return null;
   if (!data) {
     return (
@@ -39,16 +44,16 @@ function Daily() {
       </div>
     );
   }
-  const { problem, solved_by_me, solved_today } = data;
+  const { problem, solved_by_me, solved_24h } = data;
   return (
     <Link href={`/problems/${problem.slug}`} className="daily">
-      <span className="label">Today&rsquo;s problem</span>
+      <span className="label">Today&rsquo;s problem{signedIn && ' at your level'}</span>
       <span className="daily-title">{problem.title}</span>
       <span className="facts daily-facts">
         <DifficultyLabel value={problem.difficulty} />
-        <span>{solved_by_me ? 'You solved it' : solved_today === 0 ? 'Nobody has solved it today' : `${plural(solved_today, 'person', 'people')} solved it today`}</span>
+        <span>{solved_by_me ? 'You solved it' : solved_24h === 0 ? 'Nobody has solved it in the last day' : `${plural(solved_24h, 'person', 'people')} solved it in the last day`}</span>
       </span>
-      <span className="btn daily-go" data-variant={solved_by_me ? 'secondary' : 'primary'} data-size="lg">
+      <span className="btn daily-go" data-variant={solved_by_me || quiet ? 'secondary' : 'primary'} data-size="lg">
         <span className="btn-face">
           <span className="btn-label">{solved_by_me ? 'Open it again' : 'Solve it'}</span>
           <ArrowRight size={18} aria-hidden />
@@ -134,6 +139,7 @@ export function ProblemTable() {
   };
   return (
     <>
+      <GettingStarted />
       <Daily />
       <div className="filters" role="search">
         <div className="filter-search">

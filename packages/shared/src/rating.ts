@@ -131,6 +131,13 @@ export const TIERS = [
 ] as const;
 export type TierId = (typeof TIERS)[number]['id'];
 
+/** The rank after this one and the points to it, or null at the top. */
+export function nextTier(rating: number): { name: string; points: number } | null {
+  const next = TIERS.find((t) => t.min > Math.round(rating));
+  return next ? { name: next.name, points: next.min - Math.round(rating) } : null;
+}
+
+/** By the whole number on screen, so that 1300 is never called by the rank below it. */
 export function tierFor(rating: number): (typeof TIERS)[number] {
-  return TIERS.findLast((t) => rating >= t.min) ?? TIERS[0];
+  return TIERS.findLast((t) => Math.round(rating) >= t.min) ?? TIERS[0];
 }

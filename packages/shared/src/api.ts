@@ -38,7 +38,25 @@ export interface ProblemDetail extends ProblemListItem {
   time_limit_ms: number; memory_limit_mb: number; checker_type: CheckerType; samples: SampleCase[];
   has_editorial: boolean;
 }
-export interface DailyChallenge { date: string; problem: ProblemListItem; solved_today: number; solved_by_me: boolean }
+/** Everyone of one level gets the same problem on the same date. `date` is the reader's own. */
+export interface DailyChallenge { date: string; next_at: string; problem: ProblemListItem; solved_24h: number; solved_by_me: boolean }
+export type StartStep = 'account' | 'solve' | 'duel' | 'return';
+export interface GettingStarted {
+  /** False once it was put away, or some days after everything was done. */
+  show: boolean;
+  /** When each step was done, or null. Always these four in this order. */
+  steps: { id: StartStep; done_at: string | null }[];
+  first_problem: { slug: string; title: string } | null;
+  /** When the last step opens. Null until something has been solved. */
+  opens_at: string | null;
+  /** The player's own recording to race on that day, or null when the daily problem is what is left. */
+  own_recording: string | null;
+}
+export interface Funnel {
+  signups: number; solved: number; dueled: number; returned: number;
+  /** Of those who signed up long enough ago to tell. */
+  next_day: { of: number; came: number }; after_a_week: { of: number; came: number };
+}
 export interface AdminProblem extends Omit<ProblemDetail, 'samples' | 'has_editorial'> {
   is_published: boolean; editorial: string | null; float_tolerance: number;
   checker_language: LanguageId | null; checker_source: string | null;
@@ -177,7 +195,9 @@ export interface Profile {
     submissions: number; accepted: number; accuracy: number; solved: Record<Difficulty, number>;
     totals: Record<Difficulty, number>; streak: number; best_streak: number;
   };
-  /** Submissions per UTC day (YYYY-MM-DD) over the last year. */
+  /** The player's own date. Their activity ends there. */
+  today: string;
+  /** Submissions per day (YYYY-MM-DD) over the last year, by the player's own days. */
   activity: Record<string, number>;
   tag_mastery: { tag: string; solved: number; attempted: number; total: number }[];
   rating_history: { at: string; rating: number; change: number; code: string }[];
@@ -190,11 +210,13 @@ export interface QueueCounts {
 }
 export interface AdminOverview {
   users: number; problems: number; published_problems: number; submissions_24h: number; accepted_24h: number;
-  live_duels: number; duels_24h: number; online: number; queues: QueueCounts[];
+  live_duels: number; duels_24h: number; online: number; open_reports: number; queues: QueueCounts[];
   workers: { id: string; hostname: string; active: number; concurrency: number; started_at: string; last_seen: string }[];
   verdicts_24h: { status: SubmissionStatus; count: number }[];
   /** Hourly submission counts for the last 24 hours, oldest first. */
   hourly: { hour: string; submissions: number }[];
+  /** What became of new players: of the last 30 days, and of all time. */
+  funnel: { recent: Funnel; all: Funnel };
 }
 export interface AdminUser extends SessionUser { is_banned: boolean; created_at: string; submissions: number }
 export interface IntegrityReport {

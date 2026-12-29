@@ -9,6 +9,7 @@ import { Pagination } from '@/components/ui/pagination';
 import { EmptyState, ErrorState, SkeletonRows } from '@/components/ui/states';
 import { formatAgo, formatCount, formatElapsed, plural } from '@/lib/format';
 import { useIntegrity } from '@/lib/queries';
+import { Reports } from './reports';
 
 function signalText(s: IntegrityReport['signals'][number]): string {
   switch (s.kind) {
@@ -29,9 +30,14 @@ export function Integrity() {
   const { data, error, refetch } = useIntegrity(page);
   return (
     <>
-      <PageHeader title="Integrity signals">
-        Reasons to watch a replay, nothing more. People paste their own templates and answer the door. A signal is not evidence of cheating, and nothing here affects a result by itself.
-      </PageHeader>
+      <PageHeader title="Integrity" />
+      <Reports />
+      <section className="desk-section">
+        <h2 className="h2">Signals from duels</h2>
+        <p className="muted mt-1 max-w-3xl">
+          Reasons to watch a replay, nothing more. People paste their own templates and answer the door. A signal is not evidence of cheating, and nothing here affects a result by itself.
+        </p>
+      </section>
       {error && !data ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : !data ? (

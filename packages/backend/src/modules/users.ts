@@ -1,6 +1,5 @@
 import { prisma } from '@codeduel/database';
-import { streaks } from '@codeduel/server-kit';
-import { decayRd, PROVISIONAL_RD, usernameParam, type AchievementId, type Difficulty, type MatchRecord, type Profile } from '@codeduel/shared';
+import { dayNumber, decayRd, localDate, PROVISIONAL_RD, streaks, usernameParam, type AchievementId, type Difficulty, type MatchRecord, type Profile } from '@codeduel/shared';
 import type { Ctx } from '../context';
 import type { Api } from '../http/endpoint';
 import { notFound } from '../http/errors';
@@ -16,6 +15,7 @@ async function profile(username: string): Promise<Profile> {
   const id = await findUserId('username', username);
   const user = id && (await prisma.user.findUnique({ where: { id } }));
   if (!user || user.deleted_at) throw notFound('User');
+  const zone = user.time_zone ?? 'UTC';
   const yearAgo = new Date(Date.now() - 365 * 86_400_000);
 
   const [rank, results, [subs], difficulties, days, activity, tags, ratings, recentSubs, recentDuels, achievements] = await Promise.all([
@@ -27,10 +27,10 @@ async function profile(username: string): Promise<Profile> {
     prisma.$queryRaw<{ difficulty: Difficulty; total: number; solved: number }[]>`
       SELECT p.difficulty, count(*)::int AS total, count(s.user_id)::int AS solved FROM "Problem" p
       LEFT JOIN solved_problems s ON s.problem_id = p.id AND s.user_id = ${user.id}::uuid WHERE p.is_published GROUP BY 1`,
-    prisma.$queryRaw<{ day: Date }[]>`
-      SELECT DISTINCT date_trunc('day', solved_at AT TIME ZONE 'UTC') AS day FROM solved_problems WHERE user_id = ${user.id}::uuid`,
+    prisma.$queryRaw<{ day: string }[]>`
+      SELECT DISTINCT to_char(submitted_at AT TIME ZONE ${zone}, 'YYYY-MM-DD') AS day FROM "Submission" WHERE user_id = ${user.id}::uuid AND status = 'accepted'`,
     prisma.$queryRaw<{ day: string; n: number }[]>`
-      SELECT to_char(submitted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day, count(*)::int AS n FROM "Submission"
+      SELECT to_char(submitted_at AT TIME ZONE ${zone}, 'YYYY-MM-DD') AS day, count(*)::int AS n FROM "Submission"
       WHERE user_id = ${user.id}::uuid AND submitted_at > ${yearAgo} GROUP BY 1 ORDER BY 1`,
     prisma.$queryRaw<{ tag: string; total: number; solved: number; attempted: number }[]>`
       SELECT t.name AS tag, count(*)::int AS total, count(s.user_id)::int AS solved, count(a.problem_id)::int AS attempted
@@ -61,7 +61,7 @@ async function profile(username: string): Promise<Profile> {
     const of = (d: Difficulty) => difficulties.find((x) => x.difficulty === d)?.[k] ?? 0;
     return { easy: of('easy'), medium: of('medium'), hard: of('hard') };
   };
-  const streak = streaks(days.map((d) => d.day));
+  const streak = streaks(days.map((d) => dayNumber(d.day)), dayNumber(localDate(new Date(), zone)));
   return {
     user: { id: user.id, username: user.username, role: user.role, bio: user.bio, created_at: user.created_at.toISOString() },
     rating: Math.round(user.rating), rd: Math.round(rd), peak_rating: Math.round(user.peak_rating), provisional: rd > PROVISIONAL_RD, rank,
@@ -70,6 +70,7 @@ async function profile(username: string): Promise<Profile> {
       submissions: subs!.total, accepted: subs!.accepted, accuracy: subs!.total ? subs!.accepted / subs!.total : 0,
       solved: perDifficulty('solved'), totals: perDifficulty('total'), streak: streak.current, best_streak: streak.best,
     },
+    today: localDate(new Date(), zone),
     activity: Object.fromEntries(activity.map((a) => [a.day, a.n])),
     // Someone can hold a solve without a remaining submission (legacy imports); never report solved > attempted.
     tag_mastery: tags.map((t) => ({ ...t, attempted: Math.max(t.attempted, t.solved) })),

@@ -12,8 +12,8 @@ integration (45 s), sandbox (90 s), production build and `npm run e2e` pass. `sc
 | 1. Launch blockers | `fix/launch-blockers` | merged: [#19](https://github.com/The-Aethereal/CodeDuel/pull/19) |
 | 2. Performance | `perf/launch-load` | in review: [#20](https://github.com/The-Aethereal/CodeDuel/pull/20) |
 | 3. Ghost duels | `feat/ghost-duels`, from `perf/launch-load` | ready for review |
-| 4. First impression and coming back | `feat/first-visit` | not started |
-| 5. Competitors' complaints | `feat/fair-play` | not started |
+| 4. First impression and coming back | `feat/first-visit` | ready for review |
+| 5. Competitors' complaints | `feat/fair-play` | ready for review |
 | 6. Tests | `test/browser-suite` | not started |
 
 ## PR 1. Launch blockers
@@ -136,15 +136,15 @@ for the player's level; a streak that forgives a day; progress to the next rank.
 zone, stored on the account, with UTC as the fallback.
 **Proof.** Integration tests with a movable clock; screens at both widths; counts in the admin overview from our own data.
 
-- [ ] First visit, including on a phone
-- [ ] Checklist, "tomorrow", daily problem by level, streak, rank progress
-- [ ] Admin funnel: steps, next day, after a week
+- [x] First visit, including on a phone. Visitors still cannot run code; `ARCHITECTURE.md` says why
+- [x] Checklist, "tomorrow", daily problem by level, streak, rank progress
+- [x] Admin funnel: steps, next day, after a week
 
 ## PR 5. Competitors' complaints
 
-- [ ] `docs/competitor-complaints.md`: theme, link, whether we have it, evidence in our code
-- [ ] Report a finished duel, report a statement, pointer to the stress tool
-- [ ] Fairness page, each claim backed by a test or code
+- [x] `docs/competitor-complaints.md`: theme, link, whether we have it, evidence in our code
+- [x] Report a finished duel, report a statement, pointer to the stress tool
+- [x] Fairness page, each claim backed by a test or code: `docs/fair-play.md`
 
 ## PR 6. Tests
 
