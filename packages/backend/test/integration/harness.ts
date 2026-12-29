@@ -7,6 +7,7 @@ import { io, type Socket } from 'socket.io-client';
 import request from 'supertest';
 import type { Config } from '../../src/config';
 import { signToken } from '../../src/lib/tokens';
+import { syncDuel } from '../../src/realtime/presence';
 import { startServer, type RunningServer } from '../../src/server';
 
 export const ORIGIN = 'http://web.test';
@@ -137,6 +138,17 @@ export function joinRoom(socket: Client, code: string) {
   return new Promise<Parameters<Parameters<ClientToServerEvents['duel:join']>[1]>[0]>((resolve) => socket.emit('duel:join', code, resolve));
 }
 
+/** Closes a connection and waits until its server has drawn the conclusions, also when there are none to see. */
+export async function leave(s: RunningServer, socket: Client, code: string): Promise<void> {
+  const id = socket.id!;
+  socket.disconnect();
+  await until(async () => !s.ctx.io.sockets.sockets.has(id));
+  await syncDuel(s.ctx, code); // one at a time per duel, so it returns after the one that the disconnect started
+}
+
+/** The server's answer comes after everything it had sent this socket before, so whatever has not arrived was not sent. */
+export const caughtUp = (socket: Client) => new Promise<number>((resolve) => socket.emit('clock:sync', resolve));
+
 /** Resolves with the first event that satisfies the predicate. */
 export function next<E extends keyof ServerToClientEvents>(
   socket: Client, event: E, where: (e: Parameters<ServerToClientEvents[E]>[0]) => boolean = () => true, ms = 10_000,
@@ -163,4 +175,4 @@ export async function until<T>(probe: () => Promise<T | null | undefined | false
     if (Date.now() > end) throw new Error('condition not met in time');
   }
 }
-export { prisma, sleep };
+export { prisma };
