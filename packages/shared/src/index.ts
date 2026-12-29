@@ -8,6 +8,7 @@ export * from './matchmaking';
 export * from './providers';
 export * from './queues';
 export * from './rating';
+export * from './reports';
 export * from './runs';
 export * from './schemas';
 export * from './verdicts';

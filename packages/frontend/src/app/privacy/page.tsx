@@ -16,6 +16,8 @@ const ROWS: [what: string, who: string, long: string][] = [
   [`Your editor during a duel or a run, every ${LIMITS.snapshotIntervalMs / 1000} seconds`, 'Anyone signed in, once it is over', 'Until you delete your account'],
   ['How your duels and runs went: when you submitted and how many tests passed', 'Everyone, once they are over. Other players may race what you solved; you can turn that off', 'Until you delete your account'],
   ['In a duel: the size of large pastes, time away from the tab, a second tab. Never the text you paste', 'Administrators', 'Until you delete your account'],
+  ['Reports you send, and the answers', 'You and the administrators', 'Until you or the player you reported deletes the account'],
+  ['What another player reports about you', 'That player and the administrators', 'Until you or that player deletes the account'],
   ['Code you only run', 'You, and the administrators while it runs', '15 minutes'],
   ['Your time zone, so that your day begins at your midnight', 'Nobody', 'Until you delete your account'],
   ['On which days you opened the site, to count how many players come back', 'Administrators, as totals', '400 days, or until you delete your account'],

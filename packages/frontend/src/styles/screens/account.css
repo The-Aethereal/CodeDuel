@@ -41,6 +41,10 @@
 .settings-facts dd { font-weight: 500; overflow-wrap: anywhere; }
 .stored .table td { vertical-align: top; padding-block: 12px; white-space: normal; }
 .stored .table th:first-child { width: 52%; }
+.fair.prose { padding-inline: 0; }
+.fair .h2 { margin-top: 32px; }
+.fair ul { gap: 8px; margin-top: 10px; }
+.fair a { color: var(--you-ink); text-decoration: underline; text-underline-offset: 3px; }
 .stored-text.prose { padding-inline: 0; }
 .stored-text .h2 { margin-top: 32px; }
 .stored-text a { color: var(--you-ink); text-decoration: underline; text-underline-offset: 3px; }

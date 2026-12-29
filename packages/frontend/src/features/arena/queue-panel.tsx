@@ -45,7 +45,7 @@ function Waiting({ status, me }: { status: QueueStatus; me: { username: string; 
           {sound ? <SpeakerHigh size={18} aria-hidden /> : <SpeakerSlash size={18} aria-hidden />}
         </IconButton>
         <p className="queue-note">
-          <span className="strong">{others === 0 ? 'Nobody else is waiting right now.' : `${plural(others, 'other player')} waiting.`}</span> You can browse problems meanwhile; we take you to the duel when it starts.
+          <span className="strong">{others === 0 ? 'Nobody else is waiting right now.' : `${plural(others, 'other player')} waiting.`}</span> Only real people are in this queue. You can browse problems meanwhile; we take you to the duel when it starts.
         </p>
         <InlineError error={leave.error} />
       </div>

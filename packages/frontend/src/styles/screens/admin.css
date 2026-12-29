@@ -54,6 +54,12 @@ main .desk .page-title { display: grid; gap: 7px; margin: 0; justify-items: star
 .desk-title::after { content: ''; position: absolute; inset: 0; }
 .desk-title:focus-visible { outline: none; }
 .desk-title:focus-visible::after { outline: 2px solid var(--focus); outline-offset: -2px; }
+.report-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 20px; }
+.report-head .desk-sub { display: block; }
+.report-head > .btn { flex: none; }
+.report-note { max-width: 74ch; white-space: pre-wrap; }
+.report-answer { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px 16px; margin-top: 8px; }
+@media (width < 720px) { .report-answer { grid-template-columns: minmax(0, 1fr); } }
 .desk-sub { font-size: 13px; line-height: 1.45; color: var(--muted); }
 .desk-acts { display: flex; justify-content: flex-end; gap: 8px; }
 .desk-flag { font-size: 13px; font-weight: 600; }

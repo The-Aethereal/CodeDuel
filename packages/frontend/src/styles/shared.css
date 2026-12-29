@@ -196,6 +196,12 @@ button.account:hover, button.account[aria-expanded='true'] { background: var(--h
 .account .name { max-width: 132px; }
 main:focus { outline: none; }
 .footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 24px; padding: 18px var(--gutter); border-top: var(--bw) solid var(--line); font-size: 14px; color: var(--muted); }
+.fair-link { margin-top: 24px; font-size: 14px; color: var(--muted); }
+.arena-fair { margin-block: 0 16px; }
+.fair-link a { color: var(--you-ink); text-decoration: underline; text-underline-offset: 3px; }
+/* One entry per report, for its sender and for administrators. */
+.reports { display: grid; margin-top: 10px; }
+.reports > li { display: grid; gap: 4px; padding-block: 14px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .link { color: var(--you-ink); text-decoration: underline; text-underline-offset: 3px; }
 .footer :is(a, button):hover { color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
 .page { flex: 1; }

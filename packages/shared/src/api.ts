@@ -210,7 +210,7 @@ export interface QueueCounts {
 }
 export interface AdminOverview {
   users: number; problems: number; published_problems: number; submissions_24h: number; accepted_24h: number;
-  live_duels: number; duels_24h: number; online: number; queues: QueueCounts[];
+  live_duels: number; duels_24h: number; online: number; open_reports: number; queues: QueueCounts[];
   workers: { id: string; hostname: string; active: number; concurrency: number; started_at: string; last_seen: string }[];
   verdicts_24h: { status: SubmissionStatus; count: number }[];
   /** Hourly submission counts for the last 24 hours, oldest first. */

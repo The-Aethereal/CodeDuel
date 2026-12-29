@@ -72,6 +72,9 @@ export function Arena() {
         Two people, one problem. The first accepted solution wins. If time runs out, it is a draw.
       </PageHeader>
       <ResumeBanner />
+      <p className="fair-link arena-fair">
+        Only real people are in this queue. <Link href="/fair-play">How duels are kept fair</Link>
+      </p>
       <section aria-label="Find an opponent">
         <QueuePanel blocked={blocked} />
       </section>

@@ -31,8 +31,9 @@ async function workers(ctx: Ctx): Promise<AdminOverview['workers']> {
 
 async function overview(ctx: Ctx): Promise<AdminOverview> {
   const dayAgo = new Date(Date.now() - 86_400_000);
-  const [newcomers, users, problems, published_problems, live_duels, duels_24h, sockets, queues, judges, verdicts, hourly] = await Promise.all([
+  const [newcomers, open_reports, users, problems, published_problems, live_duels, duels_24h, sockets, queues, judges, verdicts, hourly] = await Promise.all([
     ctx.cache.get('funnel', 60_000, funnel), // the page asks every five seconds
+    prisma.report.count({ where: { handled_at: null } }),
     prisma.user.count(),
     prisma.problem.count(),
     prisma.problem.count({ where: { is_published: true } }),
@@ -49,7 +50,7 @@ async function overview(ctx: Ctx): Promise<AdminOverview> {
   ]);
   const verdicts_24h = verdicts.map((v) => ({ status: v.status as SubmissionStatus, count: v._count })).sort((a, b) => b.count - a.count);
   return {
-    users, problems, published_problems, live_duels, duels_24h, queues, workers: judges, verdicts_24h, funnel: newcomers,
+    users, open_reports, problems, published_problems, live_duels, duels_24h, queues, workers: judges, verdicts_24h, funnel: newcomers,
     submissions_24h: verdicts_24h.reduce((n, v) => n + v.count, 0),
     accepted_24h: verdicts_24h.find((v) => v.status === 'accepted')?.count ?? 0,
     online: new Set(sockets.flatMap((s) => s.data.user?.id ?? [])).size,

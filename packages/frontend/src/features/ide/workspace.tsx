@@ -258,6 +258,10 @@ export function Workspace({ problem, duel, header }: { problem: ProblemDetail; d
                 checker={problem.checker_type}
                 limits={limits}
                 emptyText={duel ? 'The first accepted solution wins. Your opponent sees how many tests you pass, never your code.' : 'Submit judges your code on every test, hidden ones included.'}
+                onStress={duel ? undefined : () => {
+                  setTab('stress');
+                  results.current?.focus(); // the button that was pressed is gone
+                }}
               />
               {!duel && submit.progress?.status === 'accepted' && (
                 <div className="results">
