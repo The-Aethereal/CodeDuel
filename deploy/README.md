@@ -92,11 +92,11 @@ build tools and 4 GB of RAM is enough.
 
 ## Making a release
 
-1. Add a section for the version to [CHANGELOG.md](../CHANGELOG.md), set the version in `package.json` and
-   merge to `main`.
-2. `git tag v2.1.0 && git push origin v2.1.0`. GitHub builds the images and publishes a release whose notes
+1. Add a section for the version to [CHANGELOG.md](../CHANGELOG.md), set the version in the places that
+   `docs/status.md` lists and merge to `main`.
+2. `git tag v2.2.0 && git push origin v2.2.0`. GitHub builds the images and publishes a release whose notes
    are that section.
-3. On the server, straight away: `git fetch --tags && git checkout v2.1.0 && ./deploy/deploy.sh`.
+3. On the server, straight away: `git fetch --tags && git checkout v2.2.0 && ./deploy/deploy.sh`.
 
 Once the release is out, GitHub waits up to ten minutes for the site to report the new version at
 `/health/ready` and then records a production deployment. If the site is switched off it records nothing;
