@@ -37,6 +37,7 @@ export function useRun() {
 
 export interface SubmissionProgress extends LiveSubmission {
   id: string;
+  ahead: number | null;
   detail: SubmissionDetail | undefined;
 }
 
@@ -76,7 +77,7 @@ export function useSubmit() {
       polled && isFinal(polled.status)
         ? polled
         : (live ?? polled ?? { status: 'queued' as const, passed: 0, total: 0, tests: {} });
-    progress = { ...base, id, detail: detail && isFinal(detail.status) ? detail : undefined };
+    progress = { ...base, id, ahead: base.status === 'queued' ? (detail?.ahead ?? null) : null, detail: detail && isFinal(detail.status) ? detail : undefined };
   }
   return {
     start: start.mutate,

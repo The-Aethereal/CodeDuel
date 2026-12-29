@@ -64,6 +64,8 @@ export interface TestResult {
 export interface SubmissionDetail extends SubmissionListItem {
   user: { id: string; username: string } | null;
   source_code: string; judge_output: string | null; judged_at: string | null; results: TestResult[];
+  /** While queued: how many the judge takes first. Null when it is not waiting or not known. */
+  ahead: number | null;
 }
 
 export type RunMode = 'samples' | 'custom' | 'stress';
@@ -81,6 +83,8 @@ export interface RunResult {
   cases: RunCase[];
   stress: { rounds_done: number; rounds_total: number; counterexample: RunCase | null; note: string | null } | null;
   error: string | null;
+  /** Only when asked for over HTTP while queued. See SubmissionDetail. */
+  ahead?: number | null;
 }
 
 export type DuelStatus = 'WAITING' | 'ONGOING' | 'FINISHED' | 'CANCELLED';

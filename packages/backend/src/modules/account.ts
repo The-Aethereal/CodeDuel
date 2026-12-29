@@ -2,7 +2,6 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { prisma, type Prisma } from '@codeduel/database';
 import { DomainError, leaveLobbies } from '@codeduel/server-kit';
 import { DELETED_PREFIX, deleteAccountSchema, forgotPasswordSchema, IN_FLIGHT_STATUSES, resetPasswordSchema, rooms, type SiteInfo } from '@codeduel/shared';
-import bcrypt from 'bcryptjs';
 import type { Ctx } from '../context';
 import { assertTrustedOrigin, setBanFlag } from '../http/auth';
 import type { Api } from '../http/endpoint';
@@ -10,8 +9,9 @@ import { FieldError } from '../http/errors';
 import { clientIp, enforce } from '../http/rateLimit';
 import { leaveQueue } from '../jobs/matchmaker';
 import { createMailer } from '../lib/mail';
+import { checkPassword, hashPassword } from '../lib/passwords';
 import { hashToken, newOpaqueToken } from '../lib/tokens';
-import { BCRYPT_COST, findUserId, forgetRefreshCookie, issueRefreshToken, openSession, revokeSessions } from './auth';
+import { findUserId, forgetRefreshCookie, issueRefreshToken, openSession, revokeSessions } from './auth';
 
 const RESET_TTL_MINUTES = 30;
 /** Holds the user a link belongs to. Only the hash of the token is stored, as with refresh tokens. */
@@ -103,7 +103,7 @@ export function accountRoutes(api: Api, ctx: Ctx): void {
       const id = await ctx.redis.getdel(resetKey(token)); // read and removed in one step: a link works once
       if (!id || (await ctx.redis.get(latestKey(id))) !== hashToken(token)) throw expired;
       await ctx.redis.del(latestKey(id));
-      const password_hash = await bcrypt.hash(new_password, BCRYPT_COST);
+      const password_hash = await hashPassword(new_password);
       const { count } = await prisma.user.updateMany({ where: { id, is_banned: false }, data: { password_hash } });
       if (!count) throw expired;
       await revokeSessions(id);
@@ -124,12 +124,13 @@ export function accountRoutes(api: Api, ctx: Ctx): void {
       if (body.username.toLowerCase() !== user.username.toLowerCase()) throw new FieldError('username', 'That is not your username');
       const row = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { password_hash: true, role: true } });
       if (row.role === 'admin') throw new DomainError('CONFLICT', 'Hand the administrator role over first', 409);
-      if (row.password_hash !== null && !(await bcrypt.compare(body.password ?? '', row.password_hash))) {
+      if (row.password_hash !== null && !(await checkPassword(body.password ?? '', row.password_hash))) {
         throw new FieldError('password', 'That is not your password', 'INVALID_CREDENTIALS', 403);
       }
       await leaveQueue(ctx, user.id);
       await leaveLobbies(user.id, ctx.duel);
       await prisma.$transaction((tx) => eraseAccount(tx, user.id), { timeout: 30_000 });
+      ctx.cache.drop('profile:', 'board:', 'live'); // the name also stands on opponents' pages
       await setBanFlag(ctx, user.id, true); // access tokens that are still valid
       ctx.io.in(rooms.user(user.id)).disconnectSockets(true);
       forgetRefreshCookie(ctx, res);

@@ -10,6 +10,7 @@ for production [deploy/README.md](deploy/README.md).
 - [Duels](#duels)
 - [Matchmaking and rating](#matchmaking-and-rating)
 - [Realtime](#realtime)
+- [Public reads](#public-reads)
 - [The judge](#the-judge)
 - [Sessions and access](#sessions-and-access)
 - [Integrity signals](#integrity-signals)
@@ -73,7 +74,10 @@ job deletes the partial results of the earlier attempt. A stored verdict is neve
 change only in the transaction that stores it.
 
 "Run" requests (samples, custom input, stress tests) use a separate queue with their own slots, so people
-experimenting do not delay submissions. Their results live in Redis for 15 minutes.
+experimenting do not delay submissions. Their results live in Redis for 15 minutes. In both queues somebody in a duel
+comes first, then practice; stress tests and rejudges come last, and even in a duel a stress test lets the opponent's
+samples go first. While a program waits, its author sees how many the
+judge takes before it.
 
 ## Duels
 
@@ -152,6 +156,24 @@ whichever replica holds its socket.
   sockets that are actually in the room. A refresh, a second tab or a crashed replica cannot leave a wrong count.
 - **Spectators and opponents get counts only:** tests passed, attempts, the last verdict. Never code.
 
+## Public reads
+
+Profiles, leaderboards, problems and the list of live duels are the same for everyone who asks, and at a launch most
+requests ask for them. The API keeps these answers in its own memory. They are fresh for 2 to 60 seconds and are never
+served when older than twice that
+([`readCache.ts`](packages/backend/src/lib/readCache.ts)).
+
+- **Nothing that depends on the caller goes in.** The leaderboard's `me` and the solve states are read apart and added to
+  the shared part.
+- **An entry is loaded once,** however many ask together. An expired one is renewed by one caller while the others get the
+  old value, so a popular page cannot send all its readers to the database at the moment it expires.
+- **People see their own changes.** Your own profile is always read anew. When a duel ends, whichever process ended it
+  tells every API replica over Redis to drop the leaderboard, the live list and both profiles. A lost message costs a few
+  seconds of an old page.
+
+Redis was turned down as the place for the entries: it would add a round trip and a dependency to save a few queries per
+replica.
+
 ## The judge
 
 ### One program, one container
@@ -164,6 +186,15 @@ would charge that time to the contestant.
 For each test the runner forks, sets limits, runs the program, and measures CPU time and peak memory with
 `wait4`. Then it kills every remaining process and wipes the files the program left. Being PID 1 protects it: the
 kernel drops signals that a container's own processes send to it, so the program cannot kill or stop its judge.
+
+Starting a container takes about a third of a second, so while it has nothing to compile the worker keeps one compile
+container ready, for the language it compiled last. It serves one program like any other and is then removed; only its
+start happens earlier.
+
+Compilers get about a third of the CPU weight of the other containers. It means nothing on an idle machine. In a burst of
+submissions on a host that also runs the site, pages and live events go first and the compilers take what is left.
+Contestants' programs keep their full weight: they have a limit on wall time, and one that was only kept waiting would be
+stopped for being slow.
 
 ### What a program cannot do
 

@@ -29,6 +29,13 @@ Versions follow [Semantic Versioning](https://semver.org).
 - Your code is saved while you type. It used to wait for a pause, so a browser that crashed took everything since the
   last one along
 - `deploy.sh` remembers the ports it was first given instead of moving the site to 80 and 443 on the next run
+- Running your code in a duel goes before practice, and stress tests come last. While you wait for the judge you see how
+  many programs are before yours
+- Profiles, the leaderboard, problems and live duels are answered from memory for a few seconds. Your own profile and the
+  leaderboard after a duel are always up to date
+- Signing in no longer holds up everyone else's requests while a password is checked
+- A burst of submissions no longer slows the whole site down, and a program sent to a quiet judge starts sooner
+- A profile costs the same however many submissions everyone else has made
 
 ## 2.1.0 (2026-12-24)
 

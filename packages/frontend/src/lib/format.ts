@@ -69,6 +69,8 @@ export function verdictTone(status: SubmissionStatus): Tone {
 }
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
+/** Says nothing to the next in line, who is about to be served. */
+export const placeInQueue = (ahead: number | null | undefined) => (ahead ? `${plural(ahead, 'program')} before yours` : '');
 export const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** You are always on the left, in the accent colour. Everyone else sees the players in seat order. */
 export const youFirst = <T extends { id: string }>(players: T[], meId: string | null | undefined): T[] =>

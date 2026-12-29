@@ -22,6 +22,12 @@ export interface SandboxOptions {
   workDirMb: number;
   cpus: number;
   pids: number;
+  /**
+   * Gives way to everything else on the host when the CPU is short. For compilers, so that a burst of
+   * submissions does not make every page wait. Never for a contestant's program: that has a limit on wall
+   * time as well, and would be stopped for being slow when it was only kept waiting.
+   */
+  yields?: boolean;
   /** The runner exits on its own after this long, even when the worker is stuck. */
   lifetimeS: number;
 }
@@ -51,6 +57,10 @@ const LABEL = {
 const UID = 10001;
 const MB = 1024 * 1024;
 const START_TIMEOUT_MS = 30_000;
+/** Docker's default is 1024. On cgroup v2 this comes out as about a third of the weight of other containers. */
+const YIELDING_CPU_SHARES = 256;
+/** A spare is replaced this long before its runner would end by itself, which leaves a full compile. */
+const SPARE_MARGIN_S = 60;
 /** A worker that just started may not have sent its first heartbeat yet. */
 const ORPHAN_GRACE_S = 60;
 const SECCOMP = JSON.stringify(seccompProfile);
@@ -61,6 +71,8 @@ export class SandboxHost {
   private readonly live = new Set<Sandbox>();
   private readonly images = new Map<ImageName, Promise<Image>>();
   private closed = false;
+  /** One started container nobody has used yet. */
+  private spare: { options: SandboxOptions; until: number; sandbox: Promise<Sandbox | null> } | null = null;
 
   constructor(private readonly opts: HostOptions) {
     // Without options dockerode follows DOCKER_HOST (unix, npipe or tcp) and platform defaults.
@@ -116,6 +128,31 @@ export class SandboxHost {
     } catch (err) {
       throw new Error(`Cannot reach Docker (${(err as Error).message}). Is it running, and is DOCKER_HOST right?`);
     }
+  }
+
+  /**
+   * Starts a container for the next caller of `openPrepared` with these options, which hides its start-up
+   * time from them. Call it when nothing else needs the CPU, and now and then, because a spare grows old.
+   * A usable one stays, whatever it was made for: throwing it away would cost more than it saves.
+   */
+  async prepareSpare(o: SandboxOptions): Promise<void> {
+    if (this.closed) return;
+    const old = this.spare;
+    if (old && old.until > Date.now() && (await old.sandbox)?.usable) return;
+    if (this.spare !== old || this.closed) return; // somebody was faster
+    void old?.sandbox.then((s) => s?.close());
+    // Whoever would have used one that did not start opens their own.
+    this.spare = { options: o, until: Date.now() + (o.lifetimeS - SPARE_MARGIN_S) * 1000, sandbox: this.open(o).catch(() => null) };
+    await this.spare.sandbox;
+  }
+
+  /** Like `open`, with the spare if it fits. Every container serves one caller and is then gone; only the starting happens earlier. */
+  async openPrepared(o: SandboxOptions): Promise<Sandbox> {
+    const spare = this.spare;
+    if (!spare || spare.until <= Date.now() || JSON.stringify(spare.options) !== JSON.stringify(o)) return this.open(o);
+    this.spare = null;
+    const sandbox = await spare.sandbox;
+    return sandbox?.usable ? sandbox : this.open(o);
   }
 
   async open(o: SandboxOptions): Promise<Sandbox> {
@@ -178,6 +215,7 @@ export class SandboxHost {
         // Equal to Memory means no swap.
         MemorySwap: memory,
         NanoCpus: Math.round(o.cpus * 1e9),
+        ...(o.yields ? { CpuShares: YIELDING_CPU_SHARES } : {}),
         // One rather than zero: see run_child() in runner.c.
         Ulimits: [{ Name: 'core', Soft: 1, Hard: 1 }],
         // The protocol goes through the attached stream; do not also write it to disk.

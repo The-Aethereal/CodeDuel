@@ -211,6 +211,8 @@ model Submission {
 
   @@index([user_id, submitted_at(sort: Desc)])
   @@index([problem_id, user_id, status])
+  /// Everything a profile counts about one person, without reading anybody else's rows.
+  @@index([user_id, problem_id, status])
   @@index([room_id, submitted_at])
   @@index([status, submitted_at])
   @@index([submitted_at])

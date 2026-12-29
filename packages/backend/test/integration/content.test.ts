@@ -179,7 +179,76 @@ describe('authoring', () => {
   });
 });
 
+describe('answers from memory', () => {
+  const read = async <T>(path: string, who: Actor | null = null) => (await call(s, who, 'get', path)).body as T;
+  it('are never someone else’s', async () => {
+    const [a, b, p] = [await actor(s, { rating: 800, last_rated_at: new Date() }), await actor(s, { rating: 700, last_rated_at: new Date() }), await problem()];
+    const season = await prisma.season.findFirstOrThrow({ where: { is_active: true } });
+    for (const u of [a, b]) await prisma.seasonStanding.create({ data: { season_id: season.id, user_id: u.user.id, rating: u.user.rating, peak_rating: u.user.rating } });
+    s.ctx.cache.drop('board:'); // written behind the API's back
+    await judge(s, await submit(s, a, p.id), 'accepted');
+    for (const which of ['all', 'current']) {
+      const path = `/api/leaderboard?season=${which}`;
+      const [mine, theirs, nobody] = [await read<Leaderboard>(path, a), await read<Leaderboard>(path, b), await read<Leaderboard>(path)];
+      expect([mine.me?.username, theirs.me?.username, nobody.me]).toEqual([a.user.username, b.user.username, null]);
+      expect(mine.items).toEqual(nobody.items);
+      for (const board of [mine, theirs]) expect(board.items).toContainEqual(board.me); // counted alone or ranked with everyone, the same line
+    }
+    for (const path of ['/api/problems?limit=100', `/api/problems/${p.slug}`]) {
+      const status = async (who: Actor | null) => {
+        const body = await read<Page<ProblemListItem> | ProblemDetail>(path, who);
+        return ('items' in body ? body.items.find((x) => x.id === p.id) : body)?.user_status;
+      };
+      expect([await status(a), await status(b), await status(null)], path).toEqual(['solved', 'unsolved', undefined]);
+    }
+  });
+  it('keep two accounts apart whose names differ only in case, as some from version 1 do', async () => {
+    const [upper, lower] = [await actor(s, { username: 'Twin_Case' }), await actor(s, { username: 'twin_case' })];
+    for (let i = 0; i < 2; i++) for (const u of [upper, lower]) expect((await read<Profile>(`/api/users/${u.user.username}`)).user.id).toBe(u.user.id);
+  });
+  it('do not keep that something was missing', async () => {
+    expect((await call(s, null, 'get', '/api/problems/soon-here')).status).toBe(404);
+    await problem({ slug: 'soon-here' });
+    expect((await call(s, null, 'get', '/api/problems/soon-here')).status).toBe(200);
+  });
+  it('are up to date for whoever changed something', async () => {
+    const [u, p] = [await actor(s), await problem()];
+    const profile = `/api/users/${u.user.username}`;
+    expect((await read<Profile>(profile)).user.bio).toBeNull();
+    await call(s, u, 'patch', '/api/users/me', { bio: 'new here' });
+    expect((await read<Profile>(profile, u)).user.bio).toBe('new here');
+    expect((await read<Profile>(profile)).user.bio).toBe('new here'); // and with that for everyone
+    expect((await read<ProblemDetail>(`/api/problems/${p.slug}`)).title).toBe(p.title);
+    await call(s, admin, 'patch', `/api/admin/problems/${p.id}`, { title: 'Said more clearly' });
+    expect((await read<ProblemDetail>(`/api/problems/${p.slug}`)).title).toBe('Said more clearly');
+    await call(s, admin, 'patch', `/api/admin/problems/${p.id}`, { is_published: false });
+    expect((await call(s, null, 'get', `/api/problems/${p.slug}`)).status).toBe(404);
+  });
+});
+
 describe('runs', () => {
+  it('put someone in a duel first, and tell the others their place', async () => {
+    const queue = s.ctx.queues['run-queue'];
+    await queue.drain();
+    const [a, b, x, y] = [await actor(s), await actor(s), await actor(s), await actor(s)];
+    const code = { language: 'python', source: 'x' };
+    const run = async (who: Actor, body: object) => ((await call(s, who, 'post', '/api/runs', { ...code, ...body })).body as { run_id: string }).run_id;
+    const ahead = async (who: Actor, id: string) => ((await call(s, who, 'get', `/api/runs/${id}`)).body as RunResult).ahead;
+    const stress = await run(x, { mode: 'stress', brute: code, generator: code });
+    const custom = await run(y, { mode: 'custom', inputs: ['1'] });
+    expect([await ahead(x, stress), await ahead(y, custom)]).toEqual([1, 0]);
+    await liveDuel(s, a, b);
+    const [first, second] = [await run(a, { mode: 'custom', inputs: ['1'] }), await run(b, { mode: 'custom', inputs: ['1'] })];
+    const theirStress = await run(a, { mode: 'stress', brute: code, generator: code });
+    expect([await ahead(a, first), await ahead(b, second), await ahead(a, theirStress), await ahead(y, custom), await ahead(x, stress)]).toEqual([0, 1, 2, 3, 4]);
+
+    const p = await problem();
+    const [one, two] = [await submit(s, x, p.id), await submit(s, y, p.id)];
+    const place = async (who: Actor, id: string) => ((await call(s, who, 'get', `/api/submissions/${id}`)).body as SubmissionDetail).ahead;
+    expect((await place(y, two))! - (await place(x, one))!).toBe(1);
+    await judge(s, one, 'accepted');
+    expect(await place(x, one)).toBeNull();
+  });
   it('leave room for everyone else', async () => {
     const [u, other] = [await actor(s), await actor(s)];
     const code = { language: 'python', source: 'x' };

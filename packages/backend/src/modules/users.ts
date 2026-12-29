@@ -82,9 +82,19 @@ async function profile(username: string): Promise<Profile> {
   };
 }
 
-export function userRoutes(api: Api, _ctx: Ctx): void {
+/** Every spelling of the name starts with this, so one drop reaches them all. */
+const profileKey = (username: string) => `profile:${username.toLowerCase()}:`;
+const PROFILE_TTL_MS = 5_000;
+
+export function userRoutes(api: Api, ctx: Ctx): void {
   api.add({
-    method: 'get', path: '/api/users/:username', auth: 'public', summary: 'Public profile', returns: 'Profile', params: usernameParam,
-    handler: ({ params }) => profile(params.username),
+    method: 'get', path: '/api/users/:username', auth: 'optional', summary: 'Public profile', returns: 'Profile', params: usernameParam,
+    handler({ params: { username }, user }) {
+      // Accounts from version 1 may differ only in case, and an exact match goes first. So the spelling belongs to the key.
+      const key = profileKey(username);
+      // The same answer for everyone. But someone who has just finished a duel looks at their own page to see it there.
+      if (user?.username.toLowerCase() === username.toLowerCase()) ctx.cache.drop(key);
+      return ctx.cache.get(key + username, PROFILE_TTL_MS, () => profile(username));
+    },
   });
 }

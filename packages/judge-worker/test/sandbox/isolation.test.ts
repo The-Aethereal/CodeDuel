@@ -225,3 +225,48 @@ describe('cleanup', () => {
     }
   });
 });
+
+// One after the other and on a host of their own, because they count containers.
+describe.sequential('containers of one host', () => {
+  const { host, workerId } = setup();
+  const options = { image: 'judge-native', memoryMb: 64, workDirMb: 8, cpus: 1, pids: 16, lifetimeS: 120 } as const;
+
+  it('let compilers give way on a busy machine, and never a contestant’s program', async () => {
+    const weights = [];
+    for (const o of [options, { ...options, yields: true }]) {
+      const s = await host.open(o);
+      weights.push(await docker('inspect', '-f', '{{.HostConfig.CpuShares}}', ...(await running())));
+      await s.close();
+    }
+    expect(weights).toEqual(['0', '256']);
+  });
+
+  const running = async () => (await docker('ps', '-q', '--filter', `label=codeduel.worker=${workerId}`)).split('\n').filter(Boolean);
+  const mark = async (s: Awaited<ReturnType<typeof host.openPrepared>>, name: string) => s.put('mark', Buffer.from(name));
+
+  it('started ahead serve one caller each, however many ask together', async () => {
+    await Promise.all([host.prepareSpare(options), host.prepareSpare(options)]);
+    expect(await running()).toHaveLength(1);
+    const all = await Promise.all([1, 2, 3, 4].map(() => host.openPrepared(options)));
+    expect(new Set(all).size).toBe(4);
+    expect(await running()).toHaveLength(4); // the spare is one of them
+    for (const [i, s] of all.entries()) {
+      await expect(s.get('mark')).rejects.toThrow(); // nothing of anybody else's
+      await mark(s, String(i));
+    }
+    expect(await Promise.all(all.map(async (s) => (await s.get('mark')).toString()))).toEqual(['0', '1', '2', '3']);
+    await Promise.all(all.map((s) => s.close()));
+  });
+
+  it('started ahead are replaced when they have ended before anyone needed them', async () => {
+    await host.prepareSpare(options);
+    await docker('kill', (await running())[0]!);
+    const next = await host.openPrepared(options); // at once, maybe before the end has been noticed
+    const works = await mark(next, 'works').then(() => true, () => false);
+    // Losing that race is an error of ours, which retries the job. It must not happen again.
+    const again = works ? next : await host.openPrepared(options);
+    await mark(again, 'works');
+    expect((await again.get('mark')).toString()).toBe('works');
+    await Promise.all([next.close(), again.close()]);
+  });
+});

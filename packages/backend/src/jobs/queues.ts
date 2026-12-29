@@ -25,8 +25,9 @@ export function createQueues(connection: Redis) {
 }
 export type Queues = ReturnType<typeof createQueues>;
 
-/** BullMQ serves jobs without a priority first, then ascending numbers. */
+/** BullMQ serves jobs without a priority first, then ascending numbers. Someone against a clock never waits behind practice. */
 const PRIORITY = { duel: undefined, practice: 10, rejudge: 100 } as const;
+const RUN_PRIORITY = { duel: undefined, duelStress: 5, practice: 10, stress: 20 } as const;
 
 /** `requeue` clears a finished job with the same id first; BullMQ would otherwise ignore the new one. */
 export async function enqueueSubmission(ctx: Ctx, id: string, kind: keyof typeof PRIORITY, requeue = false): Promise<void> {
@@ -38,8 +39,27 @@ export async function enqueueSubmission(ctx: Ctx, id: string, kind: keyof typeof
   await timeout(add(), 3_000, 'enqueue');
 }
 
-export async function enqueueRun(ctx: Ctx, job: RunJob): Promise<void> {
-  await timeout(ctx.queues[QUEUES.runs].add('run', { ...job, trace: injectTrace() }, { jobId: job.runId }), 3_000, 'enqueue');
+export async function enqueueRun(ctx: Ctx, job: RunJob, kind: keyof typeof RUN_PRIORITY): Promise<void> {
+  await timeout(ctx.queues[QUEUES.runs].add('run', { ...job, trace: injectTrace() }, { jobId: job.runId, priority: RUN_PRIORITY[kind] }), 3_000, 'enqueue');
+}
+
+/**
+ * How many jobs the judge will take before this one, or null when it is not waiting. It can grow: a duel
+ * that starts meanwhile goes first. Only for telling people, so a failure is not worth an error.
+ */
+export async function jobsAhead(ctx: Ctx, name: typeof QUEUES.submissions | typeof QUEUES.runs, id: string): Promise<number | null> {
+  const queue = ctx.queues[name];
+  const [wait, prioritized] = [queue.toKey('wait'), queue.toKey('prioritized')];
+  try {
+    // BullMQ adds on the left and takes from the right; jobs with a priority come after all of those.
+    // Read in one step: a job that arrives in between would make the numbers disagree.
+    const replies = await ctx.redis.multi().llen(wait).lpos(wait, id).zrank(prioritized, id).exec();
+    const [length, place, rank] = replies!.map(([, value]) => value) as [number, number | null, number | null];
+    if (place !== null) return length - 1 - place;
+    return rank === null ? null : length + rank;
+  } catch {
+    return null;
+  }
 }
 
 /** Gives up on a submission the judge can no longer deliver, and lets a duel waiting on it move on. */

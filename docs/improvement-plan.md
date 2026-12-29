@@ -9,8 +9,8 @@ integration (45 s), sandbox (90 s), production build and `npm run e2e` pass. `sc
 
 | PR | Branch | State |
 |---|---|---|
-| 1. Launch blockers | `fix/launch-blockers` | in review |
-| 2. Performance | `perf/launch-load` | not started |
+| 1. Launch blockers | `fix/launch-blockers` | merged: [#19](https://github.com/The-Aethereal/CodeDuel/pull/19) |
+| 2. Performance | `perf/launch-load` | in review |
 | 3. Ghost duels | `feat/ghost-duels` | not started |
 | 4. First impression and coming back | `feat/first-visit` | not started |
 | 5. Competitors' complaints | `feat/fair-play` | not started |
@@ -63,16 +63,57 @@ seconds of life and one shared load per key, so an expiry causes one query. Noth
 the leaderboard's `me` becomes its own query. A finished duel drops its players' profiles. Runs get the priorities
 submissions have, with duels first. Then the judge: prestarted single-use containers and concurrency, only where
 measurement supports them. Queue position is shown while waiting.
-Files: `backend/src/lib/cache.ts` (new), `modules/{users,problems,leaderboard,duels,runs}.ts`, `jobs/queues.ts`,
+Files: `backend/src/lib/readCache.ts` (new), `modules/{users,problems,leaderboard,duels,runs}.ts`, `jobs/queues.ts`,
 `judge-worker/src/{index,judge,sandbox}`, `scripts/load.mjs` (new).
 **Proof.** `scripts/load.mjs` before and after on the same machine; `EXPLAIN` on 1,000 users, 50,000 submissions, 5,000 duels.
 
-- [ ] Load script and "before" numbers
-- [ ] Public read cache, invalidation, stampede test
-- [ ] Run priorities and place in the queue
-- [ ] Judge improvements that measured better
-- [ ] Slow queries
-- [ ] "After" numbers and the server size they imply
+- [x] Load script and "before" numbers: `scripts/load.mjs`, `scripts/load-data.sql`
+- [x] Public read cache, invalidation, stampede test
+- [x] Run priorities and place in the queue, looked at in a browser at both widths
+- [x] Passwords hashed off the main thread, two at a time
+- [x] Judge: compilers yield to the site, one compile container kept ready. A third slot on two cores: no reliable gain
+- [x] Slow queries: one index, for what a profile counts. A whole launch minute costs the database about 3 seconds
+- [x] Old against new, three rounds, alternating; reviewed by a fresh subagent
+
+**Measured on 29 December 2026** on a container with 2 cores and 4 GB that runs the production stack, with 1,000 players,
+55,000 submissions and 5,000 duels. Old is `main` after PR 1. Old and new took turns, each waiting for a quiet disk and
+CPU, so a slow spell of the machine hit both. Ranges are over the rounds.
+
+| Launch mix: 200 online, 50 duels, 40 programs and 40 sign-ins at once (3 rounds) | Old | New |
+|---|---|---|
+| Page requests, p95 of the slowest route | 5.9 to 7.3 s | 0.05 to 0.07 s |
+| Slowest page request | 6.7 to 7.8 s | 0.12 to 0.14 s |
+| Socket round trip in a duel, p95 | 1.1 to 1.5 s | 0.006 to 0.008 s |
+| 40 people signing in together, median | 5.5 to 7.6 s | 2.3 to 2.9 s |
+| 40 different C++ programs, median wait | 15 to 24 s | 13 to 16 s |
+| The same, slowest | 28 to 40 s | 25 to 31 s |
+| One new C++ program, quiet judge, median of 8 | 0.77 to 0.99 s | 0.57 to 0.61 s |
+| Failed requests, wrong verdicts | none | none |
+
+| Public route alone, 20 connections (2 rounds) | Old, requests/s | New |
+|---|---|---|
+| `/users/:username`, one | 197 to 212 | 1,333 to 1,692 |
+| `/users/:username`, any of 100 | 130 to 202 | 1,190 to 1,263 |
+| `/problems/:slug`, any of 100 | 957 to 1,069 | 1,758 to 1,894 |
+| `/problems?limit=50` | 265 to 376 | 1,375 to 1,497 |
+| `/problems/daily` | 498 to 605 | 2,966 to 3,113 |
+| `/leaderboard?season=current` | 342 to 368 | 1,164 to 1,194 |
+| `/leaderboard?season=all` | 277 to 307 | 1,731 to 1,852 |
+| `/duels/live` | 210 to 212 | 1,574 to 1,635 |
+
+**What it means**
+
+- Public reads are 2 to 8 times faster. In a burst, pages are about 100 times faster, because compilers no longer take the
+  CPU from them and checking a password no longer stops the whole API.
+- **Judging a burst did not get much faster.** A new C++ program costs about 1.3 s of CPU, 0.75 of it compiling.
+- **Server size: the present one, 2 cores and 4 GB, carries this mix.** The stack used under 2 GB of memory.
+- **Four cores were tried and did not clearly shorten the wait** (median 16 to 19 s with 2 slots, 11 to 39 s with 4). On
+  this machine something besides the CPU limits the judge, probably starting containers on a virtual disk. A real server
+  may differ, so measure there before paying for more. If waits matter, a separate judge host is the better money, and
+  `docs/status.md` asks for one anyway.
+
+Turned down: running a program in the container that compiled it. It would save about a fifth of the CPU, but puts
+untrusted code next to what a hostile compilation left behind.
 
 ## PR 3. Ghost duels
 

@@ -4,7 +4,6 @@ import { DomainError } from '@codeduel/server-kit';
 import {
   changePasswordSchema, loginSchema, rooms, signupSchema, updateMeSchema, type AuthSession, type SessionUser,
 } from '@codeduel/shared';
-import bcrypt from 'bcryptjs';
 import { parseCookie } from 'cookie';
 import type { CookieOptions, Request, Response } from 'express';
 import type { Ctx } from '../context';
@@ -12,9 +11,9 @@ import { assertTrustedOrigin } from '../http/auth';
 import type { Api } from '../http/endpoint';
 import { FieldError } from '../http/errors';
 import { clientIp, enforce, enforceAll, refuseWhenSpent, type RateLimit } from '../http/rateLimit';
+import { checkPassword, hashPassword } from '../lib/passwords';
 import { ACCESS_TTL_SECONDS, hashToken, newOpaqueToken, signToken } from '../lib/tokens';
 
-export const BCRYPT_COST = 11;
 const REFRESH_COOKIE = 'cd_refresh';
 const REFRESH_TTL_MS = 30 * 86_400_000;
 /** Two tabs waking up together both present the same token; within this window that is not theft. */
@@ -39,7 +38,7 @@ const LIMIT = {
 } satisfies Record<string, RateLimit>;
 
 /** Compared against when the account does not exist, so response time does not reveal which ones do. */
-const dummyHash = bcrypt.hash(newOpaqueToken(), BCRYPT_COST);
+const dummyHash = hashPassword(newOpaqueToken());
 
 const sessionSelect = { id: true, username: true, email: true, role: true, rating: true, rating_deviation: true } as const;
 export const toSessionUser = (u: Pick<User, keyof typeof sessionSelect>): SessionUser => ({
@@ -147,7 +146,7 @@ export function authRoutes(api: Api, ctx: Ctx): void {
     limit: LIMIT.signupAttempts, body: signupSchema,
     async handler({ body, req, res }) {
       assertTrustedOrigin(ctx, req);
-      const password_hash = await bcrypt.hash(body.password, BCRYPT_COST);
+      const password_hash = await hashPassword(body.password);
       const { user, token } = await withinSignupLimit(ctx, req, res, () =>
         prisma.$transaction(async (tx) => {
           const user = await createAccount(tx, { email: body.email, username: body.username, password_hash });
@@ -170,7 +169,7 @@ export function authRoutes(api: Api, ctx: Ctx): void {
       const giveBack = await enforce(ctx, res, LIMIT.wrongPassword, `${ip}:${hashToken(identifier)}`);
       const id = await findUserId(identifier.includes('@') ? 'email' : 'username', identifier);
       const user = id ? await prisma.user.findUnique({ where: { id } }) : null;
-      const matches = await bcrypt.compare(body.password, user?.password_hash ?? (await dummyHash));
+      const matches = await checkPassword(body.password, user?.password_hash ?? (await dummyHash));
       if (!user || !matches) {
         await enforce(ctx, res, LIMIT.wrongPasswords, ip);
         throw new DomainError('INVALID_CREDENTIALS', 'Wrong email, username or password', 401);
@@ -239,10 +238,10 @@ export function authRoutes(api: Api, ctx: Ctx): void {
       assertTrustedOrigin(ctx, req);
       const row = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { password_hash: true } });
       // Accounts made through a provider start without one.
-      if (row.password_hash !== null && !(await bcrypt.compare(body.current_password ?? '', row.password_hash))) {
+      if (row.password_hash !== null && !(await checkPassword(body.current_password ?? '', row.password_hash))) {
         throw new FieldError('current_password', 'That is not your current password', 'INVALID_CREDENTIALS', 403);
       }
-      const password_hash = await bcrypt.hash(body.new_password, BCRYPT_COST);
+      const password_hash = await hashPassword(body.new_password);
       await prisma.user.update({ where: { id: user.id }, data: { password_hash } });
       const token = refreshCookie(req);
       const current = token && (await prisma.refreshToken.findUnique({ where: { token_hash: hashToken(token) } }));

@@ -73,7 +73,9 @@ export function useDuel(code: string) {
     const onState: ServerToClientEvents['duel:state'] = (view) => {
       if (view.code !== code) return;
       apply(view);
-      if (view.phase === 'finished' || view.phase === 'cancelled') void qc.invalidateQueries({ queryKey: keys.activeDuel });
+      if (view.phase === 'finished' || view.phase === 'cancelled') {
+        for (const queryKey of [keys.activeDuel, ['profile'], ['leaderboard']]) void qc.invalidateQueries({ queryKey });
+      }
     };
     const onProgress: ServerToClientEvents['duel:progress'] = (e) => {
       if (e.code !== code) return;

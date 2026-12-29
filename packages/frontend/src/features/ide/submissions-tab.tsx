@@ -64,6 +64,7 @@ function SubmissionDialog({ id, problem, onClose, onRestore }: { id: string | nu
               emptyText=""
               progress={{
                 id: data.id,
+                ahead: null,
                 status: data.status,
                 passed: data.passed_tests,
                 total: data.total_tests,
