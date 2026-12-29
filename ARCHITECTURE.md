@@ -8,6 +8,7 @@ for production [deploy/README.md](deploy/README.md).
 - [The shared contract](#the-shared-contract)
 - [Following a submission](#following-a-submission)
 - [Duels](#duels)
+- [Ghost duels](#ghost-duels)
 - [Matchmaking and rating](#matchmaking-and-rating)
 - [Realtime](#realtime)
 - [Public reads](#public-reads)
@@ -117,6 +118,42 @@ so that a stuck judge cannot hold anyone.
 
 **Choosing the problem.** A random published one of the right difficulty that neither player has solved,
 preferably one they have not met in a duel. If they have solved everything, one they have not seen for a while.
+
+## Ghost duels
+
+A run is a duel for one: against a recording of a real player, or against the clock when there is no suitable one. The
+code is in [`ghosts.ts`](packages/server-kit/src/ghosts.ts) and in `startRun`, `playGhost` and `settleDuel`.
+
+**It is a duel room with one seat taken** (`solo`), and the recording is a reference to what a player submitted in a
+finished room. A model of its own was the first idea, because much code assumes two participants. Reading it settled the
+question the other way. Nearly everything a run needs is what a room already has: the secret problem and the countdown,
+the row lock that decides who was first, submissions attached to it, snapshots, the clock and the sweeper, reconnecting,
+recap and replay, and "one running duel per player". The code that needs two people is small and all about results:
+`finish()` writes no rating, standing, record or achievement for a run, and claims and rematches refuse one. A second model
+would have copied the first list to avoid checks in the second.
+
+**The recording is the second seat.** Its submissions join the list that decides a duel, placed by the time since the
+start, and only as far as time has come. The same rule then applies as between two people: the earlier accepted submission
+wins, and one still being judged is waited for.
+
+**Its future stays on the server.** Whatever a client is told about a running ghost passes through `ghostUntil`. During the
+countdown even the name and date are withheld, because they would lead to the problem. While the run lasts, the recorded
+duel's state, recap and replay are closed to the player who races it, and profiles leave out for them what belongs to the
+problem. To readers who are signed out the recorded duel is closed as well, because the web server reads it signed out for
+the page's title and picture.
+
+**You get what you clicked.** The request says whether it is for a recording or for the clock. If a recording that was
+offered is gone, the answer is an error and a new offer, never the other kind.
+
+**One clock job moves from one submission of the recording to the next.** Each time it broadcasts the state and settles.
+The state is always computed from the time, so a reload is right without it, and the sweeper replaces a lost job.
+
+**What makes a recording suitable:** a first solve, in a duel or a run, of a problem this player has neither tried nor met,
+of their difficulty, against as many tests as the problem has today, by someone who allows it. The closest ratings are preferred.
+Players can turn off the use of their recordings; racing one's own is always possible.
+
+**Columns, not enum values.** `solo` is a column although `source` would have been the natural place. An older release cannot
+read an enum value it does not know, and rolling back has to work.
 
 ## Matchmaking and rating
 
@@ -272,7 +309,7 @@ effect. Players are told that this is recorded.
 | Judge dies mid-submission | the job is taken over and judged from the start; its containers end by themselves |
 | Judging fails three times | `system_error`, and a duel waiting for the verdict moves on |
 | Crash between storing and enqueueing a submission | the sweeper enqueues it after a minute |
-| The clock job of a duel is lost | the sweeper ends the duel within 30 seconds |
+| The clock job of a duel is lost | the sweeper ends the duel within 30 seconds, and puts a recording back on schedule |
 | Redis is down | submissions are refused with a clear error; no limits apply until it is back |
 | Deploy or restart | readiness fails first, then requests and jobs in hand finish, then connections close |
 
@@ -298,4 +335,5 @@ the verdict.
   on one and fail on another.
 - **PostgreSQL and Redis are single instances.** Losing either stops the site until it is back. Backups are taken
   before each deploy; schedule more frequent ones for a site that matters.
-- **An editorial lock follows the account.** Nothing stops a player from reading it on a second device.
+- **Locks follow the account.** Nothing stops a player from reading an editorial, or a profile that tells when a recording
+  was made, signed out on a second device. A run counts for nothing, so there is little to gain.

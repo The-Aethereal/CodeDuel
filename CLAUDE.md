@@ -48,6 +48,7 @@ npm run <script> -w backend  # one workspace: backend, frontend, judge-worker, @
 
 - **Two processes end duels.** The API (clock, resignation, claim) and the judge (verdict) both call `settleDuel`.
 - **`countdown` and `live` are one stored status, `ONGOING`.** `phaseOf` tells them apart by the clock.
+- **A room with `solo` set has one player** and perhaps a recording in the second seat, whose id in every answer is `ghost`.
 - **Rate limits** live in `backend/src/http/rateLimit.ts`. Integration tests start servers with `RATE_LIMIT_SCALE: 1000`;
   `limits.test.ts` uses 1.
 - **The integration suite owns two databases and Redis indexes** (`test/integration/targets.ts`). Do not run it twice at once.

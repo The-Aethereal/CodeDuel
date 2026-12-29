@@ -10,8 +10,8 @@ integration (45 s), sandbox (90 s), production build and `npm run e2e` pass. `sc
 | PR | Branch | State |
 |---|---|---|
 | 1. Launch blockers | `fix/launch-blockers` | merged: [#19](https://github.com/The-Aethereal/CodeDuel/pull/19) |
-| 2. Performance | `perf/launch-load` | in review |
-| 3. Ghost duels | `feat/ghost-duels` | not started |
+| 2. Performance | `perf/launch-load` | in review: [#20](https://github.com/The-Aethereal/CodeDuel/pull/20) |
+| 3. Ghost duels | `feat/ghost-duels`, from `perf/launch-load` | ready for review |
 | 4. First impression and coming back | `feat/first-visit` | not started |
 | 5. Competitors' complaints | `feat/fair-play` | not started |
 | 6. Tests | `test/browser-suite` | not started |
@@ -117,18 +117,17 @@ untrusted code next to what a hostile compilation left behind.
 
 ## PR 3. Ghost duels
 
-**Approach.** Leaning towards a separate `GhostRun` model: matchmaking, presence, claims, rematches, ratings, history and
-`finish()` all assume two participants in a `DuelRoom`, and a second model keeps every one of them untouched. To be
-settled, with the reason, in `ARCHITECTURE.md`. The server releases the recording's progress by elapsed time and never
-sends anything ahead of it.
+**Approach.** A run is a `DuelRoom` with one seat taken, and the recording a reference to a player's submissions in a finished
+room. A separate model was considered first; `ARCHITECTURE.md` says why not. The server releases the recording's progress by
+elapsed time and never sends anything ahead of it.
 **Proof.** Integration tests for release on schedule, the winner by elapsed time, a lost clock job, reload, no rating or
 history written, opting out; a browser test in PR 6.
 
-- [ ] Model decision and additive migration
-- [ ] Choosing a ghost, honest solo run when there is none, opt-out
-- [ ] Timed release, settlement, sweeper
-- [ ] Arena offer, run screen, recap and replay
-- [ ] `RecordingNotice` updated
+- [x] Model decision and additive migration
+- [x] Choosing a ghost, honest solo run when there is none, opt-out
+- [x] Timed release, settlement, sweeper
+- [x] Arena offer, run screen, recap and replay, looked at in all six themes
+- [x] `RecordingNotice` updated
 
 ## PR 4. First impression and coming back
 

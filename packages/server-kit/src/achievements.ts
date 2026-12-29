@@ -47,7 +47,7 @@ export async function awardForDuel(roomId: string, publish: Publish): Promise<vo
     where: { id: roomId },
     include: { match_histories: true, submissions: { select: { user_id: true } } },
   });
-  if (!room?.winner_id) return;
+  if (!room?.winner_id || room.solo) return; // these are for duels between people
   const winner = room.winner_id;
   const recent = await prisma.matchHistory.findMany({
     where: { user_id: winner },

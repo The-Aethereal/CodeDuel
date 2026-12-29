@@ -92,6 +92,8 @@ model User {
   peak_rating           Float     @default(1200)
   last_rated_at         DateTime? @db.Timestamptz
   problems_solved_count Int       @default(0)
+  /// Whether other players may race recordings of this one's duels and runs.
+  ghosts_allowed        Boolean   @default(true)
 
   refresh_tokens    RefreshToken[]
   identities        Identity[]
@@ -100,6 +102,7 @@ model User {
   activity_logs     ActivityLog[]
   solved            SolvedProblem[]
   created_duels     DuelRoom[]        @relation("CreatedDuels")
+  ghosts_of         DuelRoom[]        @relation("GhostPlayer")
   duel_activities   DuelParticipant[]
   match_histories   MatchHistory[]
   standings         SeasonStanding[]
@@ -335,7 +338,16 @@ model DuelRoom {
   winner_id        String?        @db.Uuid
   end_reason       DuelEndReason?
   rematch_code     String?
+  /// A run by one player, alone or against a recording. Never rated, never watched, never in anybody's record.
+  /// A column of its own and not another `source`: an older release cannot read enum values it does not know.
+  solo             Boolean        @default(false)
+  /// The recording: what this player submitted in that room. Both empty when the run is on one's own.
+  ghost_room_id    String?        @db.Uuid
+  ghost_user_id    String?        @db.Uuid
 
+  ghost_room        DuelRoom?         @relation("GhostRoom", fields: [ghost_room_id], references: [id], onDelete: SetNull)
+  ghost_user        User?             @relation("GhostPlayer", fields: [ghost_user_id], references: [id], onDelete: SetNull)
+  raced_by          DuelRoom[]        @relation("GhostRoom")
   creator           User              @relation("CreatedDuels", fields: [creator_id], references: [id], onDelete: Cascade)
   problem           Problem?          @relation(fields: [problem_id], references: [id], onDelete: SetNull)
   season            Season?           @relation(fields: [season_id], references: [id], onDelete: SetNull)

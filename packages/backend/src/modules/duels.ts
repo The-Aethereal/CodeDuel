@@ -1,9 +1,9 @@
 import { prisma, type Prisma } from '@codeduel/database';
 import {
-  claimDuel, createLobby, DomainError, getDuelView, getSpectators, joinLobby, leaveLobby, requestRematch, resignDuel, startLobby,
+  claimDuel, createLobby, DomainError, getDuelView, getSpectators, ghostWon, loadGhost, joinLobby, leaveLobby, requestRematch, resignDuel, startLobby,
 } from '@codeduel/server-kit';
 import {
-  codeParam, createDuelSchema, joinDuelSchema,
+  codeParam, createDuelSchema, GHOST_ID, joinDuelSchema,
   type DuelRecap, type DuelRecapPlayer, type DuelReplay, type DuelTimelineEvent, type DuelView, type LiveDuel,
 } from '@codeduel/shared';
 import type { Ctx } from '../context';
@@ -11,7 +11,7 @@ import type { Api } from '../http/endpoint';
 import { notFound } from '../http/errors';
 import { leaveQueue } from '../jobs/matchmaker';
 import { syncDuel } from '../realtime/presence';
-import { assertCanView, OPEN_STATUSES, solutionLocked } from './duelAccess';
+import { assertCanView, assertCourseOpen, OPEN_STATUSES, solutionLocked } from './duelAccess';
 import { selectFrameIds, type FrameSize } from './replayFrames';
 
 /** Maximum total UTF-8 source bytes fetched for one replay. */
@@ -51,20 +51,37 @@ async function finishedRoom<T extends Prisma.DuelRoomInclude>(code: string, incl
   return { room, startedAt: room.started_at, endedAt: room.ended_at, elapsed_ms };
 }
 
+const recapSubmission = {
+  id: true, user_id: true, submitted_at: true, judged_at: true, status: true, passed_tests: true, total_tests: true, language: true,
+  exec_time_ms: true, memory_used_mb: true, source_code: true,
+} satisfies Prisma.SubmissionSelect;
+
 async function recap(code: string, userId: string | undefined): Promise<DuelRecap> {
   const { room, startedAt, endedAt, elapsed_ms } = await finishedRoom(code, {
     problem: { select: { slug: true, title: true, difficulty: true } },
     participants: { orderBy: { seat: 'asc' }, include: { user: { select: { id: true, username: true, rating: true, rating_deviation: true } } } },
     match_histories: true,
-    submissions: { orderBy: [{ submitted_at: 'asc' }, { id: 'asc' }] },
+    submissions: { orderBy: [{ submitted_at: 'asc' }, { id: 'asc' }], select: recapSubmission },
     events: { orderBy: { at: 'asc' } },
     _count: { select: { snapshots: true } },
   } satisfies Prisma.DuelRoomInclude);
+  await assertCourseOpen(userId, room);
   const code_locked = await solutionLocked(userId, room.problem_id);
   const at = (d: Date) => Math.max(0, d.getTime() - startedAt.getTime());
+  const ghost = room.solo ? await loadGhost(prisma, room) : null;
+  const winner_id = ghostWon(room) ? GHOST_ID : room.winner_id;
+  // The recording in full, also what came after this run had ended. Moved to when it would have happened here.
+  const shift = ghost ? startedAt.getTime() - ghost.recorded_at.getTime() : 0;
+  const moved = (d: Date) => new Date(d.getTime() + shift);
+  const recorded = !ghost ? [] : (await prisma.submission.findMany({ where: { id: { in: ghost.moves.map((m) => m.id) } }, orderBy: [{ submitted_at: 'asc' }, { id: 'asc' }], select: recapSubmission }))
+    .map((s) => ({ ...s, user_id: GHOST_ID, submitted_at: moved(s.submitted_at), judged_at: s.judged_at && moved(s.judged_at) }));
+  const submissions = [...room.submissions, ...recorded];
+  const people = [
+    ...room.participants.map((p) => ({ user: p.user, recorded_at: null })), ...(ghost ? [{ user: { ...ghost.user, id: GHOST_ID }, recorded_at: ghost.recorded_at.toISOString() }] : []),
+  ];
 
-  const players = room.participants.map(({ user }): DuelRecapPlayer => {
-    const subs = room.submissions.filter((s) => s.user_id === user.id);
+  const players = people.map(({ user, recorded_at }): DuelRecapPlayer => {
+    const subs = submissions.filter((s) => s.user_id === user.id);
     const solved = subs.find((s) => s.status === 'accepted');
     const best = solved ?? subs.reduce<(typeof subs)[number] | undefined>((b, s) => (!b || s.passed_tests >= b.passed_tests ? s : b), undefined);
     const match = room.match_histories.find((m) => m.user_id === user.id);
@@ -72,7 +89,8 @@ async function recap(code: string, userId: string | undefined): Promise<DuelReca
     const rating_change = match?.elo_change ?? 0;
     return {
       id: user.id, username: user.username, rating: Math.round(user.rating), rd: Math.round(user.rating_deviation),
-      is_winner: room.winner_id === user.id, result: room.winner_id === null ? 'tie' : room.winner_id === user.id ? 'win' : 'loss',
+      ghost: recorded_at === null ? null : { recorded_at },
+      is_winner: winner_id === user.id, result: winner_id === null ? 'tie' : winner_id === user.id ? 'win' : 'loss',
       rating_before: rating_after - rating_change, rating_after, rating_change,
       attempts: subs.length, best_passed: best?.passed_tests ?? 0, total_tests: best?.total_tests ?? 0,
       solved_at_ms: solved ? at(solved.submitted_at) : null,
@@ -83,7 +101,7 @@ async function recap(code: string, userId: string | undefined): Promise<DuelReca
 
   const timeline: DuelTimelineEvent[] = [
     { at_ms: 0, user_id: null, type: 'started' },
-    ...room.submissions.flatMap((s): DuelTimelineEvent[] => [
+    ...submissions.flatMap((s): DuelTimelineEvent[] => [
       { at_ms: at(s.submitted_at), user_id: s.user_id, type: 'submitted' },
       ...(s.judged_at
         ? [{ at_ms: at(s.judged_at), user_id: s.user_id, type: 'judged' as const, status: s.status, passed_tests: s.passed_tests, total_tests: s.total_tests }]
@@ -92,11 +110,11 @@ async function recap(code: string, userId: string | undefined): Promise<DuelReca
     ...room.events.map((e): DuelTimelineEvent => ({ at_ms: at(e.at), user_id: e.user_id, type: e.type as DuelTimelineEvent['type'] })),
   ];
   timeline.sort((a, b) => a.at_ms - b.at_ms);
-  timeline.push({ at_ms: elapsed_ms, user_id: room.winner_id, type: 'finished' });
+  timeline.push({ at_ms: elapsed_ms, user_id: winner_id, type: 'finished' });
   return {
-    code: room.code, problem: room.problem, rated: room.rated, duration_mins: room.duration_mins, elapsed_ms,
-    started_at: startedAt.toISOString(), ended_at: endedAt.toISOString(), end_reason: room.end_reason ?? 'TIMEOUT', winner_id: room.winner_id,
-    players, timeline, code_locked, has_replay: room._count.snapshots > 0,
+    code: room.code, problem: room.problem, rated: room.rated, solo: room.solo, duration_mins: room.duration_mins, elapsed_ms,
+    started_at: startedAt.toISOString(), ended_at: endedAt.toISOString(), end_reason: room.end_reason ?? 'TIMEOUT', winner_id,
+    players, timeline, code_locked, has_replay: room._count.snapshots > 0 || (ghost !== null && (await prisma.duelSnapshot.count({ where: { room_id: ghost.room_id, user_id: ghost.user.id } })) > 0),
   };
 }
 
@@ -105,16 +123,19 @@ async function replay(code: string, userId: string): Promise<DuelReplay> {
     participants: { orderBy: { seat: 'asc' }, include: { user: { select: { id: true, username: true } } } },
   } satisfies Prisma.DuelRoomInclude);
   if (await solutionLocked(userId, room.problem_id)) throw new DomainError('LOCKED', 'Replays are locked while your duel is running', 403);
+  const ghost = room.solo ? await loadGhost(prisma, room) : null;
+  // Told apart by the room, because someone may race a recording of themselves.
   const sizes = await prisma.$queryRaw<FrameSize[]>`
-    SELECT id, user_id, octet_length(source) AS bytes FROM duel_snapshots WHERE room_id = ${room.id}::uuid ORDER BY user_id, at_ms, id`;
+    SELECT id, CASE WHEN room_id = ${room.id}::uuid THEN user_id::text ELSE ${GHOST_ID} END AS user_id, octet_length(source) AS bytes FROM duel_snapshots
+    WHERE room_id = ${room.id}::uuid OR (room_id = ${ghost?.room_id ?? null}::uuid AND user_id = ${ghost?.user.id ?? null}::uuid) ORDER BY 2, at_ms, id`;
   const frames = await prisma.duelSnapshot.findMany({
     where: { id: { in: selectFrameIds(sizes, REPLAY_MAX_BYTES) } }, orderBy: [{ at_ms: 'asc' }, { id: 'asc' }],
   });
   return {
     duration_ms: elapsed_ms,
-    tracks: room.participants.map(({ user }) => ({
-      user_id: user.id, username: user.username,
-      frames: frames.filter((f) => f.user_id === user.id).map((f) => ({ at_ms: f.at_ms, language: f.language, source: f.source })),
+    tracks: [...room.participants.map(({ user }) => ({ ...user, room_id: room.id, key: user.id })), ...(ghost ? [{ ...ghost.user, room_id: ghost.room_id, key: GHOST_ID }] : [])].map((p) => ({
+      user_id: p.key, username: p.username,
+      frames: frames.filter((f) => f.room_id === p.room_id && f.user_id === p.id).map((f) => ({ at_ms: f.at_ms, language: f.language, source: f.source })),
     })),
   };
 }

@@ -57,7 +57,11 @@ export function DuelRoom({ code }: { code: string }) {
     const forbidden = duel.error instanceof ApiError && duel.error.status === 403;
     return (
       <div className="page">
-        {missing || forbidden ? (
+        {duel.error instanceof ApiError && duel.error.code === 'LOCKED' ? (
+          <EmptyState title="Locked while you race" action={<ButtonLink href="/duels">Go to the arena</ButtonLink>}>
+            This duel was on the problem you are solving. It opens again after your run.
+          </EmptyState>
+        ) : missing || forbidden ? (
           <EmptyState
             title={missing ? `There is no duel with the code ${code}` : 'This duel is private'}
             action={<ButtonLink href="/duels">Go to the arena</ButtonLink>}
@@ -112,7 +116,7 @@ export function DuelRoom({ code }: { code: string }) {
             {!view.problem && <Poll every={1_000} run={poll} />}
           </div>
         )}
-        <Dialog open={view.phase === 'finished' && !dismissed} onClose={() => setDismissed(true)} title="Duel over">
+        <Dialog open={view.phase === 'finished' && !dismissed} onClose={() => setDismissed(true)} title={view.solo ? 'Run over' : 'Duel over'}>
           <ResultSummary view={view} meId={userId} onView={apply} />
         </Dialog>
       </>

@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { recapHeadline } from '@/features/duel/recap-text';
-import { formatDelta, formatRating } from '@/lib/format';
+import { formatDate, formatDelta, formatRating } from '@/lib/format';
 import { OG, OG_SIZE } from '@/lib/og';
 import { pisteCells, pisteTotal } from '@/lib/piste';
 import { getRecap } from '@/lib/server-api';
@@ -41,6 +41,7 @@ export default async function Image({ params }: { params: Promise<{ code: string
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: i ? 'flex-end' : 'flex-start', fontSize: 26, lineHeight: 1.2 }}>
                     <span>{p.username}</span>
                     <span style={{ color: OG.muted }}>
+                      {p.ghost ? `recorded ${formatDate(p.ghost.recorded_at)}, ` : ''}
                       {formatRating(p.rating_after)}
                       {recap?.rated ? ` ${formatDelta(p.rating_change)}` : ''}
                     </span>

@@ -15,6 +15,7 @@ import { adminProblemRoutes } from './modules/adminProblems';
 import { authRoutes } from './modules/auth';
 import { oauthRoutes } from './modules/oauth';
 import { duelRoutes } from './modules/duels';
+import { ghostRoutes } from './modules/ghosts';
 import { leaderboardRoutes } from './modules/leaderboard';
 import { matchmakingRoutes } from './modules/matchmaking';
 import { opsRoutes } from './modules/ops';
@@ -65,7 +66,7 @@ export function createApp(ctx: Ctx): Express {
   app.use(opsRoutes(ctx));
   const api = new Api(ctx);
   for (const register of [
-    authRoutes, oauthRoutes, accountRoutes, userRoutes, problemRoutes, adminProblemRoutes, submissionRoutes, runRoutes, duelRoutes, matchmakingRoutes,
+    authRoutes, oauthRoutes, accountRoutes, userRoutes, problemRoutes, adminProblemRoutes, submissionRoutes, runRoutes, duelRoutes, ghostRoutes, matchmakingRoutes,
     leaderboardRoutes, adminRoutes,
   ]) {
     register(api, ctx);
