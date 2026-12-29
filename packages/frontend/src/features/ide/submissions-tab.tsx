@@ -86,7 +86,7 @@ export function SubmissionsTab({ problem, duelCode, onRestore }: { problem: Prob
   const { data, error, refetch } = useSubmissions(problem.id, page);
   if (status === 'anonymous') {
     return (
-      <EmptyState title="Sign in to see your submissions" action={<ButtonLink href={`/login?next=/problems/${problem.slug}`}>Sign in</ButtonLink>}>
+      <EmptyState title="With an account your attempts are kept" action={<ButtonLink href={`/signup?next=/problems/${problem.slug}`}>Create an account</ButtonLink>}>
         Every attempt is kept with its verdict and code, so you can go back to an earlier version.
       </EmptyState>
     );

@@ -1,0 +1,21 @@
+.start { padding: clamp(18px, 2.2vw, 28px); background: var(--raised, var(--panel)); border: var(--bw) solid var(--line); border-radius: var(--r2, var(--r1)); }
+.start-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.start-steps { display: grid; margin-top: 12px; }
+.start-step { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 2px 14px; padding-block: 12px; border-top: 1px solid var(--line); }
+.start-step > svg { grid-row: 1 / span 2; }
+.start-step h3 { font-weight: 600; }
+.start-step p { grid-column: 2; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.start-step .start-go { grid-column: 3; grid-row: 1 / span 2; display: grid; gap: 6px; justify-items: end; }
+.start-step[data-done] { padding-block: 8px; }
+.start-step[data-done] h3 { font-weight: 400; color: var(--muted); }
+.start + .daily, .start + * { margin-top: 28px; }
+/* On the home page it stands in the same column as the sections under it. */
+.home > .start-wrap { padding-top: 28px; }
+.home > .start-wrap:empty { display: none; }
+.home > .start-wrap + .hero { margin-top: 0; }
+.start-next { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding-top: 14px; border-top: 1px solid var(--line); }
+.start-next p { flex: 1 1 260px; font-size: 14px; }
+@media (width < 640px) {
+  .start-step { grid-template-columns: 24px minmax(0, 1fr); }
+  .start-step .start-go { grid-column: 2; grid-row: auto; justify-items: stretch; margin-top: 8px; }
+}

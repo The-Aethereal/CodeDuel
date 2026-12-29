@@ -8,6 +8,7 @@ for production [deploy/README.md](deploy/README.md).
 - [The shared contract](#the-shared-contract)
 - [Following a submission](#following-a-submission)
 - [Duels](#duels)
+- [Ghost duels](#ghost-duels)
 - [Matchmaking and rating](#matchmaking-and-rating)
 - [Realtime](#realtime)
 - [Public reads](#public-reads)
@@ -117,6 +118,67 @@ so that a stuck judge cannot hold anyone.
 
 **Choosing the problem.** A random published one of the right difficulty that neither player has solved,
 preferably one they have not met in a duel. If they have solved everything, one they have not seen for a while.
+
+## Ghost duels
+
+A run is a duel for one: against a recording of a real player, or against the clock when there is no suitable one. The
+code is in [`ghosts.ts`](packages/server-kit/src/ghosts.ts) and in `startRun`, `playGhost` and `settleDuel`.
+
+**It is a duel room with one seat taken** (`solo`), and the recording is a reference to what a player submitted in a
+finished room. A model of its own was the first idea, because much code assumes two participants. Reading it settled the
+question the other way. Nearly everything a run needs is what a room already has: the secret problem and the countdown,
+the row lock that decides who was first, submissions attached to it, snapshots, the clock and the sweeper, reconnecting,
+recap and replay, and "one running duel per player". The code that needs two people is small and all about results:
+`finish()` writes no rating, standing, record or achievement for a run, and claims and rematches refuse one. A second model
+would have copied the first list to avoid checks in the second.
+
+**The recording is the second seat.** Its submissions join the list that decides a duel, placed by the time since the
+start, and only as far as time has come. The same rule then applies as between two people: the earlier accepted submission
+wins, and one still being judged is waited for.
+
+**Its future stays on the server.** Whatever a client is told about a running ghost passes through `ghostUntil`. During the
+countdown even the name and date are withheld, because they would lead to the problem. While the run lasts, the recorded
+duel's state, recap and replay are closed to the player who races it, and profiles leave out for them what belongs to the
+problem. To readers who are signed out the recorded duel is closed as well, because the web server reads it signed out for
+the page's title and picture.
+
+**You get what you clicked.** The request says whether it is for a recording or for the clock. If a recording that was
+offered is gone, the answer is an error and a new offer, never the other kind.
+
+**One clock job moves from one submission of the recording to the next.** Each time it broadcasts the state and settles.
+The state is always computed from the time, so a reload is right without it, and the sweeper replaces a lost job.
+
+**What makes a recording suitable:** a first solve, in a duel or a run, of a problem this player has neither tried nor met,
+of their difficulty, against as many tests as the problem has today, by someone who allows it. The closest ratings are preferred.
+Players can turn off the use of their recordings; racing one's own is always possible.
+
+**Columns, not enum values.** `solo` is a column although `source` would have been the natural place. An older release cannot
+read an enum value it does not know, and rolling back has to work.
+
+## First days
+
+**A day is the player's own.** The browser says which time zone it is in whenever the site is opened, the account keeps it, and
+streaks, the activity chart, the daily problem and the checklist all begin a new day at that local midnight. Without a zone it is UTC, and a
+visitor's browser sends its zone with the question. The arithmetic is in `packages/shared/src/days.ts`, tested across clock
+changes. Seasons still end at one moment for everybody.
+
+**The checklist is worked out, not stored.** `modules/start.ts` asks the tables what the player has done: signed up, solved
+something, finished a duel or a run, had a solution accepted on a later day. It cannot disagree with the facts and is the same
+on every device. Only "put this away" is a column. Finished, it leaves by itself after two days.
+
+**The daily problem depends on the level** a duel would be set at when the day began, and on the date. Two players of one level
+get the same one on the same date, and a win does not exchange it.
+
+**A streak** counts days with an accepted solution and forgives one missed day in a row. The achievement for seven days
+forgives none, because it is there to be earned.
+
+**Visitors cannot run code.** One program costs a small server most of a second of CPU, and a signed-out visitor cannot be told
+from a script without a captcha or a tracker. Bug Sprint is what they can try: it runs in the browser and costs the server
+nothing.
+
+**What the owner sees** in the admin overview is how many new players took each step, came back the next day, and came back in
+their second week. It is counted from the same tables, plus one `visit` row per player and day, kept 400 days. A page that is
+loaded or looked at again is a visit; a tab left open in the background is not. Nothing goes to an outside service.
 
 ## Matchmaking and rating
 
@@ -261,8 +323,17 @@ containers that have exited, and every minute the workers remove those whose own
 ## Integrity signals
 
 During duels the web app reports large pastes, time spent away from the tab and a second tab of the same duel. Each has innocent explanations, and a determined cheater can suppress them all. They feed a
-score that sorts the administrators' review list, next to the replay of the player's editor, and have no other
+score that stands beside the replay in the administrators' list and tells them where to look first, and have no other
 effect. Players are told that this is recorded.
+
+## Reports
+
+Anyone with an account can report a player of a finished duel, or a published problem. A report is one row in `reports`. It
+changes no result and suspends nobody. Administrators see open reports, oldest first, above the signals. Their answer goes
+to the sender, under Settings: a report that vanishes without a word is the complaint heard most about other sites. There
+is one report per sender, duel and player, and sending it again corrects it until it is answered. A problem can be reported
+anew after an answer. The reported player is not told, and an administrator neither sees nor answers a report about
+themselves, because it names its sender. Reports go when either account is deleted.
 
 ## When something fails
 
@@ -272,7 +343,7 @@ effect. Players are told that this is recorded.
 | Judge dies mid-submission | the job is taken over and judged from the start; its containers end by themselves |
 | Judging fails three times | `system_error`, and a duel waiting for the verdict moves on |
 | Crash between storing and enqueueing a submission | the sweeper enqueues it after a minute |
-| The clock job of a duel is lost | the sweeper ends the duel within 30 seconds |
+| The clock job of a duel is lost | the sweeper ends the duel within 30 seconds, and puts a recording back on schedule |
 | Redis is down | submissions are refused with a clear error; no limits apply until it is back |
 | Deploy or restart | readiness fails first, then requests and jobs in hand finish, then connections close |
 
@@ -298,4 +369,5 @@ the verdict.
   on one and fail on another.
 - **PostgreSQL and Redis are single instances.** Losing either stops the site until it is back. Backups are taken
   before each deploy; schedule more frequent ones for a site that matters.
-- **An editorial lock follows the account.** Nothing stops a player from reading it on a second device.
+- **Locks follow the account.** Nothing stops a player from reading an editorial, or a profile that tells when a recording
+  was made, signed out on a second device. A run counts for nothing, so there is little to gain.

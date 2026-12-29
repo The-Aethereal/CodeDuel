@@ -101,7 +101,7 @@ export function RunPanel({ result, isActive, isUsed, error, checker, limits, exp
   );
 }
 
-export function SubmissionPanel({ progress, isActive, isUsed, error, checker, limits, emptyText }: {
+export function SubmissionPanel({ progress, isActive, isUsed, error, checker, limits, emptyText, onStress }: {
   progress: SubmissionProgress | undefined;
   isActive: boolean;
   isUsed: boolean;
@@ -109,6 +109,8 @@ export function SubmissionPanel({ progress, isActive, isUsed, error, checker, li
   checker: CheckerType;
   limits: Limits;
   emptyText: string;
+  /** Opens the stress test, where there is one to open. */
+  onStress?: (() => void) | undefined;
 }) {
   const [picked, setPicked] = useState<{ id: string; index: number } | null>(null);
   const detail = progress?.detail;
@@ -177,6 +179,15 @@ export function SubmissionPanel({ progress, isActive, isUsed, error, checker, li
             stderr: shown.stderr,
           }}
         />
+      )}
+      {/* A sample shows its own difference. A hidden test says no more than that it failed. */}
+      {onStress && progress.status === 'wrong_answer' && failing?.is_sample === false && (
+        <div className="start-next">
+          <p>
+            <span className="strong">Cannot see why?</span> Write a simple solution you trust and a small program that makes inputs. The stress test then shows you the first input where the two solutions differ.
+          </p>
+          <Button onClick={onStress}>Open the stress test</Button>
+        </div>
       )}
       {detail?.judge_output && progress.status !== 'compile_error' && <TextBlock title="Judge output" text={detail.judge_output} tone="fail" />}
       {final && progress.status === 'accepted' && !shown && (

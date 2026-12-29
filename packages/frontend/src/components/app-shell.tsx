@@ -6,11 +6,11 @@ import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/reac
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ApiError } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { bootSession } from '@/lib/auth';
 import { getPreferences, useTheme } from '@/lib/preferences';
 import { THEMES } from '@/lib/themes';
-import { keys, useQueueStatus } from '@/lib/queries';
+import { browserZone, keys, useQueueStatus } from '@/lib/queries';
 import { followSession, getSocket } from '@/lib/realtime';
 import { contactHref, useSite } from '@/lib/site';
 import { useSession } from '@/lib/use-session';
@@ -99,6 +99,37 @@ function Realtime() {
   return null;
 }
 
+/**
+ * Says that the site was opened, and in which time zone, so that the player's day begins at their midnight.
+ * On loading a page, on coming back to one, and never from a tab nobody is looking at.
+ */
+function Visit() {
+  const id = useSession().user?.id;
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!id) return;
+    let said = '';
+    const visit = () => {
+      const zone = browserZone();
+      const now = `${zone} ${new Date().toDateString()}`;
+      if (document.visibilityState !== 'visible' || !zone || said === now) return;
+      said = now;
+      api<{ changed: boolean }>('/users/me/visit', { method: 'POST', body: { time_zone: zone } }).then(
+        ({ changed }) => {
+          if (!changed) return;
+          void qc.invalidateQueries({ queryKey: [...keys.problems, 'daily'] });
+          void qc.invalidateQueries({ queryKey: keys.start });
+        },
+        () => (said = ''), // again when they come back to the tab
+      );
+    };
+    visit();
+    document.addEventListener('visibilitychange', visit);
+    return () => document.removeEventListener('visibilitychange', visit);
+  }, [id, qc]);
+  return null;
+}
+
 /** The server drops players it has not heard from, so a closed laptop is never matched. */
 function QueueHeartbeat() {
   const queued = useQueueStatus().data?.in_queue ?? false;
@@ -124,6 +155,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <QueryClientProvider client={client}>
       <Realtime />
       <QueueHeartbeat />
+      <Visit />
       <Shell>{children}</Shell>
       <ToastViewport />
     </QueryClientProvider>
@@ -176,6 +208,7 @@ function Shell({ children }: { children: ReactNode }) {
             <footer className="footer">
               <span>CodeDuel. Compete. Code. Conquer.</span>
               <span className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                <Link href="/fair-play">Fair play</Link>
                 <Link href="/privacy">What we store</Link>
                 <a href={contactHref(site)}>Contact</a>
                 <button type="button" onClick={() => setThemes(true)}>

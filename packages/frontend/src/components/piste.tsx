@@ -28,6 +28,7 @@ export function Piste({
   /** Print the test numbers below. Only meaningful while each cell is exactly one test. */
   numbered?: boolean;
   leftName?: string;
+  /** Empty when nobody is on that side. */
   rightName?: string;
   maxCells?: number;
   className?: string;
@@ -39,7 +40,7 @@ export function Piste({
   return (
     <div
       role="img"
-      aria-label={known ? `${leftName} passed ${left} of ${n} tests, ${rightName} passed ${right} of ${n}` : 'No tests passed yet'}
+      aria-label={known ? `${leftName} passed ${left} of ${n} tests${rightName && `, ${rightName} passed ${right} of ${n}`}` : 'No tests passed yet'}
       data-size={size}
       className={cn('piste', className)}
       style={{ '--count': cells.length } as CSSProperties}

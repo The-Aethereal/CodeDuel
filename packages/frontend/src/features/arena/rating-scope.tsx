@@ -53,7 +53,10 @@ export function RatingScope({ me, window }: { me: { username: string; rating: nu
             <span className="muted"> around your {formatRating(me.rating)}. </span>
           </>
         )}
-        {players.length > 0 && <span className="muted">Each mark is a player on this season&rsquo;s ladder.</span>}
+        {players.length > 0 && <span className="muted">Each mark is a player on this season&rsquo;s ladder. </span>}
+        <span className="muted">
+          You meet someone near your own rating, and the longer you wait the wider the range gets. Foil, Épée, Sabre and the others are ranks: more rating, higher rank.
+        </span>
       </p>
     </div>
   );

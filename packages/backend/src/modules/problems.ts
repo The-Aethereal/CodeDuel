@@ -1,8 +1,8 @@
 import { prisma, Prisma } from '@codeduel/database';
 import { DomainError } from '@codeduel/server-kit';
 import {
-  createTagSchema, problemListQuery, slugParam, type DailyChallenge, type Page, type ProblemDetail, type ProblemListItem,
-  type SolveState, type Tag,
+  createTagSchema, dailyQuery, difficultyForRating, localDate, startOfDay, nextDay, problemListQuery, slugParam, type DailyChallenge, type Difficulty, type Page, type ProblemDetail, type ProblemListItem,
+  RATING_BASE, type SolveState, type Tag,
 } from '@codeduel/shared';
 import type { z } from 'zod';
 import type { Ctx } from '../context';
@@ -77,21 +77,22 @@ export function inOrder<T extends { id: string }>(ids: string[], rows: T[]): T[]
   return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
-/** What everyone sees of today's problem. */
-async function dailyFor(date: string) {
-  const since = new Date(date);
+/** What everyone of one level sees of a date's problem. */
+async function dailyFor(date: string, difficulty: Difficulty) {
+  // The date begins first in the zones 14 hours ahead of UTC. What is added after that waits, everywhere.
+  const since = new Date(Date.parse(date) - 14 * 3_600_000);
   // Ranking by a hash of date and id keeps the pick stable when other problems come and go, unlike an
   // index into a list. Problems added today wait their turn for the same reason; if there are only such
   // problems (a fresh install) the oldest one stands in, which later additions cannot displace.
   const [pick] = await prisma.$queryRaw<{ id: string }[]>`
     SELECT id FROM "Problem" WHERE is_published
-    ORDER BY (created_at < ${since}) DESC, CASE WHEN created_at < ${since} THEN md5(${date} || id::text) END, created_at, id LIMIT 1`;
+    ORDER BY (difficulty = ${difficulty}::"Difficulty") DESC, (created_at < ${since}) DESC, CASE WHEN created_at < ${since} THEN md5(${date} || id::text) END, created_at, id LIMIT 1`;
   if (!pick) throw notFound('Daily problem');
   const [problem, solvers] = await Promise.all([
     prisma.problem.findUniqueOrThrow({ where: { id: pick.id }, select: problemSummary }),
-    prisma.submission.groupBy({ by: ['user_id'], where: { problem_id: pick.id, status: 'accepted', submitted_at: { gte: since } } }),
+    prisma.submission.groupBy({ by: ['user_id'], where: { problem_id: pick.id, status: 'accepted', submitted_at: { gte: new Date(Date.now() - 86_400_000) } } }),
   ]);
-  return { date, problem: toListItem(problem), solved_today: solvers.length };
+  return { problem: toListItem(problem), solved_24h: solvers.length };
 }
 
 const withStatus = (item: ProblemListItem, states: Map<string, SolveState> | null): ProblemListItem =>
@@ -102,11 +103,20 @@ const TTL_MS = 10_000;
 export const PROBLEM_KEYS = 'problems:';
 
 export function problemRoutes(api: Api, ctx: Ctx): void {
-  async function daily(userId: string | undefined): Promise<DailyChallenge> {
-    const date = new Date().toISOString().slice(0, 10);
-    const today = await ctx.cache.get(`${PROBLEM_KEYS}daily:${date}`, TTL_MS, () => dailyFor(date));
+  async function daily(userId: string | undefined, tz: string | undefined): Promise<DailyChallenge> {
+    const me = userId ? await prisma.user.findUnique({ where: { id: userId }, select: { rating: true, time_zone: true } }) : null;
+    const zone = me?.time_zone ?? tz ?? 'UTC';
+    const now = new Date();
+    const date = localDate(now, zone);
+    // The rating the day began with, or a win would exchange today's problem for another.
+    const won = userId && await prisma.matchHistory.findFirst({
+      where: { user_id: userId, rated: true, created_at: { gte: startOfDay(date, zone) } }, orderBy: { created_at: 'asc' }, select: { new_elo: true, elo_change: true },
+    });
+    // A first visit begins at the starting rating, so visitors get an easy one.
+    const difficulty = difficultyForRating(won ? won.new_elo - won.elo_change : me?.rating ?? RATING_BASE);
+    const today = await ctx.cache.get(`${PROBLEM_KEYS}daily:${date}:${difficulty}`, TTL_MS, () => dailyFor(date, difficulty));
     const problem = withStatus(today.problem, userId ? await solveStates(userId, [today.problem.id]) : null);
-    return { ...today, problem, solved_by_me: problem.user_status === 'solved' };
+    return { date, next_at: nextDay(now, zone).toISOString(), ...today, problem, solved_by_me: problem.user_status === 'solved' };
   }
 
   api.add({
@@ -127,8 +137,8 @@ export function problemRoutes(api: Api, ctx: Ctx): void {
   });
 
   api.add({
-    method: 'get', path: '/api/problems/daily', auth: 'optional', summary: 'Problem of the day (UTC)', returns: 'DailyChallenge',
-    handler: ({ user }) => daily(user?.id),
+    method: 'get', path: '/api/problems/daily', auth: 'optional', summary: 'Problem of the day at your level; the day begins at your midnight', returns: 'DailyChallenge', query: dailyQuery,
+    handler: ({ user, query }) => daily(user?.id, query.tz),
   });
 
   api.add({

@@ -1,5 +1,6 @@
 'use client';
 
+import { shownName } from '@codeduel/shared';
 import Link from 'next/link';
 import { PageHeader } from '@/components/page-header';
 import { ButtonLink } from '@/components/ui/button';
@@ -21,11 +22,11 @@ function ResumeBanner() {
   return (
     <section aria-label="Your duel" className="resume">
       <div>
-        <p className="h2">{running ? 'You have a duel in progress' : 'Your lobby is open'}</p>
+        <p className="h2">{duel.solo ? 'Your run is still going' : running ? 'You have a duel in progress' : 'Your lobby is open'}</p>
         <p>
           {running && duel.ends_at && now ? (
             <>
-              {duel.players.map((p) => p.username).join(' against ')},{' '}
+              {duel.players.map(shownName).join(' against ')},{' '}
               <span className="num strong">{formatClock(Date.parse(duel.ends_at) - now)}</span> left
             </>
           ) : (
@@ -37,7 +38,7 @@ function ResumeBanner() {
         </p>
       </div>
       <ButtonLink variant="primary" href={`/duels/${duel.code}`}>
-        {running ? 'Return to the duel' : 'Open the lobby'}
+        {duel.solo ? 'Return to the run' : running ? 'Return to the duel' : 'Open the lobby'}
       </ButtonLink>
     </section>
   );
@@ -71,6 +72,9 @@ export function Arena() {
         Two people, one problem. The first accepted solution wins. If time runs out, it is a draw.
       </PageHeader>
       <ResumeBanner />
+      <p className="fair-link arena-fair">
+        Only real people are in this queue. <Link href="/fair-play">How duels are kept fair</Link>
+      </p>
       <section aria-label="Find an opponent">
         <QueuePanel blocked={blocked} />
       </section>
@@ -116,7 +120,7 @@ export function Arena() {
           <section>
             <h2 className="h2">Open a lobby</h2>
             {status === 'anonymous' ? (
-              <p className="muted">Sign in to open a lobby and invite someone.</p>
+              <p className="muted">With an account you can open a lobby and invite someone.</p>
             ) : (
               <CreateForm disabled={blocked || status !== 'authenticated'} />
             )}

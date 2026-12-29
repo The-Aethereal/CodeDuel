@@ -24,10 +24,11 @@
     "db:deploy": "npm run db:deploy -w @codeduel/database",
     "db:seed": "npm run db:seed -w @codeduel/database",
     "lint": "eslint . --max-warnings 0",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p browser-tests",
     "test": "npm run test --workspaces --if-present",
     "test:integration": "npm run test:integration -w backend",
     "test:sandbox": "npm run test:sandbox -w judge-worker",
+    "test:browser": "node --env-file-if-exists=.env node_modules/@playwright/test/cli.js test -c browser-tests",
     "e2e": "node --env-file=.env scripts/e2e.mjs",
     "build": "npm run build --workspaces --if-present",
     "format": "prettier --write ."
@@ -35,6 +36,7 @@
   "devDependencies": {
     "@eslint/js": "^9.39.0",
     "@next/eslint-plugin-next": "^16.2.6",
+    "@playwright/test": "^1.66.1",
     "concurrently": "^9.2.0",
     "eslint": "^9.39.0",
     "eslint-plugin-react-hooks": "^7.0.0",

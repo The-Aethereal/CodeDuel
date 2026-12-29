@@ -1,6 +1,6 @@
 'use client';
 
-import { VERDICT_META, type DuelRecap, type DuelTimelineEvent } from '@codeduel/shared';
+import { shownName, VERDICT_META, type DuelRecap, type DuelTimelineEvent } from '@codeduel/shared';
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { ChartTip, LineKey, niceTicks, TableView } from '@/components/charts/parts';
 import { VerdictLabel } from '@/components/verdict';
@@ -48,7 +48,7 @@ export function TimelineChart({ recap, end, at, onSeek }: { recap: DuelRecap; en
   const minutes = niceTicks(0, end / 60_000, Math.max(2, Math.min(8, Math.floor(width / 90))));
   const yTicks = total <= 4 ? Array.from({ length: total + 1 }, (_, i) => i) : [0, Math.round(total / 2), total];
   const path = (d: (typeof data)[number]) => d.steps.map((s, i) => (i === 0 ? `M${x(0)} ${y(0)}` : `H${x(s.at)}V${y(s.passed)}`)).join('') + `H${x(end)}`;
-  const describe = (ms: number) => data.map((d) => `${d.p.username} ${scoreAt(d.steps, ms).passed}`).join(', ');
+  const describe = (ms: number) => data.map((d) => `${shownName(d.p)} ${scoreAt(d.steps, ms).passed}`).join(', ');
 
   const msAt = (e: PointerEvent<SVGSVGElement>) => chartTime(e.clientX - e.currentTarget.getBoundingClientRect().left - M.left, inner, end);
   const onKeyDown = (e: KeyboardEvent) => {
@@ -74,7 +74,7 @@ export function TimelineChart({ recap, end, at, onSeek }: { recap: DuelRecap; en
       <figcaption className="legend">
         {data.map((d) => (
           <span key={d.p.id} data-side={d.side}>
-            {d.p.username}
+            {shownName(d.p)}
           </span>
         ))}
         <span className="muted">{onSeek ? 'tests passed. Drag to replay the duel.' : 'tests passed, best attempt so far'}</span>
@@ -85,7 +85,7 @@ export function TimelineChart({ recap, end, at, onSeek }: { recap: DuelRecap; en
             <svg
               width={width}
               height={height}
-              {...(onSeek ? { 'aria-hidden': true } : { role: 'img', 'aria-label': `Tests passed over ${formatElapsed(end)}. ${data.map((d) => `${d.p.username} finished on ${d.p.best_passed} of ${total}`).join('. ')}.` })}
+              {...(onSeek ? { 'aria-hidden': true } : { role: 'img', 'aria-label': `Tests passed over ${formatElapsed(end)}. ${data.map((d) => `${shownName(d.p)} finished on ${d.p.best_passed} of ${total}`).join('. ')}.` })}
               onPointerDown={(e) => {
                 if (!onSeek || e.button !== 0) return;
                 e.currentTarget.setPointerCapture(e.pointerId);
@@ -164,7 +164,7 @@ export function TimelineChart({ recap, end, at, onSeek }: { recap: DuelRecap; en
                 <p key={d.p.id} className="flex items-center gap-2">
                   <LineKey side={d.side} />
                   <span className="num strong">{scoreAt(d.steps, hover).passed}</span>
-                  <span className="text-muted">{d.p.username}</span>
+                  <span className="text-muted">{shownName(d.p)}</span>
                 </p>
               ))}
             </ChartTip>
@@ -183,7 +183,7 @@ export function TimelineChart({ recap, end, at, onSeek }: { recap: DuelRecap; en
             ) : (
               formatElapsed(e.at_ms)
             ),
-            recap.players.find((p) => p.id === e.user_id)?.username ?? '',
+            recap.players.filter((p) => p.id === e.user_id).map(shownName)[0] ?? '',
             <VerdictLabel key="v" status={e.status!} />,
             `${e.passed_tests ?? 0}/${e.total_tests ?? total}`,
           ])}

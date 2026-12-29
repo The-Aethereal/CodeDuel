@@ -1,7 +1,7 @@
 'use client';
 
 import { Flag, Info, WifiSlash } from '@phosphor-icons/react';
-import { IN_FLIGHT_STATUSES, isFinal, LIMITS, VERDICT_META, type DuelPlayer, type DuelView } from '@codeduel/shared';
+import { IN_FLIGHT_STATUSES, isFinal, LIMITS, shownName, VERDICT_META, type DuelPlayer, type DuelView } from '@codeduel/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Digits } from '@/components/digits';
@@ -16,6 +16,7 @@ import { duelAction } from '@/lib/queries';
 import type { ConnectionState } from '@/lib/realtime';
 import { useServerNow } from '@/lib/use-now';
 import { useOnline } from '@/lib/use-online';
+import { recordedOn } from './race';
 import { RecordingNotice } from './recording-notice';
 
 export const isJudging = (p: DuelPlayer | undefined) =>
@@ -46,6 +47,7 @@ function Fencer({ player, side, me, link }: { player: DuelPlayer | undefined; si
         {me && <span className="sr-only">you</span>}
         <Rating rating={player.rating} rd={player.rd} />
       </span>
+      {player.ghost && <span className="ghost-tag">{recordedOn(player.ghost.recorded_at)}</span>}
       <span className="fencer-meta">
         {player.connected ? (
           <>
@@ -63,7 +65,8 @@ function Fencer({ player, side, me, link }: { player: DuelPlayer | undefined; si
 }
 
 const Score = ({ player, side, total }: { player: DuelPlayer | undefined; side: 'you' | 'opp'; total: number }) => (
-  <div className="score" data-side={side}>
+  // Alone against the clock there is no second score. Its place stays, so that the clock stays in the middle.
+  <div className={player ? 'score' : 'score invisible'} data-side={side}>
     <Digits value={String(player?.passed_tests ?? 0).padStart(2, '0')} />
     {total > 0 && <span className="score-of">/{total}</span>}
   </div>
@@ -109,7 +112,7 @@ export function Bout({ view, left, right, now, meId, link = false, tools }: { vi
         right={right?.passed_tests ?? 0}
         active={isJudging(left)}
         {...(!meId && { leftName: left?.username ?? '' })}
-        rightName={right?.username ?? 'Opponent'}
+        rightName={right ? shownName(right) : view.solo ? '' : 'Opponent'}
       />
     </div>
   );
@@ -148,7 +151,7 @@ export function DuelHeader({ view, meId, connection, onView, outcome }: { view: 
             <IconButton label="What this duel records" onClick={() => setDialog('info')}>
               <Info size={18} aria-hidden />
             </IconButton>
-            <IconButton label="Resign" disabled={!running} onClick={() => setDialog('resign')}>
+            <IconButton label={view.solo ? 'Stop the run' : 'Resign'} disabled={!running} onClick={() => setDialog('resign')}>
               <Flag size={18} aria-hidden />
             </IconButton>
           </>
@@ -202,12 +205,12 @@ export function DuelHeader({ view, meId, connection, onView, outcome }: { view: 
         onConfirm={() => act.mutate('resign')}
         pending={act.isPending}
         danger
-        title="Resign this duel?"
-        body={view.rated ? `${opp?.username ?? 'Your opponent'} wins and your rating goes down. This cannot be undone.` : `${opp?.username ?? 'Your opponent'} wins. This duel is casual, so no rating changes.`}
-        confirm="Resign"
+        title={view.solo ? 'Stop this run?' : 'Resign this duel?'}
+        body={view.solo ? 'Your code stays in this browser, and you can finish the problem in practice.' : view.rated ? `${opp?.username ?? 'Your opponent'} wins and your rating goes down. This cannot be undone.` : `${opp?.username ?? 'Your opponent'} wins. This duel is casual, so no rating changes.`}
+        confirm={view.solo ? 'Stop' : 'Resign'}
       />
       <Dialog open={dialog === 'info'} onClose={() => setDialog(null)} title="Fair play">
-        <RecordingNotice />
+        <RecordingNotice solo={view.solo} />
       </Dialog>
     </section>
   );

@@ -9,7 +9,7 @@ around live 1v1 duels, with ranked matchmaking, a sandboxed judge for seven lang
 each player wrote their solution.
 
 **[Quick start](#quick-start)** · **[Features](#features)** · **[Development](#development)** ·
-**[Deployment](deploy/README.md)** · **[Architecture](ARCHITECTURE.md)** · **[Changelog](CHANGELOG.md)** · **[Project status](docs/status.md)**
+**[Deployment](deploy/README.md)** · **[Architecture](ARCHITECTURE.md)** · **[Changelog](CHANGELOG.md)** · **[Project status](docs/status.md)** · **[Fair play](docs/fair-play.md)**
 
 The [demo site](https://13-207-73-242.sslip.io) runs only while it is being shown to someone; the badge above says
 whether it is up right now.
@@ -55,7 +55,7 @@ window.
 
 For a solo warm-up, open <http://localhost:3000/sprint> or press `G` then `B`. **Bug Sprint** works
 without signing in. Pick the input that breaks each Python function, then read the fix. Try the same
-five rounds as a friend by sharing your results link. The daily set changes at midnight UTC.
+five rounds as a friend by sharing your results link. The daily set changes at your own midnight.
 
 ## Features
 
@@ -87,7 +87,8 @@ five rounds as a friend by sharing your results link. The daily set changes at m
 - Run the samples or your own input, and see a diff when a sample fails
 - Stress testing: give it a generator and a brute force, and it looks for an input that breaks your solution
 - C++, Python, Java, JavaScript, TypeScript, Go and Rust
-- A daily problem, editorials, and a profile that shows how much of each tag you have solved
+- A daily problem at your level, editorials, and a profile that shows how much of each tag you have solved
+- First steps for new players, from an easy problem to racing your own recording the next day
 
 **Looking the way you like**
 - Six themes with their own type, material and motion, from a graphite instrument to a page from a fencing
@@ -132,6 +133,7 @@ built the way they are.
 | `npm run dev` | API on 4000, judge, web app on 3000 |
 | `npm run lint`, `npm run typecheck`, `npm test` | Static checks and unit tests; no services needed |
 | `npm run test:integration` | API tests against real PostgreSQL and Redis (`infra:up` first) |
+| `npm run test:browser` | Uses the running, seeded site in real browsers: duels, first steps, practice, phones. Once: `npx playwright install chromium` |
 | `npm run test:sandbox` | Runs hostile and ordinary programs in real sandboxes (`judge:images` first) |
 | `npm run e2e` | Plays a ranked duel against the running stack and judges a random sample of the reference solutions |
 | `npm run db:migrate` | Creates a migration after a schema change |

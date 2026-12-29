@@ -90,6 +90,18 @@ jobs:
         run: curl --fail --silent --show-error --retry 10 --retry-delay 2 --retry-connrefused --max-time 10 "$SITE_URL/health/ready"
       - name: Play a ranked duel against it
         run: node --env-file=deploy/.env scripts/e2e.mjs "$SITE_URL"
+      - name: Install a browser
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: Use the site in a browser
+        run: node --env-file=deploy/.env node_modules/@playwright/test/cli.js test -c browser-tests
+        env:
+          E2E_WEB: ${{ env.SITE_URL }}
+          E2E_API: ${{ env.SITE_URL }}
+          E2E_SQL: docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec -T postgres psql -U codeduel -d codeduel
+      - name: Keep what the browser saw when a test failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: browser-traces, path: "browser-tests/re*/", if-no-files-found: ignore, retention-days: 14 }
       - name: Show the end of a failed deployment on the run's page
         if: failure() && steps.deploy.outcome == 'failure'
         run: |

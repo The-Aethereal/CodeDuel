@@ -9,6 +9,6 @@ export const ACHIEVEMENTS = {
   speedrun: { name: 'Flèche', description: 'Win a duel in under three minutes.' },
   one_shot: { name: 'Clean touch', description: 'Win a duel with your first submission.' },
   polyglot: { name: 'Three weapons', description: 'Get accepted in three different languages.' },
-  week_streak: { name: 'Daily drill', description: 'Solve something seven days in a row.' },
+  week_streak: { name: 'Daily drill', description: 'Solve a new problem seven days in a row.' },
 } as const;
 export type AchievementId = keyof typeof ACHIEVEMENTS;

@@ -92,6 +92,12 @@ model User {
   peak_rating           Float     @default(1200)
   last_rated_at         DateTime? @db.Timestamptz
   problems_solved_count Int       @default(0)
+  /// Whether other players may race recordings of this one's duels and runs.
+  ghosts_allowed        Boolean   @default(true)
+  /// Where the player's day begins, as their browser names it. Null counts as UTC.
+  time_zone             String?   @db.VarChar(64)
+  /// The getting started list was put away.
+  start_dismissed_at    DateTime? @db.Timestamptz
 
   refresh_tokens    RefreshToken[]
   identities        Identity[]
@@ -100,11 +106,15 @@ model User {
   activity_logs     ActivityLog[]
   solved            SolvedProblem[]
   created_duels     DuelRoom[]        @relation("CreatedDuels")
+  ghosts_of         DuelRoom[]        @relation("GhostPlayer")
   duel_activities   DuelParticipant[]
   match_histories   MatchHistory[]
   standings         SeasonStanding[]
   achievements      UserAchievement[]
   integrity_signals IntegritySignal[]
+  reports_sent      Report[]          @relation("ReportSender")
+  reports_about     Report[]          @relation("ReportAbout")
+  reports_answered  Report[]          @relation("ReportAnswer")
 
   @@index([rating(sort: Desc)])
 }
@@ -183,6 +193,7 @@ model Problem {
   duels         DuelRoom[]
   solved_by     SolvedProblem[]
   tags          Tag[]
+  reports       Report[]
 
   @@index([is_published, difficulty])
 }
@@ -335,7 +346,16 @@ model DuelRoom {
   winner_id        String?        @db.Uuid
   end_reason       DuelEndReason?
   rematch_code     String?
+  /// A run by one player, alone or against a recording. Never rated, never watched, never in anybody's record.
+  /// A column of its own and not another `source`: an older release cannot read enum values it does not know.
+  solo             Boolean        @default(false)
+  /// The recording: what this player submitted in that room. Both empty when the run is on one's own.
+  ghost_room_id    String?        @db.Uuid
+  ghost_user_id    String?        @db.Uuid
 
+  ghost_room        DuelRoom?         @relation("GhostRoom", fields: [ghost_room_id], references: [id], onDelete: SetNull)
+  ghost_user        User?             @relation("GhostPlayer", fields: [ghost_user_id], references: [id], onDelete: SetNull)
+  raced_by          DuelRoom[]        @relation("GhostRoom")
   creator           User              @relation("CreatedDuels", fields: [creator_id], references: [id], onDelete: Cascade)
   problem           Problem?          @relation(fields: [problem_id], references: [id], onDelete: SetNull)
   season            Season?           @relation(fields: [season_id], references: [id], onDelete: SetNull)
@@ -345,6 +365,7 @@ model DuelRoom {
   events            DuelEvent[]
   snapshots         DuelSnapshot[]
   integrity_signals IntegritySignal[]
+  reports           Report[]
 
   @@index([status, ends_at])
   @@index([created_at])
@@ -393,6 +414,36 @@ model DuelSnapshot {
 
   @@index([room_id, user_id, at_ms])
   @@map("duel_snapshots")
+}
+
+/// Somebody asks for a look at a player of a finished duel, or at a problem. Changes nothing by itself.
+model Report {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  reporter_id   String    @db.Uuid
+  /// Either a room and the player in it, or a problem.
+  room_id       String?   @db.Uuid
+  about_id      String?   @db.Uuid
+  problem_id    String?   @db.Uuid
+  reason        String    @db.VarChar(32)
+  note          String?   @db.VarChar(1000)
+  created_at    DateTime  @default(now()) @db.Timestamptz
+  /// What came of it, for the sender to read. All empty while it is open.
+  outcome       String?   @db.VarChar(16)
+  answer        String?   @db.VarChar(1000)
+  handled_at    DateTime? @db.Timestamptz
+  handled_by_id String?   @db.Uuid
+
+  reporter   User      @relation("ReportSender", fields: [reporter_id], references: [id], onDelete: Cascade)
+  room       DuelRoom? @relation(fields: [room_id], references: [id], onDelete: Cascade)
+  about      User?     @relation("ReportAbout", fields: [about_id], references: [id], onDelete: Cascade)
+  problem    Problem?  @relation(fields: [problem_id], references: [id], onDelete: Cascade)
+  handled_by User?     @relation("ReportAnswer", fields: [handled_by_id], references: [id], onDelete: SetNull)
+
+  @@unique([reporter_id, room_id, about_id])
+  @@index([handled_at, created_at])
+  @@index([reporter_id, created_at])
+  /// The migration adds one more: a problem has at most one open report per sender.
+  @@map("reports")
 }
 
 /// Behavioural telemetry from duels. Counts and sizes only; never clipboard contents.

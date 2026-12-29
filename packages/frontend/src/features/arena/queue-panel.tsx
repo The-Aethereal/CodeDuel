@@ -1,7 +1,8 @@
 'use client';
 
 import { SpeakerHigh, SpeakerSlash } from '@phosphor-icons/react';
-import { RATING_BASE, ratingWindow, tierFor, type QueueMode, type QueueStatus } from '@codeduel/shared';
+import { LIMITS, nextTier, RATING_BASE, ratingWindow, tierFor, type QueueMode, type QueueStatus } from '@codeduel/shared';
+import Link from 'next/link';
 import { useState } from 'react';
 import { Digits } from '@/components/digits';
 import { Button, ButtonLink, IconButton } from '@/components/ui/button';
@@ -11,6 +12,7 @@ import { setPreferences, usePreferences } from '@/lib/preferences';
 import { useQueueMutations, useQueueStatus } from '@/lib/queries';
 import { useServerNow } from '@/lib/use-now';
 import { useSession } from '@/lib/use-session';
+import { RaceOffer } from '../duel/race';
 import { RatingScope } from './rating-scope';
 
 const MODES: { id: QueueMode; name: string; text: string }[] = [
@@ -43,10 +45,11 @@ function Waiting({ status, me }: { status: QueueStatus; me: { username: string; 
           {sound ? <SpeakerHigh size={18} aria-hidden /> : <SpeakerSlash size={18} aria-hidden />}
         </IconButton>
         <p className="queue-note">
-          <span className="strong">{others === 0 ? 'Nobody else is waiting right now.' : `${plural(others, 'other player')} waiting.`}</span> The rating range widens every second. You can browse problems meanwhile; we take you to the duel when it starts.
+          <span className="strong">{others === 0 ? 'Nobody else is waiting right now.' : `${plural(others, 'other player')} waiting.`}</span> Only real people are in this queue. You can browse problems meanwhile; we take you to the duel when it starts.
         </p>
         <InlineError error={leave.error} />
       </div>
+      {waited >= LIMITS.ghostOfferAfterMs && <RaceOffer title="Rather not wait? Play at once" />}
     </div>
   );
 }
@@ -56,6 +59,7 @@ export function QueuePanel({ blocked }: { blocked: boolean }) {
   const queue = useQueueStatus();
   const { join } = useQueueMutations();
   const [mode, setMode] = useState<QueueMode>('ranked');
+  const empty = queue.data?.players_waiting.ranked === 0 && queue.data.players_waiting.casual === 0;
   if (user && queue.data?.in_queue) return <Waiting status={queue.data} me={user} />;
   return (
     <div className="queue">
@@ -77,8 +81,8 @@ export function QueuePanel({ blocked }: { blocked: boolean }) {
       <RatingScope me={user ?? null} window={user ? ratingWindow({ joinedAt: 0, rd: user.rd }, 0) : null} />
       <div className="queue-act">
         {status === 'anonymous' ? (
-          <ButtonLink variant="primary" size="lg" href="/login?next=/duels">
-            Sign in to play
+          <ButtonLink variant="primary" size="lg" href="/signup?next=/duels">
+            Create an account to play
           </ButtonLink>
         ) : (
           <Button variant="primary" size="lg" disabled={blocked || !user} pending={join.isPending} onClick={() => join.mutate(mode)}>
@@ -89,13 +93,22 @@ export function QueuePanel({ blocked }: { blocked: boolean }) {
           <p className="queue-note">You already have a duel or a lobby open. Finish or leave it to queue again.</p>
         ) : user ? (
           <p className="queue-note">
-            You are <span className="strong">{tierFor(user.rating).name}</span>, <span className="num strong">{formatRating(user.rating)}</span>. The range starts here and widens while you wait.
+            You are <span className="strong">{tierFor(user.rating).name}</span>, <span className="num strong">{formatRating(user.rating)}</span>.
+            {nextTier(user.rating) && (
+              <>
+                {' '}
+                <span className="num strong">{nextTier(user.rating)!.points}</span> more points make you {nextTier(user.rating)!.name}.
+              </>
+            )}
           </p>
         ) : status === 'anonymous' ? (
-          <p className="queue-note">Everyone starts at {RATING_BASE}. The range around you widens while you wait.</p>
+          <p className="queue-note">
+            Everyone starts at {RATING_BASE}. Been here before? <Link className="link" href="/login?next=/duels">Sign in</Link>
+          </p>
         ) : null}
         <InlineError error={join.error} />
       </div>
+      {user && !blocked && queue.data && empty && <RaceOffer title="Nobody is waiting right now, so play at once" />}
     </div>
   );
 }

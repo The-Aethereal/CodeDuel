@@ -1,4 +1,4 @@
-import { awardForDuel, broadcastDuel, createRedis, settleDuel, type DuelDeps } from '@codeduel/server-kit';
+import { awardForDuel, broadcastDuel, createRedis, playGhost, settleDuel, type DuelDeps } from '@codeduel/server-kit';
 import { QUEUES, type DuelClockJob } from '@codeduel/shared';
 import { DelayedError, Worker } from 'bullmq';
 import type { Ctx } from '../context';
@@ -11,7 +11,7 @@ export function createDuelDeps({ redis, publish, queues, log }: Pick<Ctx, 'redis
     redis,
     publish,
     async scheduleClock(room) {
-      duelsStarted.inc();
+      if (!room.solo) duelsStarted.inc();
       const job = (kind: DuelClockJob['kind'], at: Date) => ({
         name: kind,
         data: { roomId: room.id, kind },
@@ -20,7 +20,7 @@ export function createDuelDeps({ redis, publish, queues, log }: Pick<Ctx, 'redis
       // The duel is already committed. If Redis fails here the sweeper still ends it on time, so the
       // players keep their duel instead of getting an error for one that exists.
       await queues[QUEUES.duelClock]
-        .addBulk([job('started', room.started_at), job('expire', room.ends_at)])
+        .addBulk([job('started', room.started_at), job('expire', room.ends_at), ...(room.ghost_room_id ? [job('ghost', room.started_at)] : [])])
         .catch((err: unknown) => log.error({ err, room: room.id }, 'could not schedule duel clock'));
     },
     async onFinished(roomId) {
@@ -28,6 +28,14 @@ export function createDuelDeps({ redis, publish, queues, log }: Pick<Ctx, 'redis
       await awardForDuel(roomId, publish).catch((err: unknown) => log.error({ err, roomId }, 'awarding failed'));
     },
   };
+}
+
+/** Brings a recording back on schedule after its job was lost. Does nothing while the job is still there. */
+export async function rescheduleGhost(queues: Ctx['queues'], roomId: string, delay: number): Promise<void> {
+  const old = await queues[QUEUES.duelClock].getJob(`${roomId}-ghost`);
+  // One that has given up or ended is kept for a while, and its id would keep the new one out.
+  if (old && ['failed', 'completed'].includes(await old.getState())) await old.remove();
+  await queues[QUEUES.duelClock].add('ghost', { roomId, kind: 'ghost' }, { jobId: `${roomId}-ghost`, delay });
 }
 
 export function startDuelClock(ctx: Ctx): Worker<DuelClockJob> {
@@ -44,6 +52,10 @@ export function startDuelClock(ctx: Ctx): Worker<DuelClockJob> {
         const view = await broadcastDuel({ id: roomId }, ctx.duel);
         // This replica's clock runs behind the one that scheduled the job.
         if (view.phase === 'countdown') await again(100);
+      } else if (kind === 'ghost') {
+        // One job that moves itself from one submission of the recording to the next.
+        const next = await playGhost(roomId, ctx.duel);
+        if (next !== null) await again(next);
       } else if ((await settleDuel(roomId, ctx.duel)) === 'pending') {
         await again(EXPIRE_RETRY_MS);
       }

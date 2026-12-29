@@ -1,11 +1,12 @@
 import { randomInt } from 'node:crypto';
 import { prisma, type DuelEndReason, type DuelRoom, type Prisma } from '@codeduel/database';
 import {
-  decayRd, difficultyForRating, IN_FLIGHT_STATUSES, LIMITS, rateDuel, ROOM_CODE_ALPHABET, rooms,
-  type Difficulty, type DuelPhase, type DuelView, type RatingState, type SubmissionStatus,
+  decayRd, difficultyForRating, GHOST_ID, IN_FLIGHT_STATUSES, LIMITS, rateDuel, ROOM_CODE_ALPHABET, rooms,
+  type Difficulty, type DuelPhase, type DuelPlayer, type DuelView, type RatingState, type StartRunInput, type SubmissionStatus,
 } from '@codeduel/shared';
 import type { Redis } from 'ioredis';
 import { DomainError } from './errors';
+import { findRecordings, ghostUntil, loadGhost, nextGhostMove, ownRecording, type Ghost, type Recording } from './ghosts';
 import { duelsFinished } from './metrics';
 import { getPresence, getRematchOffers, getSpectators, offerRematch } from './presence';
 import type { Publish } from './publisher';
@@ -19,8 +20,8 @@ const CREATING = 'PENDING';
 export interface DuelDeps {
   redis: Redis;
   publish: Publish;
-  /** Schedules the "problem revealed" and "time is up" callbacks. Only the API needs this. */
-  scheduleClock?: (room: { id: string; started_at: Date; ends_at: Date }) => Promise<void>;
+  /** Schedules the "problem revealed" and "time is up" callbacks, and the moves of a recording. Only the API needs this. */
+  scheduleClock?: (room: { id: string; started_at: Date; ends_at: Date; solo?: boolean; ghost_room_id?: string | null }) => Promise<void>;
   /** Drops these cached reads in this process at once. The others hear of it through Redis. */
   onStale?: (prefixes: string[]) => void;
   /** Runs after a duel is over and committed (achievements). */
@@ -84,6 +85,22 @@ export function phaseOf(room: Pick<DuelRoom, 'status' | 'started_at'>, at = now(
   }
 }
 
+/** The recording as a player, with nothing it has not done yet. */
+function ghostPlayer(ghost: Ghost, room: DuelRoom, phase: DuelPhase, at: Date, total_tests: number): DuelPlayer {
+  const known = phase === 'live' || phase === 'finished';
+  const elapsed = !known ? -1 : (room.ended_at ?? at).getTime() - room.started_at!.getTime();
+  // A run that is over was decided by everything submitted until then, so that may be shown with its verdict.
+  const moves = phase === 'finished' ? ghost.moves.filter((m) => m.submitted_ms <= elapsed) : ghostUntil(ghost.moves, elapsed);
+  return {
+    id: GHOST_ID, username: known ? ghost.user.username : 'A recording', rating: known ? ghost.user.rating : 0, rd: known ? ghost.user.rating_deviation : 0,
+    ghost: { recorded_at: known ? ghost.recorded_at.toISOString() : null },
+    seat: 1, is_host: false, connected: true, disconnected_at: null, total_tests, rating_change: null,
+    passed_tests: Math.max(0, ...moves.map((m) => m.passed_tests)), attempts: moves.length, last_verdict: moves.at(-1)?.status ?? null,
+  };
+}
+/** The database has nobody to name as the winner when a recording was faster. */
+export const ghostWon = (room: Pick<DuelRoom, 'solo' | 'end_reason' | 'winner_id'>) => room.solo && room.end_reason === 'SOLVED' && room.winner_id === null;
+
 export async function getDuelView(where: { id: string } | { code: string }, redis: Redis): Promise<DuelView> {
   const room = await prisma.duelRoom.findUnique({
     where: 'id' in where ? { id: where.id } : { code: where.code },
@@ -101,7 +118,8 @@ export async function getDuelView(where: { id: string } | { code: string }, redi
     },
   });
   if (!room) throw new DomainError('NOT_FOUND', 'That duel room does not exist', 404);
-  const [presence, spectators, offers] = await Promise.all([
+  const [ghost, presence, spectators, offers] = await Promise.all([
+    room.solo ? loadGhost(prisma, room) : null,
     getPresence(redis, room.id),
     getSpectators(redis, room.id),
     room.status === 'FINISHED' ? getRematchOffers(redis, room.id) : [],
@@ -109,6 +127,7 @@ export async function getDuelView(where: { id: string } | { code: string }, redi
   const at = now();
   const phase = phaseOf(room, at);
   const revealed = phase === 'live' || phase === 'finished';
+  const total_tests = revealed ? (room.problem?._count.test_cases ?? 0) : 0;
   return {
     id: room.id,
     code: room.code,
@@ -119,13 +138,15 @@ export async function getDuelView(where: { id: string } | { code: string }, redi
     rated: room.rated,
     source: room.source,
     allow_spectators: room.allow_spectators,
+    solo: room.solo,
     problem: revealed && room.problem ? { id: room.problem.id, slug: room.problem.slug, title: room.problem.title } : null,
-    players: room.participants.map((p) => {
+    players: room.participants.map((p): DuelPlayer => {
       const subs = room.submissions.filter((s) => s.user_id === p.user_id);
       const pres = presence.get(p.user_id);
       return {
         id: p.user.id,
         username: p.user.username,
+        ghost: null,
         rating: p.user.rating,
         rd: p.user.rating_deviation,
         seat: p.seat,
@@ -133,18 +154,18 @@ export async function getDuelView(where: { id: string } | { code: string }, redi
         connected: pres?.connected ?? false,
         disconnected_at: pres && !pres.connected ? new Date(pres.since).toISOString() : null,
         passed_tests: Math.max(0, ...subs.map((s) => s.passed_tests)),
-        total_tests: revealed ? (room.problem?._count.test_cases ?? 0) : 0,
+        total_tests,
         attempts: subs.length,
         last_verdict: subs.at(-1)?.status ?? null,
         rating_change: room.match_histories.find((m) => m.user_id === p.user_id)?.elo_change ?? null,
       };
-    }),
+    }).concat(ghost ? [ghostPlayer(ghost, room, phase, at, total_tests)] : []),
     spectators,
     created_at: room.created_at.toISOString(),
     starts_at: room.started_at?.toISOString() ?? null,
     ends_at: room.ends_at?.toISOString() ?? null,
     ended_at: room.ended_at?.toISOString() ?? null,
-    winner_id: room.winner_id,
+    winner_id: ghostWon(room) ? GHOST_ID : room.winner_id,
     end_reason: room.end_reason,
     rematch: { offered_by: offers, next_code: room.rematch_code === CREATING ? null : room.rematch_code },
     server_time: at.toISOString(),
@@ -339,6 +360,64 @@ export async function createStartedDuel(
   return room;
 }
 
+/**
+ * Starts the run a player asked for: against a recording of someone near their rating, against their own,
+ * or alone. If a recording they were offered is gone, they are told instead of getting something else.
+ * It is a duel room with one seat taken, so the
+ * countdown, the clock, submissions, reconnecting and the secrecy of the problem work as in any duel.
+ */
+export async function startRun(userId: string, want: StartRunInput, deps: DuelDeps): Promise<DuelView> {
+  const { rating } = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { rating: true } });
+  const difficulty = difficultyForRating(rating);
+  const gone = () => new DomainError('CONFLICT', 'That recording is not available any more', 409);
+  let ghost: Recording | null = null;
+  if ('own' in want) ghost = await ownRecording(prisma, userId, want.own);
+  else if (want.recording) {
+    const near = await findRecordings(prisma, { id: userId, rating }, difficulty, 8);
+    if (near.length === 0) throw gone();
+    ghost = near[randomInt(near.length)]!;
+  }
+  // Only now that there is something to play.
+  await leaveLobbies(userId, deps);
+  const room = await prisma.$transaction(async (tx) => {
+    // The room will refer to both people, which locks both rows. In id order, or two who race each other's
+    // recordings at the same moment would wait for one another.
+    await lockUsers(tx, [...new Set([userId, ghost?.user_id ?? userId])]);
+    await assertFree(tx, [userId]);
+    await assertNoLobby(tx, userId);
+    // They may have said no, or left, since the recording was found.
+    if (ghost && ghost.user_id !== userId && !(await tx.user.count({ where: { id: ghost.user_id, ghosts_allowed: true, is_banned: false } }))) throw gone();
+    return insertRoom(tx, {
+      solo: true, rated: false, allow_spectators: false, status: 'ONGOING', creator_id: userId,
+      difficulty: ghost?.difficulty ?? difficulty,
+      duration_mins: ghost?.duration_mins ?? LIMITS.soloMins,
+      problem_id: ghost?.problem_id ?? (await pickProblem(tx, [userId], difficulty)),
+      ghost_room_id: ghost?.room_id ?? null,
+      ghost_user_id: ghost?.user_id ?? null,
+      ...clockFor(ghost?.duration_mins ?? LIMITS.soloMins, LIMITS.countdownMs),
+      participants: { create: { user_id: userId, seat: 0 } },
+    });
+  });
+  await deps.scheduleClock?.({ id: room.id, started_at: room.started_at!, ends_at: room.ends_at!, solo: true, ghost_room_id: room.ghost_room_id });
+  return getDuelView({ id: room.id }, deps.redis);
+}
+
+/**
+ * Shows what the recording has done by now and ends the run if that decides it. Returns the milliseconds
+ * until its next move, or null when there is none. Repeating it is harmless.
+ */
+export async function playGhost(roomId: string, deps: DuelDeps): Promise<number | null> {
+  // Taken first: a move that falls due while this runs has not been shown yet, so it is still the next one.
+  const at = Date.now();
+  if ((await settleDuel(roomId, deps)) !== 'pending') return null;
+  const room = await prisma.duelRoom.findUnique({ where: { id: roomId } });
+  const ghost = room && (await loadGhost(prisma, room));
+  if (!room?.started_at || !ghost) return null;
+  await broadcastDuel({ id: roomId }, deps);
+  const next = nextGhostMove(ghost.moves, at - room.started_at.getTime());
+  return next === null || next > room.duration_mins * 60_000 ? null : Math.max(0, room.started_at.getTime() + next - Date.now());
+}
+
 // ── Finish ──────────────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -348,25 +427,40 @@ export async function createStartedDuel(
  * The winner is whoever *submitted* the first accepted solution, not whoever's judging finished
  * first: a slower language or a busier worker must not cost anyone the duel. So an accepted
  * solution waits while the opponent still has an earlier submission in flight.
+ *
+ * A recording plays by the same rules. Its submissions join the list as far as time has come, placed by
+ * how long after the start they were made.
  */
 export async function settleDuel(roomId: string, deps: DuelDeps): Promise<'finished' | 'pending' | 'noop'> {
   const outcome = await prisma.$transaction(async (tx) => {
     const room = await lockRoom(tx, { id: roomId });
     if (!room || room.status !== 'ONGOING' || !room.ends_at) return 'noop' as const;
-    const subs = await tx.submission.findMany({
+    const theirs = await tx.submission.findMany({
       where: { room_id: room.id, submitted_at: { lte: room.ends_at } },
       orderBy: [{ submitted_at: 'asc' }, { id: 'asc' }],
-      select: { user_id: true, status: true },
+      select: { user_id: true, status: true, submitted_at: true },
     });
+    const over = now() >= room.ends_at;
+    const elapsed = (d: Date) => d.getTime() - room.started_at!.getTime();
+    let subs: { by: string | null; status: SubmissionStatus }[] = theirs.map((s) => ({ by: s.user_id, status: s.status }));
+    const ghost = room.solo ? await loadGhost(tx, room) : null;
+    if (ghost) {
+      // Once the player is done or the time is up nobody has to wait for a verdict that is known already.
+      const closing = over || theirs.some((s) => s.status === 'accepted');
+      const due = Math.min(elapsed(now()), elapsed(room.ends_at));
+      const moves = closing ? ghost.moves.filter((m) => m.submitted_ms <= due) : ghostUntil(ghost.moves, due);
+      subs = [...theirs.map((s) => ({ at: elapsed(s.submitted_at), by: s.user_id, status: s.status })), ...moves.map((m) => ({ at: m.submitted_ms, by: GHOST_ID, status: m.status }))]
+        .sort((x, y) => x.at - y.at); // stable, so the player wins a tie
+    }
     const inFlight = (s: SubmissionStatus) => (IN_FLIGHT_STATUSES as readonly string[]).includes(s);
     const first = subs.findIndex((s) => s.status === 'accepted');
     if (first >= 0) {
-      const winner = subs[first]!.user_id!;
-      if (subs.slice(0, first).some((s) => inFlight(s.status) && s.user_id !== winner)) return 'pending' as const;
-      await finish(tx, room, winner, 'SOLVED');
+      const winner = subs[first]!.by!;
+      if (subs.slice(0, first).some((s) => inFlight(s.status) && s.by !== winner)) return 'pending' as const;
+      await finish(tx, room, winner === GHOST_ID ? null : winner, 'SOLVED');
       return 'finished' as const;
     }
-    if (now() < room.ends_at || subs.some((s) => inFlight(s.status))) return 'pending' as const;
+    if (!over || subs.some((s) => inFlight(s.status))) return 'pending' as const;
     await finish(tx, room, null, 'TIMEOUT');
     return 'finished' as const;
   });
@@ -382,7 +476,7 @@ async function afterFinish(roomId: string, deps: DuelDeps) {
     announceStale(deps.redis, outdated);
   };
   drop();
-  duelsFinished.inc({ reason: view.end_reason ?? 'unknown' });
+  if (!view.solo) duelsFinished.inc({ reason: view.end_reason ?? 'unknown' });
   await deps.onFinished?.(roomId);
   drop(); // profiles show achievements too
 }
@@ -419,6 +513,7 @@ export function resignDuel(userId: string, code: string, deps: DuelDeps): Promis
 export function claimDuel(userId: string, code: string, deps: DuelDeps): Promise<void> {
   return concede(code, 'ABANDONED', async (room, ids, tx) => {
     if (!ids.includes(userId)) throw notPlaying();
+    if (room.solo) throw new DomainError('CONFLICT', 'There is nobody to claim the win from', 409);
     const opponent = ids.find((i) => i !== userId)!;
     const seen = (await getPresence(deps.redis, room.id)).get(opponent);
     // Someone who never showed up counts as gone since the start.
@@ -448,6 +543,7 @@ export async function requestRematch(userId: string, code: string, deps: DuelDep
   const ids = room.participants.map((p) => p.user_id);
   if (!ids.includes(userId)) throw notPlaying();
   if (room.status !== 'FINISHED') throw new DomainError('CONFLICT', 'The duel is still running', 409);
+  if (room.solo) throw new DomainError('CONFLICT', 'There is nobody to ask for a rematch', 409);
   if (room.rematch_code) return getDuelView({ code }, deps.redis);
   const offers = await offerRematch(deps.redis, room.id, userId);
   if (ids.length === 2 && ids.every((i) => offers.includes(i))) {
@@ -475,7 +571,8 @@ async function finish(tx: Tx, room: DuelRoom, winnerId: string | null, reason: D
     where: { id: room.id },
     data: { status: 'FINISHED', winner_id: winnerId, end_reason: reason, ended_at: endedAt },
   });
-  if (players.length !== 2) return;
+  // A run changes nothing about anyone: no rating, standing, record or achievement.
+  if (room.solo || players.length !== 2) return;
   // The season that is open now, not the one the duel began in: closed standings are final.
   const season_id = await holdSeason(tx);
   const ids = players.map((p) => p.user_id) as [string, string];

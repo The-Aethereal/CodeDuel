@@ -1,7 +1,7 @@
 'use client';
 
 import { Pause, Play, SkipBack, SkipForward } from '@phosphor-icons/react';
-import { LANGUAGES, type DuelRecap, type DuelRecapPlayer, type DuelReplay } from '@codeduel/shared';
+import { LANGUAGES, shownName, type DuelRecap, type DuelRecapPlayer, type DuelReplay } from '@codeduel/shared';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CodeEditor, type EditorInstance } from '@/components/code-editor';
 import { Digits } from '@/components/digits';
@@ -44,14 +44,14 @@ function CodePane({ player, side, showing, frames, at, score, tabbed }: { player
     <section
       className="pane"
       data-side={side}
-      {...(tabbed ? { role: 'tabpanel', id: `replay-panel-${player.id}`, 'aria-labelledby': `replay-tab-${player.id}` } : { 'aria-label': best ? `${player.username}'s best solution` : `${player.username}'s editor` })}
+      {...(tabbed ? { role: 'tabpanel', id: `replay-panel-${player.id}`, 'aria-labelledby': `replay-tab-${player.id}` } : { 'aria-label': best ? `${shownName(player)}, best solution` : `${shownName(player)}, editor` })}
     >
       <header className="pane-bar">
-        <span className="name">{player.username}</span>
+        <span className="name">{shownName(player)}</span>
         {language && <span className="pane-note">{LANGUAGES[language].name}</span>}
         <span className="spring" />
         <span className="num">{score}</span>
-        {source && <CopyButton text={source} label={`Copy ${player.username}'s code`} />}
+        {source && <CopyButton text={source} label={`Copy the code of ${shownName(player)}`} />}
       </header>
       {missing ? (
         <p className="p-4 text-muted">{best ? (player.best ? `${player.username} has deleted their account, and their code with it.` : `${player.username} did not submit anything.`) : `Nothing was recorded for ${player.username}.`}</p>
@@ -60,7 +60,7 @@ function CodePane({ player, side, showing, frames, at, score, tabbed }: { player
           className="flex-1"
           compact
           readOnly
-          label={best ? `${player.username}'s solution` : `${player.username}'s code at ${formatElapsed(at)}`}
+          label={best ? `${shownName(player)}, solution` : `${shownName(player)}, code at ${formatElapsed(at)}`}
           language={language ?? 'plaintext'}
           value={source}
           onReady={(e) => {
@@ -188,13 +188,17 @@ export function Replay({ recap, replay, moment, status, aside, locked }: {
             <span className="you">
               <Digits value={String(a?.passed ?? 0)} />
             </span>
-            <span className="muted"> to </span>
-            <span className="opp">
-              <Digits value={String(b?.passed ?? 0)} />
-            </span>
+            {b && (
+              <>
+                <span className="muted"> to </span>
+                <span className="opp">
+                  <Digits value={String(b.passed)} />
+                </span>
+              </>
+            )}
           </p>
         </div>
-        <Piste size="lg" total={total} left={a?.passed ?? 0} right={b?.passed ?? 0} leftName={a?.p.username ?? ''} rightName={b?.p.username ?? ''} />
+        <Piste size="lg" total={total} left={a?.passed ?? 0} right={b?.passed ?? 0} leftName={a?.p.username ?? ''} rightName={b ? shownName(b.p) : ''} />
       </div>
       <div className="recap-grid">
         <div>
@@ -216,7 +220,7 @@ export function Replay({ recap, replay, moment, status, aside, locked }: {
           />
         </div>
         <div>
-          <h2 className="h2">Side by side</h2>
+          <h2 className="h2">{b ? 'Side by side' : 'In numbers'}</h2>
           {aside}
         </div>
       </div>
@@ -240,7 +244,7 @@ export function Replay({ recap, replay, moment, status, aside, locked }: {
       </div>
       {locked ?? (
         <>
-          {!wide && <TabList label="Player" idBase="replay" value={mobile} onChange={setMobile} className="code-tabs" tabs={recap.players.map((p) => ({ id: p.id, label: p.username }))} />}
+          {!wide && <TabList label="Player" idBase="replay" value={mobile} onChange={setMobile} className="code-tabs" tabs={recap.players.map((p) => ({ id: p.id, label: shownName(p) }))} />}
           <div className="solutions">
             {sides
               .filter((s) => wide || s.p.id === mobile)

@@ -36,6 +36,26 @@ Versions follow [Semantic Versioning](https://semver.org).
 - Signing in no longer holds up everyone else's requests while a password is checked
 - A burst of submissions no longer slows the whole site down, and a program sent to a quiet judge starts sooner
 - A profile costs the same however many submissions everyone else has made
+- Nobody online? Race a recording: a problem you have not tried, the same clock, and the other side fills in just as it did
+  for the player who solved it. It is always marked as a recording, it is your choice, and it never touches your rating or
+  record. Without a suitable recording you run against the clock, and your solve can become a recording for others
+- Race yourself on a problem you have solved, from its recap
+- Turn off the use of your recordings under Settings, Your data
+- New here? The home page says what this is in a sentence, and five puzzles can be tried without an account. On phones the
+  way to an account is no longer hidden, and places that sent new visitors to a sign-in form now offer an account
+- Four first steps after signing up: an account, a short problem, a duel or a run, and coming back the next day, with the
+  time it opens. They follow you from device to device and can be put away
+- The daily problem fits your level, and your day begins at your own midnight, in Bug Sprint too
+- A streak forgives one missed day, and solving something again counts
+- The arena says what the ranks and the range are, and how many points are left to the next rank. So does a rated result
+- A profile called the rank of all time "this season"
+- Administrators see how many new players take each step and come back
+- Report a player from the recap of a finished duel, or a problem from the end of its statement. An administrator answers,
+  and you read the answer under Settings, Your data
+- After a wrong answer in practice, the way to the stress test, which looks for a small input that breaks your solution
+- A page on how duels are kept fair, and what cannot be seen, linked from the home page, the arena and the footer
+- Names such as "admin" or "support" can no longer be taken
+- A button of a dialog no longer does nothing when it lies above the divider between two panes
 
 ## 2.1.0 (2026-12-24)
 

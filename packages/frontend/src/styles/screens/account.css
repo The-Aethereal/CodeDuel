@@ -34,12 +34,17 @@
 .settings-body { margin-top: 20px; max-width: 560px; }
 .settings-section[data-wide] .settings-body { max-width: none; }
 .settings-section + .settings-section { padding-top: 32px; border-top: var(--bw) solid var(--line); }
+.settings-rule { margin-block: 28px; border: 0; border-top: var(--bw) solid var(--line); }
 .settings-form { display: grid; gap: 14px; justify-items: start; }
 .settings-facts { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px 16px; }
 .settings-facts dt { color: var(--muted); }
 .settings-facts dd { font-weight: 500; overflow-wrap: anywhere; }
 .stored .table td { vertical-align: top; padding-block: 12px; white-space: normal; }
 .stored .table th:first-child { width: 52%; }
+.fair.prose { padding-inline: 0; }
+.fair .h2 { margin-top: 32px; }
+.fair ul { gap: 8px; margin-top: 10px; }
+.fair a { color: var(--you-ink); text-decoration: underline; text-underline-offset: 3px; }
 .stored-text.prose { padding-inline: 0; }
 .stored-text .h2 { margin-top: 32px; }
 .stored-text a { color: var(--you-ink); text-decoration: underline; text-underline-offset: 3px; }

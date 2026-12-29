@@ -15,12 +15,15 @@ import { adminProblemRoutes } from './modules/adminProblems';
 import { authRoutes } from './modules/auth';
 import { oauthRoutes } from './modules/oauth';
 import { duelRoutes } from './modules/duels';
+import { ghostRoutes } from './modules/ghosts';
 import { leaderboardRoutes } from './modules/leaderboard';
 import { matchmakingRoutes } from './modules/matchmaking';
 import { opsRoutes } from './modules/ops';
 import { problemRoutes } from './modules/problems';
 import { queueBoard } from './modules/queueBoard';
 import { runRoutes } from './modules/runs';
+import { reportRoutes } from './modules/reports';
+import { startRoutes } from './modules/start';
 import { submissionRoutes } from './modules/submissions';
 import { userRoutes } from './modules/users';
 
@@ -65,7 +68,7 @@ export function createApp(ctx: Ctx): Express {
   app.use(opsRoutes(ctx));
   const api = new Api(ctx);
   for (const register of [
-    authRoutes, oauthRoutes, accountRoutes, userRoutes, problemRoutes, adminProblemRoutes, submissionRoutes, runRoutes, duelRoutes, matchmakingRoutes,
+    authRoutes, oauthRoutes, accountRoutes, startRoutes, userRoutes, problemRoutes, adminProblemRoutes, submissionRoutes, runRoutes, duelRoutes, ghostRoutes, matchmakingRoutes, reportRoutes,
     leaderboardRoutes, adminRoutes,
   ]) {
     register(api, ctx);

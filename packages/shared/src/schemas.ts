@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CHECKER_TYPES } from './checkers';
+import { isTimeZone } from './days';
 import { LANGUAGE_IDS } from './languages';
 import { PROVIDERS } from './providers';
 import { SUBMISSION_STATUSES } from './verdicts';
@@ -19,6 +20,10 @@ export const LIMITS = {
   /** How long a claim waits for the verdict on what the absent player had submitted. Past this the judge counts as stuck. */
   claimVerdictWaitMs: 5 * 60_000,
   ratedPairPerDay: 3,
+  /** Length of a run without a recording. */
+  soloMins: 30,
+  /** How long someone waits in the queue before a recording is offered to them. */
+  ghostOfferAfterMs: 20_000,
 } as const;
 
 const bytes = (max: number, what: string) =>
@@ -49,12 +54,20 @@ export const roomCodeSchema = z
 export const codeParam = z.object({ code: roomCodeSchema });
 /** Names of erased accounts. Nobody else may look like one. */
 export const DELETED_PREFIX = 'deleted_';
+/** Names that would pass for whoever runs the site. Digits and underscores in them do not help. */
+const OFFICIAL = /^(admins?|administrators?|moderators?|mod|support|staff|official|system|ghost)$/;
+const OFFICIAL_PART = /(^|_)(admins?|administrators?|moderators?|support|staff|official)(_|$)|codeduel/;
+const LETTERS: Record<string, string> = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't' };
+/** Read once with the digits as the letters they look like, and once without them. */
+const looksOfficial = (name: string) =>
+  [name.replace(/\d/g, (d) => LETTERS[d] ?? ''), name.replace(/\d/g, '')].map((s) => s.toLowerCase().replace(/^_+|_+$/g, '')).some((s) => OFFICIAL.test(s) || OFFICIAL_PART.test(s));
 export const usernameSchema = z
   .string()
   .trim()
   .min(3, 'At least 3 characters')
   .max(20, 'At most 20 characters')
   .regex(/^[A-Za-z0-9_]+$/, 'Letters, digits and underscores only')
+  .refine((s) => !looksOfficial(s), { message: 'That name looks like an official account. Choose another' })
   .refine((s) => !s.toLowerCase().startsWith(DELETED_PREFIX), { message: 'Names of deleted accounts look like this. Choose another' });
 export const usernameParam = z.object({ username: z.string().min(1).max(50) });
 export const passwordSchema = z
@@ -100,6 +113,9 @@ export const oauthCallbackQuery = z.object({
   code: z.string().max(2000).optional(), state: z.string().max(200).optional(), error: z.string().max(200).optional(),
 });
 export const finishOAuthSchema = z.object({ username: usernameSchema });
+export const timeZoneSchema = z.string().min(1).max(64).refine(isTimeZone, { message: 'Unknown time zone' });
+export const visitSchema = z.object({ time_zone: timeZoneSchema });
+export const gettingStartedSchema = z.object({ dismissed: z.boolean() });
 export const updateMeSchema = z.object({ bio: z.string().trim().max(280).nullable() });
 
 // ── Problems ────────────────────────────────────────────────────────────────────────────────────
@@ -112,6 +128,8 @@ export const problemListQuery = z.object({
   sort: z.enum(['newest', 'title', 'difficulty', 'acceptance']).default('newest'),
   ...pageQuery,
 });
+/** Visitors have no account that knows their day, so the browser says. */
+export const dailyQuery = z.object({ tz: timeZoneSchema.optional() });
 const problemFields = z.object({
   title: z.string().trim().min(2).max(255),
   slug: slugSchema,
@@ -199,6 +217,15 @@ export const createDuelSchema = z.object({
   allow_spectators: z.boolean().default(true),
 });
 export const joinDuelSchema = z.object({ code: roomCodeSchema });
+/** The player says what they want and gets that or an error, never the other kind instead. */
+export const startGhostSchema = z.union([
+  /** Race your own recording in this duel or run. */
+  z.object({ own: roomCodeSchema }),
+  /** Race somebody else's, which the server picks, or run against the clock. */
+  z.object({ recording: z.boolean() }),
+]);
+export type StartRunInput = z.output<typeof startGhostSchema>;
+export const recordingSettingsSchema = z.object({ ghosts_allowed: z.boolean() });
 export const joinQueueSchema = z.object({ mode: z.enum(['ranked', 'casual']) });
 export const leaderboardQuery = z.object({
   /** `all` for the all-time ladder, otherwise a season number; defaults to the running season. */

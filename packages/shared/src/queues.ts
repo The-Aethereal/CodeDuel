@@ -7,7 +7,7 @@ export interface TraceCarrier { trace?: Record<string, string> }
 /** jobId is the submission id, so enqueueing twice is harmless. */
 export interface SubmissionJob extends TraceCarrier { submissionId: string }
 export interface RunJob extends TraceCarrier { runId: string; userId: string; payload: CreateRunPayload }
-export interface DuelClockJob { roomId: string; kind: 'started' | 'expire' }
+export interface DuelClockJob { roomId: string; kind: 'started' | 'expire' | 'ghost' }
 
 export const redisKeys = {
   run: (id: string) => `run:${id}`,

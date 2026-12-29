@@ -10,11 +10,11 @@ integration (45 s), sandbox (90 s), production build and `npm run e2e` pass. `sc
 | PR | Branch | State |
 |---|---|---|
 | 1. Launch blockers | `fix/launch-blockers` | merged: [#19](https://github.com/The-Aethereal/CodeDuel/pull/19) |
-| 2. Performance | `perf/launch-load` | in review |
-| 3. Ghost duels | `feat/ghost-duels` | not started |
-| 4. First impression and coming back | `feat/first-visit` | not started |
-| 5. Competitors' complaints | `feat/fair-play` | not started |
-| 6. Tests | `test/browser-suite` | not started |
+| 2. Performance | `perf/launch-load` | in review: [#20](https://github.com/The-Aethereal/CodeDuel/pull/20) |
+| 3. Ghost duels | `feat/ghost-duels`, from `perf/launch-load` | ready for review |
+| 4. First impression and coming back | `feat/first-visit` | ready for review |
+| 5. Competitors' complaints | `feat/fair-play` | ready for review |
+| 6. Tests | `test/browser-suite` | ready for review |
 
 ## PR 1. Launch blockers
 
@@ -117,18 +117,17 @@ untrusted code next to what a hostile compilation left behind.
 
 ## PR 3. Ghost duels
 
-**Approach.** Leaning towards a separate `GhostRun` model: matchmaking, presence, claims, rematches, ratings, history and
-`finish()` all assume two participants in a `DuelRoom`, and a second model keeps every one of them untouched. To be
-settled, with the reason, in `ARCHITECTURE.md`. The server releases the recording's progress by elapsed time and never
-sends anything ahead of it.
+**Approach.** A run is a `DuelRoom` with one seat taken, and the recording a reference to a player's submissions in a finished
+room. A separate model was considered first; `ARCHITECTURE.md` says why not. The server releases the recording's progress by
+elapsed time and never sends anything ahead of it.
 **Proof.** Integration tests for release on schedule, the winner by elapsed time, a lost clock job, reload, no rating or
 history written, opting out; a browser test in PR 6.
 
-- [ ] Model decision and additive migration
-- [ ] Choosing a ghost, honest solo run when there is none, opt-out
-- [ ] Timed release, settlement, sweeper
-- [ ] Arena offer, run screen, recap and replay
-- [ ] `RecordingNotice` updated
+- [x] Model decision and additive migration
+- [x] Choosing a ghost, honest solo run when there is none, opt-out
+- [x] Timed release, settlement, sweeper
+- [x] Arena offer, run screen, recap and replay, looked at in all six themes
+- [x] `RecordingNotice` updated
 
 ## PR 4. First impression and coming back
 
@@ -137,18 +136,42 @@ for the player's level; a streak that forgives a day; progress to the next rank.
 zone, stored on the account, with UTC as the fallback.
 **Proof.** Integration tests with a movable clock; screens at both widths; counts in the admin overview from our own data.
 
-- [ ] First visit, including on a phone
-- [ ] Checklist, "tomorrow", daily problem by level, streak, rank progress
-- [ ] Admin funnel: steps, next day, after a week
+- [x] First visit, including on a phone. Visitors still cannot run code; `ARCHITECTURE.md` says why
+- [x] Checklist, "tomorrow", daily problem by level, streak, rank progress
+- [x] Admin funnel: steps, next day, after a week
 
 ## PR 5. Competitors' complaints
 
-- [ ] `docs/competitor-complaints.md`: theme, link, whether we have it, evidence in our code
-- [ ] Report a finished duel, report a statement, pointer to the stress tool
-- [ ] Fairness page, each claim backed by a test or code
+- [x] `docs/competitor-complaints.md`: theme, link, whether we have it, evidence in our code
+- [x] Report a finished duel, report a statement, pointer to the stress tool
+- [x] Fairness page, each claim backed by a test or code: `docs/fair-play.md`
 
 ## PR 6. Tests
 
-- [ ] Each suite 20 times, recent CI runs, ten slowest tests
-- [ ] Removals with reasons, fixed waits replaced or explained
-- [ ] Playwright in the `stack` job with traces, covering the flows in the brief
+**The impression that the tests are slow, flaky and full of junk did not hold.** 29 December 2026, Windows 11, Node 22.12:
+
+| Suite | Tests | 20 runs | One run | Slowest |
+|---|---|---|---|---|
+| Unit, five packages | 173 | all passed | 2 to 5 s each | 0.4 s: every day of two years in nine time zones |
+| Integration | 143 | all passed | 40 s | 5.5 s: a whole duel, through its real countdown of 5 s |
+| Sandbox | 62 | all passed | 52 s | 2.6 s: a fork bomb |
+
+**CI.** Nine of the last 40 runs failed, none in a test suite. Three were dependency updates that did not fit, one a refused
+push to the image registry, and two the same mistake in the end-to-end script, since corrected. Three failed now and then
+because a port was taken on GitHub's machine, until the workflow moved to other ports on 24 December. The `stack` job takes 5 to 7 minutes: about 110 s to build the application's
+images, 85 s for the judge's and 77 s to load 301 problems. The integration tests take 20 s. Caching image layers between
+runs would be the way to a faster CI, not fewer tests.
+
+**Nothing was removed.** Mutation testing (Stryker, run on a copy) broke the code under the unit tests in about 1,900
+small ways. Nine kinds of test noticed none of them, because they check data or code outside the mutated files; broken
+by hand, they all failed. Most tests that noticed nothing alone are single rows of a table. The integration and sandbox
+tests were judged by reading only.
+
+**Fixed waits.** `duels.test.ts` and `realtime.test.ts` waited 150 to 200 ms to show that nothing had happened. They now
+wait until the server has drawn its conclusion: `leave` for a closed connection, `caughtUp` for an event that must not
+arrive. `isolation.test.ts` waits until the program runs in its container. What is left are the pauses between two looks at
+a condition, and programs that sleep because sleeping is what is tested.
+
+- [x] Each suite 20 times, recent CI runs, ten slowest tests
+- [x] Removals with reasons, fixed waits replaced or explained
+- [x] Playwright in the `stack` job with traces, covering the flows in the brief

@@ -118,7 +118,7 @@ describe('deleting an account', () => {
     expect((await call(s, a, 'delete', '/api/users/me', { username: a.user.username })).status).toBe(204);
   });
   it('erases the person and leaves the opponent’s history whole', async () => {
-    const [a, b] = [await actor(s, { password_hash, bio: 'my story' }), await actor(s)];
+    const [a, b] = [await actor(s, { password_hash, bio: 'my story', time_zone: 'Asia/Kolkata', start_dismissed_at: new Date() }), await actor(s)];
     const p = await problem();
     const room = await liveDuel(s, a, b, { rated: true }); // a hosts, so the room hangs on the account
     await prisma.duelRoom.update({ where: { id: room.id }, data: { problem_id: p.id } });
@@ -142,7 +142,7 @@ describe('deleting an account', () => {
     expect(await login(a.user.username, 'correct horse')).toBe(401);
     expect((await http(s).get(`/api/users/${a.user.username}`)).status).toBe(404);
     const row = await prisma.user.findUniqueOrThrow({ where: { id: a.user.id } });
-    expect(row).toMatchObject({ bio: null, password_hash: null, is_banned: true, problems_solved_count: 0 });
+    expect(row).toMatchObject({ bio: null, password_hash: null, is_banned: true, problems_solved_count: 0, time_zone: null, start_dismissed_at: null });
     expect((await http(s).get(`/api/users/${row.username}`)).status).toBe(404);
     const everything = JSON.stringify([
       row, await prisma.submission.findMany({ where: { user_id: a.user.id }, include: { test_results: true } }), await prisma.duelSnapshot.findMany(),

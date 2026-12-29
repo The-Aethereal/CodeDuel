@@ -38,7 +38,25 @@ export interface ProblemDetail extends ProblemListItem {
   time_limit_ms: number; memory_limit_mb: number; checker_type: CheckerType; samples: SampleCase[];
   has_editorial: boolean;
 }
-export interface DailyChallenge { date: string; problem: ProblemListItem; solved_today: number; solved_by_me: boolean }
+/** Everyone of one level gets the same problem on the same date. `date` is the reader's own. */
+export interface DailyChallenge { date: string; next_at: string; problem: ProblemListItem; solved_24h: number; solved_by_me: boolean }
+export type StartStep = 'account' | 'solve' | 'duel' | 'return';
+export interface GettingStarted {
+  /** False once it was put away, or some days after everything was done. */
+  show: boolean;
+  /** When each step was done, or null. Always these four in this order. */
+  steps: { id: StartStep; done_at: string | null }[];
+  first_problem: { slug: string; title: string } | null;
+  /** When the last step opens. Null until something has been solved. */
+  opens_at: string | null;
+  /** The player's own recording to race on that day, or null when the daily problem is what is left. */
+  own_recording: string | null;
+}
+export interface Funnel {
+  signups: number; solved: number; dueled: number; returned: number;
+  /** Of those who signed up long enough ago to tell. */
+  next_day: { of: number; came: number }; after_a_week: { of: number; came: number };
+}
 export interface AdminProblem extends Omit<ProblemDetail, 'samples' | 'has_editorial'> {
   is_published: boolean; editorial: string | null; float_tolerance: number;
   checker_language: LanguageId | null; checker_source: string | null;
@@ -91,7 +109,13 @@ export type DuelStatus = 'WAITING' | 'ONGOING' | 'FINISHED' | 'CANCELLED';
 /** `countdown` is an ONGOING duel whose start time has not arrived; the problem is still secret. */
 export type DuelPhase = 'lobby' | 'countdown' | 'live' | 'finished' | 'cancelled';
 export type DuelEndReason = 'SOLVED' | 'TIMEOUT' | 'RESIGNATION' | 'ABANDONED' | 'CANCELLED';
+/** Stands for a player's id wherever a recording takes the second seat. It may be a recording of yourself. */
+export const GHOST_ID = 'ghost';
+/** The name to show for a player. A recording never goes by the bare name of the person in it, who may even be the reader. */
+export const shownName = (p: { username: string; ghost: object | null }) => (p.ghost && p.username !== 'A recording' ? `${p.username} (recording)` : p.username);
 export interface DuelPlayer extends PlayerBrief {
+  /** Set when this is a recording, not a person who is here. Name and date are withheld during the countdown, because they would lead to the problem. */
+  ghost: { recorded_at: string | null } | null;
   seat: number; is_host: boolean; connected: boolean;
   /** When the player's last connection dropped, or null while connected. */
   disconnected_at: string | null;
@@ -102,6 +126,8 @@ export interface DuelPlayer extends PlayerBrief {
 export interface DuelView {
   id: string; code: string; phase: DuelPhase; status: DuelStatus; difficulty: Difficulty; duration_mins: number;
   rated: boolean; source: 'LOBBY' | 'MATCHMAKING'; allow_spectators: boolean;
+  /** One person, alone or against a recording. */
+  solo: boolean;
   /** Withheld until the countdown ends. */
   problem: { id: string; slug: string; title: string } | null;
   players: DuelPlayer[]; spectators: number;
@@ -121,7 +147,11 @@ export interface DuelTimelineEvent {
   type: 'started' | 'submitted' | 'judged' | 'disconnected' | 'reconnected' | 'resigned' | 'finished';
   status?: SubmissionStatus; passed_tests?: number; total_tests?: number;
 }
+/** What a run would be right now. The problem and whose recording it is stay secret until it starts. */
+export interface GhostOffer { recording: boolean; difficulty: Difficulty }
+export interface RecordingSettings { ghosts_allowed: boolean }
 export interface DuelRecapPlayer extends PlayerBrief {
+  ghost: { recorded_at: string } | null;
   is_winner: boolean; result: 'win' | 'loss' | 'tie'; rating_before: number; rating_after: number; rating_change: number;
   attempts: number; best_passed: number; total_tests: number; solved_at_ms: number | null;
   best: { language: LanguageId; status: SubmissionStatus; exec_time_ms: number | null; memory_used_mb: number | null } | null;
@@ -129,7 +159,7 @@ export interface DuelRecapPlayer extends PlayerBrief {
   source_code: string | null;
 }
 export interface DuelRecap {
-  code: string; problem: { slug: string; title: string; difficulty: Difficulty } | null; rated: boolean;
+  code: string; problem: { slug: string; title: string; difficulty: Difficulty } | null; rated: boolean; solo: boolean;
   duration_mins: number; elapsed_ms: number; started_at: string; ended_at: string;
   end_reason: DuelEndReason; winner_id: string | null; players: DuelRecapPlayer[]; timeline: DuelTimelineEvent[];
   has_replay: boolean;
@@ -165,7 +195,9 @@ export interface Profile {
     submissions: number; accepted: number; accuracy: number; solved: Record<Difficulty, number>;
     totals: Record<Difficulty, number>; streak: number; best_streak: number;
   };
-  /** Submissions per UTC day (YYYY-MM-DD) over the last year. */
+  /** The player's own date. Their activity ends there. */
+  today: string;
+  /** Submissions per day (YYYY-MM-DD) over the last year, by the player's own days. */
   activity: Record<string, number>;
   tag_mastery: { tag: string; solved: number; attempted: number; total: number }[];
   rating_history: { at: string; rating: number; change: number; code: string }[];
@@ -178,11 +210,13 @@ export interface QueueCounts {
 }
 export interface AdminOverview {
   users: number; problems: number; published_problems: number; submissions_24h: number; accepted_24h: number;
-  live_duels: number; duels_24h: number; online: number; queues: QueueCounts[];
+  live_duels: number; duels_24h: number; online: number; open_reports: number; queues: QueueCounts[];
   workers: { id: string; hostname: string; active: number; concurrency: number; started_at: string; last_seen: string }[];
   verdicts_24h: { status: SubmissionStatus; count: number }[];
   /** Hourly submission counts for the last 24 hours, oldest first. */
   hourly: { hour: string; submissions: number }[];
+  /** What became of new players: of the last 30 days, and of all time. */
+  funnel: { recent: Funnel; all: Funnel };
 }
 export interface AdminUser extends SessionUser { is_banned: boolean; created_at: string; submissions: number }
 export interface IntegrityReport {
