@@ -19,5 +19,5 @@ loses its proof goes from the page. Paths are under `packages/`; test files are 
 | Pastes, time away and second tabs are recorded and decide nothing | `duels.test.ts` "runs from lobby to replay"; `attentionScore` in `backend/src/modules/integrity.ts` is shown beside the replay and used nowhere else |
 | Reports are looked at by a person and answered to the sender | `reports.test.ts`. That somebody answers is a promise of the owner, not of the code |
 | Which test failed, its time and memory; players never see hidden data | `content.test.ts` "hidden test data" |
-| The stress test finds a small failing input | `StressPanel` in `frontend/src/features/ide`; tried by hand in a browser. The tests cover only the request and its place in the queue |
+| The stress test finds a small failing input | `StressPanel` in `frontend/src/features/ide`; `browser-tests/practice.spec.ts` "leads from a wrong answer on a hidden test…" |
 | Free, nothing to buy | there is no payment code or dependency in the repository |

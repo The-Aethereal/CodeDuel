@@ -5,7 +5,7 @@ import type { RunningServer } from '../../src/server';
 import { matchTick } from '../../src/jobs/matchmaker';
 import { sweep } from '../../src/jobs/sweeper';
 import { syncDuel } from '../../src/realtime/presence';
-import { actor, call, connect, expire, joinRoom, liveDuel, next, prisma, problem, reset, sleep, start, stopAll, submit, until } from './harness';
+import { actor, call, connect, expire, joinRoom, leave, liveDuel, next, prisma, problem, reset, start, stopAll, submit, until } from './harness';
 
 // Two replicas on one database and Redis, as in production.
 let s: RunningServer;
@@ -67,13 +67,11 @@ it('tracks presence across tabs and replicas', async () => {
   await joinRoom(tab1, room.code);
   await joinRoom(tab2, room.code);
   const connected = async () => ((await call(s, b, 'get', `/api/duels/${room.code}`)).body as { players: { connected: boolean }[] }).players[0]!.connected;
-  tab1.disconnect();
-  await sleep(200);
+  await leave(s, tab1, room.code);
   expect(await connected()).toBe(true);
 
   // A page refresh: the new socket arrives around the time the old one goes.
-  const [again] = await Promise.all([connect(s, a).then(async (x) => (await joinRoom(x, room.code), x)), tab2.disconnect()]);
-  await sleep(200);
+  const [again] = await Promise.all([connect(s, a).then(async (x) => (await joinRoom(x, room.code), x)), leave(s2, tab2, room.code)]);
   expect(await connected()).toBe(true);
 
   const gone = next(watcher, 'duel:state', (v) => !v.players[0]!.connected);

@@ -13,6 +13,7 @@ npm run dev                  # API :4000, judge, web :3000
 npm run lint && npm run typecheck && npm test
 npm run test:integration     # needs infra:up; uses its own codeduel_test databases, which it empties
 npm run test:sandbox         # needs judge:images; measures time, so do not load the machine meanwhile
+npm run test:browser         # needs npm run dev and a seeded database, in which it leaves test players
 npm run e2e -- http://127.0.0.1:4000   # a full duel against a running, seeded stack
 npm run <script> -w backend  # one workspace: backend, frontend, judge-worker, @codeduel/shared, ...
 ```
@@ -39,7 +40,7 @@ npm run <script> -w backend  # one workspace: backend, frontend, judge-worker, @
 
 **Tests and commits**
 - A bug fix comes with a test that failed before it. Never weaken, skip or special-case a test to make it pass.
-- No fixed waits: wait for the condition (`until`, `next` in `test/integration/harness.ts`).
+- No fixed waits: wait for the condition (`until`, `next`, `leave`, `caughtUp` in `test/integration/harness.ts`).
 - One logical commit per change, with the docs and the changelog's unreleased section in the same commit.
 - Commits and pull requests carry the owner's name only, with no AI co-author line.
 - Do not merge, tag, release or deploy. The owner does.

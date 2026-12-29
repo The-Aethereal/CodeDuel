@@ -3,7 +3,7 @@ import { broadcastDuel, settleDuel } from '@codeduel/server-kit';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { RunningServer } from '../../src/server';
 import {
-  actor, call, connect, expire, joinRoom, judge, liveDuel, lobby, next, prisma, problem, reset, sleep, start, stopAll, submit, until, type Actor,
+  actor, call, caughtUp, connect, expire, joinRoom, judge, leave, liveDuel, lobby, next, prisma, problem, reset, start, stopAll, submit, until, type Actor,
 } from './harness';
 
 let s: RunningServer;
@@ -68,8 +68,12 @@ describe('lobby', () => {
     await call(s, a, 'post', `/api/duels/${code}/start`);
     let leaked = false;
     watcher.on('duel:state', () => (leaked = true));
+    const host = await connect(s, a);
+    await joinRoom(host, code);
+    const sent = next(host, 'duel:state', (v) => v.phase === 'finished');
     await call(s, a, 'post', `/api/duels/${code}/resign`);
-    await sleep(150);
+    await sent;
+    await caughtUp(watcher);
     expect(leaked).toBe(false);
   });
 });
@@ -193,8 +197,7 @@ describe('result', () => {
     for (const x of [sa, sb, sb2]) await joinRoom(x, room.code);
     const claim = () => call(s, a, 'post', `/api/duels/${room.code}/claim`);
 
-    sb.disconnect(); // the second tab is still open
-    await sleep(200);
+    await leave(s, sb, room.code); // the second tab is still open
     expect((await view(room.code)).players[1]).toMatchObject({ connected: true });
     const gone = next(sa, 'duel:state', (v) => !v.players[1]!.connected);
     sb2.disconnect();

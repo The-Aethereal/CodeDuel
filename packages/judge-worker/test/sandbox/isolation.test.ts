@@ -182,6 +182,13 @@ describe('cleanup', () => {
     }
     return false;
   };
+  /** The program itself is running, and not only the container that waits for it. */
+  const started = async (id: string) => {
+    for (const end = Date.now() + 20_000; Date.now() < end; await new Promise((r) => setTimeout(r, 50))) {
+      if (/python/.test(await docker('top', id, '-o', 'pid,args'))) return;
+    }
+    throw new Error('the program never started');
+  };
   const SLEEP = 'import time\nprint("up", flush=True)\ntime.sleep(60)';
 
   it('the container ends itself when the worker vanishes, even in the middle of a run', async () => {
@@ -190,7 +197,7 @@ describe('cleanup', () => {
     const sandbox = (program as unknown as { sandbox: { container: { id: string }; stream: { destroy(): void } } }).sandbox;
     expect(before.has(sandbox.container.id.slice(0, 12))).toBe(false);
     const running = program.run('').catch((err: unknown) => err);
-    await new Promise((r) => setTimeout(r, 500));
+    await started(sandbox.container.id);
     // What a crashed worker looks like from Docker's side: the connection just drops. Our own
     // cleanup must not help, so the container's removal is stubbed out.
     Object.assign(sandbox.container, { remove: async () => {}, inspect: async () => ({ State: {} }) });
@@ -203,7 +210,7 @@ describe('cleanup', () => {
     const program = await prepare('python', SLEEP, { time_limit_ms: 15_000, memory_limit_mb: 128 });
     const { id } = (program as unknown as { sandbox: { container: { id: string } } }).sandbox.container;
     const running = program.run('').catch((err: unknown) => err);
-    await new Promise((r) => setTimeout(r, 300));
+    await started(id);
     await docker('kill', id);
     expect(await running).toBeInstanceOf(SandboxError);
   });
