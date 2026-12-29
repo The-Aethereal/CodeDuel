@@ -2,7 +2,7 @@
 
 Live 1v1 programming duels: a Next.js web app, an Express and Socket.IO API, a judge that runs submissions in
 containers, PostgreSQL and Redis. Start with [docs/status.md](docs/status.md) (state, decisions, traps), then
-[ARCHITECTURE.md](ARCHITECTURE.md) (guarantees and why). Work in progress is in
+[ARCHITECTURE.md](ARCHITECTURE.md) (guarantees and why). What went into 2.2.0, with its measurements, is in
 [docs/improvement-plan.md](docs/improvement-plan.md).
 
 ## Commands

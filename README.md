@@ -66,6 +66,9 @@ five rounds as a friend by sharing your results link. The daily set changes at y
 - Reload or lose the connection and you are back where you were. A player who stays away for 90 seconds
   can be claimed against
 - Spectators, rematches and a recap with both editors. Jump to a verdict and share the exact moment
+- Nobody online? Race the recording of a real player, always marked as one, or the clock. Later, race yourself
+- Report a player or an unclear problem and get an answer. A page on the site says how duels are kept fair and what
+  cannot be seen; [docs/fair-play.md](docs/fair-play.md) lists the proof
 
 **Bug Sprint**
 
@@ -97,8 +100,9 @@ five rounds as a friend by sharing your results link. The daily set changes at y
 **Running a site**
 - Problem editor, bulk test import, custom checkers and rejudging
 - Queue controls, worker status and user management
-- Integrity signals from duels (large pastes, leaving the tab), sorted for a person to review. They never
-  penalise anyone by themselves
+- Reports from players, and integrity signals from duels (large pastes, leaving the tab) that tell a person
+  which replay to watch first. They never penalise anyone by themselves
+- How many new players take each first step and come back, counted from your own database
 - Prometheus metrics, alert rules, a Grafana dashboard and OpenTelemetry traces from request to verdict
 
 ## How it fits together

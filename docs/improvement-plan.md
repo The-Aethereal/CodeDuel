@@ -1,7 +1,7 @@
 # Improvement plan: ready for 1,000 users
 
-Six pull requests in order of launch risk, so that a release is possible after any of them. This file and the git log
-are enough to continue the work. Tick items as they land, and note anything blocked under its heading.
+Six pull requests in order of launch risk. All are merged and make up version 2.2.0. This file keeps what was measured and
+decided on the way.
 
 **Baseline, 28 December 2026, `4ae9fa2`, Windows 11 with Docker Desktop, 20 threads, Node 22.12.** Lint, types, unit,
 integration (45 s), sandbox (90 s), production build and `npm run e2e` pass. `scripts/build-sprint.mjs` fails on Node
@@ -10,11 +10,11 @@ integration (45 s), sandbox (90 s), production build and `npm run e2e` pass. `sc
 | PR | Branch | State |
 |---|---|---|
 | 1. Launch blockers | `fix/launch-blockers` | merged: [#19](https://github.com/The-Aethereal/CodeDuel/pull/19) |
-| 2. Performance | `perf/launch-load` | in review: [#20](https://github.com/The-Aethereal/CodeDuel/pull/20) |
-| 3. Ghost duels | `feat/ghost-duels`, from `perf/launch-load` | ready for review |
-| 4. First impression and coming back | `feat/first-visit` | ready for review |
-| 5. Competitors' complaints | `feat/fair-play` | ready for review |
-| 6. Tests | `test/browser-suite` | ready for review |
+| 2. Performance | `perf/launch-load` | merged: [#20](https://github.com/The-Aethereal/CodeDuel/pull/20) |
+| 3. Ghost duels | `feat/ghost-duels` | merged: [#21](https://github.com/The-Aethereal/CodeDuel/pull/21) |
+| 4. First impression and coming back | `feat/first-visit` | merged: [#22](https://github.com/The-Aethereal/CodeDuel/pull/22) |
+| 5. Competitors' complaints | `feat/fair-play` | merged: [#23](https://github.com/The-Aethereal/CodeDuel/pull/23) |
+| 6. Tests | `test/browser-suite` | merged: [#24](https://github.com/The-Aethereal/CodeDuel/pull/24) |
 
 ## PR 1. Launch blockers
 
