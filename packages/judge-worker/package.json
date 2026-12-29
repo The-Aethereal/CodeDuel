@@ -18,7 +18,7 @@
     "@socket.io/redis-emitter": "^5.1.0",
     "bullmq": "^5.66.0",
     "dockerode": "^4.0.9",
-    "ioredis": "^5.8.0"
+    "ioredis": "^6.2.0"
   },
   "devDependencies": {
     "@types/dockerode": "^3.3.47",
