@@ -133,6 +133,7 @@ built the way they are.
 | `npm run dev` | API on 4000, judge, web app on 3000 |
 | `npm run lint`, `npm run typecheck`, `npm test` | Static checks and unit tests; no services needed |
 | `npm run test:integration` | API tests against real PostgreSQL and Redis (`infra:up` first) |
+| `npm run test:browser` | Uses the running, seeded site in real browsers: duels, first steps, practice, phones. Once: `npx playwright install chromium` |
 | `npm run test:sandbox` | Runs hostile and ordinary programs in real sandboxes (`judge:images` first) |
 | `npm run e2e` | Plays a ranked duel against the running stack and judges a random sample of the reference solutions |
 | `npm run db:migrate` | Creates a migration after a schema change |

@@ -43,8 +43,8 @@ rejudge still blocking recent authors; verdicts written onto an account that was
 could be taken to block a deletion; code of finished runs kept for hours in the queue; a claim that could be refused for
 longer than five minutes; and an unquoted mail setting that would have stopped every later deployment.
 
-No automated test covers 13, 14, 15 and 24 yet, which need a browser. They were checked by script and get their tests
-with the browser suite in pull request 6.
+Fixes 13, 14, 15 and 24 need a browser to be tested. `browser-tests/duel.spec.ts` and `practice.spec.ts` cover them, and
+each of those tests failed when the old behaviour was put back.
 
 ## Known and left alone
 

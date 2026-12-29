@@ -13,9 +13,12 @@ agree on the approach.
    npm run lint && npm run typecheck && npm test
    npm run test:integration   # if you touched the API; needs `npm run infra:up`
    npm run test:sandbox       # if you touched the judge; needs `npm run judge:images`
+   npm run test:browser       # if you touched a screen; needs `npm run dev`, a seeded database and once `npx playwright install chromium`
    ```
 
-CI runs all of these, then deploys the production stack on a fresh machine and plays a duel against it.
+CI runs all of these. The browser tests run there against the production stack, deployed on a fresh machine, after a
+scripted duel. When one fails, the run keeps a trace: download `browser-traces` and open it with
+`npx playwright show-trace <file>.zip` to see every step, screen and request.
 
 ## Adding a problem
 

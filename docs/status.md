@@ -22,9 +22,9 @@ with each release. The other documents describe how things work and are kept cur
 | Latest release | [v2.1.0](https://github.com/The-Aethereal/CodeDuel/releases/tag/v2.1.0), commit `4a04cbe` |
 | Live site | <https://13-207-73-242.sslip.io>, running v2.1.0. Switched on for demonstrations only |
 | What runs right now | `/health/ready` on the live site reports its version |
-| Tests | 154 unit, 72 API integration, 59 sandbox, and a full duel against the production images. All pass in CI |
+| Tests | 173 unit, 143 API integration, 62 sandbox, 13 in a browser, and a scripted duel against the production images |
 | Content | 301 original problems: 119 easy, 122 medium, 60 hard |
-| Unfinished features | None. Everything started has been merged and released |
+| Waiting for release | Everything under "Unreleased" in the [changelog](../CHANGELOG.md), in [six pull requests](improvement-plan.md) |
 
 ## Where to find what
 

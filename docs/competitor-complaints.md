@@ -34,9 +34,9 @@ about NeetCode Versus, AlgoArena, CPDuel or CodePvP, and only one review, a good
 
 | Complaint | Where | CodeDuel | Evidence |
 |---|---|---|---|
-| Lost code after a crash or reload (about 6 people) | [CodeSignal][cs], [HackerRank][hr] | **Solved in one browser.** Saved while typing. Not carried to another device | `use-drafts.ts`; tried by killing the browser |
+| Lost code after a crash or reload (about 6 people) | [CodeSignal][cs], [HackerRank][hr] | **Solved in one browser.** Saved while typing. Not carried to another device | `use-drafts.ts`; `browser-tests/practice.spec.ts` kills the page while typing |
 | Code erased by changing the language | [Codebattle][cb-lang] | **Solved.** One draft per language | `drafts.ts` |
-| Broken layout on phones | [Codebattle][cb-phone] | **Solved** for the main screens at 390 px | looked at in a browser |
+| Broken layout on phones | [Codebattle][cb-phone] | **Solved** for the main screens at 390 px | `browser-tests/phone.spec.ts` |
 | Pages that take 20 to 40 seconds | [CodeSignal][cs] | **Solved** at 200 people online: 95 % of requests under 0.1 s on the test machine | `docs/improvement-plan.md`, PR 2 |
 
 ## Trust

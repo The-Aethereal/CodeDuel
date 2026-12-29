@@ -14,7 +14,7 @@ integration (45 s), sandbox (90 s), production build and `npm run e2e` pass. `sc
 | 3. Ghost duels | `feat/ghost-duels`, from `perf/launch-load` | ready for review |
 | 4. First impression and coming back | `feat/first-visit` | ready for review |
 | 5. Competitors' complaints | `feat/fair-play` | ready for review |
-| 6. Tests | `test/browser-suite` | not started |
+| 6. Tests | `test/browser-suite` | ready for review |
 
 ## PR 1. Launch blockers
 
@@ -148,6 +148,30 @@ zone, stored on the account, with UTC as the fallback.
 
 ## PR 6. Tests
 
-- [ ] Each suite 20 times, recent CI runs, ten slowest tests
-- [ ] Removals with reasons, fixed waits replaced or explained
-- [ ] Playwright in the `stack` job with traces, covering the flows in the brief
+**The impression that the tests are slow, flaky and full of junk did not hold.** 29 December 2026, Windows 11, Node 22.12:
+
+| Suite | Tests | 20 runs | One run | Slowest |
+|---|---|---|---|---|
+| Unit, five packages | 173 | all passed | 2 to 5 s each | 0.4 s: every day of two years in nine time zones |
+| Integration | 143 | all passed | 40 s | 5.5 s: a whole duel, through its real countdown of 5 s |
+| Sandbox | 62 | all passed | 52 s | 2.6 s: a fork bomb |
+
+**CI.** Nine of the last 40 runs failed, none in a test suite. Three were dependency updates that did not fit, one a refused
+push to the image registry, and two the same mistake in the end-to-end script, since corrected. Three failed now and then
+because a port was taken on GitHub's machine, until the workflow moved to other ports on 24 December. The `stack` job takes 5 to 7 minutes: about 110 s to build the application's
+images, 85 s for the judge's and 77 s to load 301 problems. The integration tests take 20 s. Caching image layers between
+runs would be the way to a faster CI, not fewer tests.
+
+**Nothing was removed.** Mutation testing (Stryker, run on a copy) broke the code under the unit tests in about 1,900
+small ways. Nine kinds of test noticed none of them, because they check data or code outside the mutated files; broken
+by hand, they all failed. Most tests that noticed nothing alone are single rows of a table. The integration and sandbox
+tests were judged by reading only.
+
+**Fixed waits.** `duels.test.ts` and `realtime.test.ts` waited 150 to 200 ms to show that nothing had happened. They now
+wait until the server has drawn its conclusion: `leave` for a closed connection, `caughtUp` for an event that must not
+arrive. `isolation.test.ts` waits until the program runs in its container. What is left are the pauses between two looks at
+a condition, and programs that sleep because sleeping is what is tested.
+
+- [x] Each suite 20 times, recent CI runs, ten slowest tests
+- [x] Removals with reasons, fixed waits replaced or explained
+- [x] Playwright in the `stack` job with traces, covering the flows in the brief

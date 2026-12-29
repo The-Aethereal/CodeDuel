@@ -9,6 +9,7 @@
 deploy
 docs
 **/test
+browser-tests
 **/public/monaco
 **/*.tsbuildinfo
 **/*.md
