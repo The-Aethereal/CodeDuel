@@ -22,7 +22,7 @@ with each release. The other documents describe how things work and are kept cur
 | Latest release | [v2.2.0](https://github.com/The-Aethereal/CodeDuel/releases/tag/v2.2.0) |
 | Live site | <https://13-207-73-242.sslip.io>. From 29 December 2026 it ran everything in 2.2.0, before the release was tagged |
 | What runs right now | `/health/ready` on the live site reports its version |
-| Tests | 173 unit, 143 API integration, 62 sandbox, 13 in a browser, and a scripted duel against the production images |
+| Tests | 173 unit, 143 API integration, 62 sandbox, 15 in a browser, and a scripted duel against the production images |
 | Content | 301 original problems: 119 easy, 122 medium, 60 hard |
 
 ## Where to find what
@@ -193,3 +193,5 @@ Nothing here is urgent.
 - **A theme that sets `background` on an input** removes the arrow of select boxes. Set `background-color`.
 - **Monaco accepts only six-digit hex colours** and shows anything else as red. `packages/frontend/src/components/code-editor.tsx`
   converts the theme's colours; pass new ones through the same conversion.
+- **Do not pass `value` to `@monaco-editor/react`.** It writes a value that is a few keys old over what was typed since, which
+  lost a third of the characters on a slow computer. `code-editor.tsx` tells its own text from text that comes from outside.

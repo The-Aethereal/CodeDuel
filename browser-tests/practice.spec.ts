@@ -1,6 +1,8 @@
+import type { Page } from '@playwright/test';
 import { editor, expect, haveWritten, ready, SUBMIT, test, write } from './support';
 
 const SUM = 'n = int(input())\nprint(sum(map(int, input().split())))\n';
+const draftOf = (page: Page, language: string) => page.evaluate((key) => localStorage.getItem(key), `cd-draft:touch-count:${language}`);
 
 test('solves a problem that was typed into the editor', async ({ player }) => {
   const { page } = await player('pia');
@@ -52,6 +54,72 @@ test('keeps what is typed without a pause, even when the browser dies', async ({
   const again = await context.newPage();
   await again.goto('/problems/touch-count');
   await expect(editor(again)).toContainText('steady steady');
+});
+
+test('keeps every key on a slow computer', async ({ player }) => {
+  const { page, context } = await player('sam');
+  await page.goto('/problems/touch-count');
+  await ready(page);
+  await write(page);
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.press('Delete');
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+  const line = '// every one of these letters was typed on a slow computer';
+  await page.keyboard.type(line, { delay: 60 });
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  // Once the last key is in the draft, all the others had their chance to be.
+  await page.keyboard.type('!');
+  await expect.poll(() => draftOf(page, 'cpp')).toContain('!');
+  expect(await draftOf(page, 'cpp')).toBe(`${line}!`);
+  await expect(editor(page)).toHaveText(`${line}!`);
+});
+
+test('puts a reset, another language and an earlier submission into the editor', async ({ player }) => {
+  const { page } = await player('rex');
+  await page.goto('/problems/touch-count');
+  await ready(page);
+  const language = page.getByRole('combobox', { name: 'Language' });
+  await write(page);
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.insertText('// the first attempt');
+  await page.getByRole('button', { name: SUBMIT }).click();
+  await page.getByRole('tab', { name: 'Submissions' }).click();
+  await expect(page.locator('.attempts tbody button')).toHaveCount(1, { timeout: 60_000 });
+
+  await write(page);
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.type('// the second');
+  await page.getByRole('button', { name: 'Reset to the template' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Reset' }).click();
+  await expect(editor(page)).toContainText('#include');
+  await write(page);
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect(editor(page)).toHaveText('// the second');
+  // In the middle of the line: what is typed must not send the cursor elsewhere.
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.type(' still');
+  await expect(editor(page)).toHaveText('// still the second');
+
+  await language.selectOption('python');
+  await expect(editor(page)).toContainText('import sys');
+  await write(page);
+  await page.keyboard.press('ControlOrMeta+A');
+  await page.keyboard.type('# in Python');
+  await language.selectOption('cpp');
+  await expect(editor(page)).toHaveText('// still the second');
+  await language.selectOption('python');
+  await expect(editor(page)).toHaveText('# in Python');
+
+  await page.locator('.attempts tbody button').click();
+  await expect(page.getByRole('dialog').locator('.view-lines')).toHaveText('// the first attempt');
+  await page.getByRole('button', { name: 'Restore this code' }).click();
+  await expect(language).toHaveValue('cpp');
+  await expect(editor(page)).toHaveText('// the first attempt');
+  await expect.poll(() => draftOf(page, 'cpp')).toBe('// the first attempt');
+  expect(await draftOf(page, 'python')).toBe('# in Python');
 });
 
 test('says at once that there is no connection, and sends nothing later on its own', async ({ player }) => {

@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+**Fixed**
+
+- On a slow computer the code editor no longer loses characters while you type
+- Undoing a reset or a restored submission no longer takes the last word you typed with it
+
 ## 2.2.0 (2026-12-29)
 
 Ready for a crowd: a clearer start for new players, something to play when nobody is online, and a site that stays quick
