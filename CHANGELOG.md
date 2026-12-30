@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+**Fixed**
+
+- After a rated duel your old rating, the new one and the change stand on one line again, level with your opponent's
+
 ## 2.2.0 (2026-12-29)
 
 Ready for a crowd: a clearer start for new players, something to play when nobody is online, and a site that stays quick
