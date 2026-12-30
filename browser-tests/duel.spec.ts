@@ -1,8 +1,9 @@
 import { codeOf, editor, expect, haveWritten, ready, slugOnScreen, solutionOf, SUBMIT, test, write, type Player } from './support';
 
-async function duel(host: Player, guest: Player): Promise<string> {
+async function ratedDuel(host: Player, guest: Player): Promise<string> {
   await host.page.goto('/duels');
   await host.page.getByText('Easy', { exact: true }).click();
+  await host.page.getByRole('switch', { name: 'Rated' }).click();
   await host.page.getByRole('button', { name: 'Open a lobby' }).click();
   await host.page.waitForURL(/\/duels\/[A-Z0-9]{6}$/);
   const code = codeOf(host.page);
@@ -15,7 +16,7 @@ async function duel(host: Player, guest: Player): Promise<string> {
 
 test('runs from the lobby to the recap in two browsers, over a reload in the middle', async ({ player }) => {
   const [ann, ben] = [await player('ann'), await player('ben')];
-  const code = await duel(ann, ben);
+  const code = await ratedDuel(ann, ben);
   const slug = await slugOnScreen(ann.page);
 
   // Ben is wrong first. Ann sees how far he got, and nothing of how.
@@ -41,6 +42,14 @@ test('runs from the lobby to the recap in two browsers, over a reload in the mid
   await ann.page.getByRole('button', { name: SUBMIT }).click();
   await expect(ann.page.getByRole('dialog').getByText(/^You won/)).toBeVisible({ timeout: 60_000 });
   await expect(ben.page.getByRole('dialog').getByText(`${ann.name} won`)).toBeVisible();
+
+  // The old rating, the new one and the change stand on one line, at the same height for both players.
+  for (const { page } of [ann, ben]) {
+    const numbers = page.locator('.result-ratings .num');
+    await expect(numbers).toHaveCount(6);
+    const middles = await numbers.evaluateAll((all) => all.map((e) => e.getBoundingClientRect()).map((r) => r.top + r.height / 2));
+    expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(8);
+  }
 
   await ben.page.getByRole('dialog').getByRole('link', { name: 'Recap and replay' }).click();
   await expect(ben.page.getByRole('heading', { level: 1 })).toContainText(ann.name);

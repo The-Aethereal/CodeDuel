@@ -86,9 +86,10 @@
 .result-side[data-side='opp'] { justify-items: end; text-align: right; }
 .result-side[data-side='opp'] .name { color: var(--opp-ink); }
 .result-ratings { display: flex; justify-content: space-between; gap: 24px; padding-block: 16px; border-block: var(--bw) solid var(--line); }
-.result-ratings p:last-child { display: flex; align-items: baseline; gap: 8px; margin-top: 5px; }
+.result-ratings .label + p { display: flex; align-items: baseline; gap: 8px; margin-top: 5px; }
 .result-ratings svg { align-self: center; color: var(--muted); }
-.result-ratings [data-side='opp'] { display: grid; justify-items: end; }
+.result-ratings [data-side='opp'] { display: grid; justify-items: end; align-content: start; }
+.result-ratings .hint { margin-top: 5px; }
 .result-ratings .result-rating { font-size: 24px; font-weight: 600; line-height: 1; }
 .result-none { color: var(--muted); }
 
