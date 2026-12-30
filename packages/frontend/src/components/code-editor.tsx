@@ -2,7 +2,7 @@
 
 import MonacoEditor, { loader, type BeforeMount, type Monaco, type OnMount } from '@monaco-editor/react';
 import { LANGUAGES, type LanguageId } from '@codeduel/shared';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { usePreferences, useTheme } from '@/lib/preferences';
 import { cn } from '@/lib/cn';
 import { Button } from './ui/button';
@@ -88,6 +88,62 @@ function EditorSkeleton() {
   );
 }
 
+/**
+ * Keeps the editor and the `value` of its parent together, with the editor in the lead. On a slow computer React may
+ * render a text several keys after it was typed, and writing that back would delete those keys. So every text the
+ * editor hands out has a number, and a number is rendered together with the text it belongs to: what then differs
+ * comes from outside, a reset for example, and only that is written. `onChange` has to set the state right away.
+ */
+function useText(value: string, onChange: ((v: string) => void) | undefined) {
+  const [rendered, setRendered] = useState(0);
+  const editor = useRef<EditorInstance | null>(null);
+  const handOut = useRef(onChange);
+  const texts = useRef(new Map<number, string>());
+  const count = useRef(0);
+  const writing = useRef(false);
+  const last = useRef({ value, rendered });
+
+  const write = useCallback((text: string) => {
+    const e = editor.current;
+    if (!e || e.getValue() === text) return;
+    writing.current = true;
+    // An editor that is read-only refuses edits, and has nothing to undo.
+    if (e.getRawOptions().readOnly) e.setValue(text);
+    else {
+      e.pushUndoStop();
+      e.executeEdits('', [{ range: e.getModel()!.getFullModelRange(), text, forceMoveMarkers: true }]);
+      e.pushUndoStop();
+    }
+    writing.current = false;
+  }, []);
+
+  // Before the next key can arrive, or that key would be written over.
+  useLayoutEffect(() => {
+    handOut.current = onChange;
+    const before = last.current;
+    if (value === before.value && rendered === before.rendered) return;
+    last.current = { value, rendered };
+    const own = rendered !== before.rendered && texts.current.get(rendered) === value;
+    for (const n of texts.current.keys()) if (n <= rendered) texts.current.delete(n);
+    if (!own) write(value);
+  });
+
+  return useCallback(
+    (e: EditorInstance) => {
+      editor.current = e;
+      write(last.current.value); // it may have changed while the editor was loading
+      e.onDidChangeModelContent(() => {
+        if (writing.current) return;
+        const text = e.getValue();
+        texts.current.set(++count.current, text);
+        setRendered(count.current);
+        handOut.current?.(text);
+      });
+    },
+    [write],
+  );
+}
+
 export function CodeEditor({
   value,
   onChange,
@@ -115,6 +171,7 @@ export function CodeEditor({
   const { theme } = useTheme();
   const [monaco, setMonaco] = useState<Monaco | null>(null);
   const [failed, setFailed] = useState(false);
+  const connect = useText(value, onChange);
   const paste = useRef(onPasteChars);
   useEffect(() => {
     paste.current = onPasteChars;
@@ -139,6 +196,7 @@ export function CodeEditor({
 
   const onMount: OnMount = (editor, m) => {
     setMonaco(m);
+    connect(editor);
     // Moving your own code around is not a paste worth reporting, so remember what was cut or copied here.
     const own = new Set<string>();
     const node = editor.getDomNode();
@@ -169,12 +227,11 @@ export function CodeEditor({
   return (
     <div className={cn('min-h-0 min-w-0', className)}>
       <MonacoEditor
-        value={value}
+        defaultValue={value}
         language={language === 'plaintext' || language === 'markdown' ? language : LANGUAGES[language].monaco}
         theme="codeduel"
         beforeMount={beforeMount}
         onMount={onMount}
-        onChange={(v) => onChange?.(v ?? '')}
         loading={<EditorSkeleton />}
         options={{
           readOnly,
